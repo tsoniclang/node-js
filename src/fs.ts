@@ -15,9 +15,9 @@ import {
     unlinkSync as nodeUnlinkSync,
     writeFileSync as nodeWriteFileSync,
     MakeDirectoryOptions as NodeMakeDirectoryOptions,
-    RmOptions as NodeRmOptions
+    RmOptions as NodeRmOptions,
+    Stats as NodeStats
 } from "fs";
-import type { Stats as NodeStats } from "fs";
 
 export class MakeDirectoryOptions {
     recursive: boolean | null;
@@ -42,11 +42,11 @@ export class Stats {
     private readonly folder: boolean;
     private readonly link: boolean;
 
-    constructor(size: int64, mtimeMs: float64, file: boolean, directory: boolean, link: boolean) {
+    constructor(size: int64, mtimeMs: float64, file: boolean, folder: boolean, link: boolean) {
         this.size = size;
         this.mtimeMs = mtimeMs;
         this.file = file;
-        this.folder = directory;
+        this.folder = folder;
         this.link = link;
     }
 
@@ -79,7 +79,7 @@ export function readFileSync(path: string, encoding: string): string {
     if (encoding !== "utf8") {
         throw new Error("ERR_INVALID_ARG_VALUE: The encoding must be utf8");
     }
-    return nodeReadFileSync(path, encoding);
+    return nodeReadFileSync(path, "utf8");
 }
 
 export function readdirSync(path: string): string[] { return nodeReaddirSync(path); }

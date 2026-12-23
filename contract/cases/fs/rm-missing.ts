@@ -9,7 +9,7 @@ export function main(): void {
         const missing = join(root, "missing");
         try {
             rmSync(missing);
-            stdout().write("without force no error\n");
+            stdout().write("not thrown\n");
         } catch (error) {
             stdout().write(`without force ${error.message.startsWith("ENOENT")}\n`);
         }

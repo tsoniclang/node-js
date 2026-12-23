@@ -27,9 +27,8 @@ Every function, class and type of the library. State: `written` (not built; the 
 
 ## node:process — written
 
-    export class WriteStream { write(text: string): void }
+    export class WriteStream { constructor(error: boolean); write(text: string): void }
     export function argv(): string[];
-    export function chdir(path: string): void;
     export function cwd(): string;
     export function env(name: string): string | null;
     export function exit(code: int32): never;
@@ -40,9 +39,9 @@ Every function, class and type of the library. State: `written` (not built; the 
 
 ## node:fs — written
 
-    export class MakeDirectoryOptions { recursive: boolean | null }
-    export class RmOptions { force: boolean | null; recursive: boolean | null }
-    export class Stats { readonly size: int64; readonly mtimeMs: float64; isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }
+    export class MakeDirectoryOptions { constructor(); recursive: boolean | null }
+    export class RmOptions { constructor(); force: boolean | null; recursive: boolean | null }
+    export class Stats { constructor(size: int64, mtimeMs: float64, file: boolean, folder: boolean, link: boolean); readonly size: int64; readonly mtimeMs: float64; isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }
     export function appendFileSync(path: string, data: string): void;
     export function copyFileSync(from: string, to: string): void;
     export function existsSync(path: string): boolean;
@@ -65,20 +64,16 @@ Every function, class and type of the library. State: `written` (not built; the 
 
 ## node:crypto — written
 
-    export class Hash { update(data: string): void; update(data: Slice<uint8>): void; digest(): uint8[]; digest(encoding: string): string }
-    export function createHash(algorithm: string): Hash;
-    export function hash(algorithm: string, data: string): string;      // hex
+    export function hash(algorithm: string, data: string): string;          // hex in small letters
+    export function hash(algorithm: string, data: Slice<uint8>): string;
     export function randomBytes(count: uint32): uint8[];
     export function randomUUID(): string;
 
-## node:child_process — written
-
-    export class SpawnSyncReturns { readonly status: int32 | null; readonly stdout: string; readonly stderr: string }
-    export function spawnSync(command: string, args: string[]): SpawnSyncReturns;     // never through a shell
+`algorithm` is `md5`, `sha1`, `sha256`, `sha384` or `sha512`. Any other text is an error with `ERR_INVALID_ARG_VALUE`.
 
 ## node:fs/promises — written
 
-`copyFile`, `mkdir`, `mkdtemp`, `readFile`, `readdir`, `rename`, `rm`, `stat`, `writeFile`, `unlink`: the inputs of the functions of `node:fs` with `Sync`, the result as a `Task`. The classes come from `../fs`.
+`copyFile`, `mkdir`, `mkdtemp`, `readFile`, `readdir`, `rename`, `rm`, `stat`, `writeFile`, `unlink`: the inputs of the functions of `node:fs` with `Sync`, the result as a `Task`. Bytes are taken as `owned<uint8[]>`. The classes come from `../fs`.
 
 ## node:timers/promises — written
 
@@ -88,10 +83,9 @@ Every function, class and type of the library. State: `written` (not built; the 
 
 | Function | Difference | Reason |
 | --- | --- | --- |
-| `Hash.update` | returns nothing | returning the same object needs two names for one owner |
-| `Hash.digest(encoding)`, `readFileSync(path, encoding)` | `"hex"` and `"base64"` for a digest, `"utf8"` for a file; any other text fails | the same list on every platform |
-| `spawnSync` | the output is text in UTF-8, and a command that does not start is an error | one result instead of a union with a field `error` |
+| `hash` | bytes can be a slice, and the result is always hex | the program that needs it, and one result |
+| `readFileSync(path, encoding)` | only `"utf8"`; bytes that are not UTF-8 become U+FFFD, as in Node | a program that has to know reads bytes and decodes them itself |
 
 ## Left out
 
-Everything else of these modules. `url`, `util`, `assert`, `zlib`, `events`, `stream`, `http`, `https`, `net`, `tls`, `dns`, `readline`, `timers`, `worker_threads`, `v8` and `perf_hooks` are not part of the first version.
+Everything else of these modules. `child_process`, `url`, `util`, `assert`, `zlib`, `events`, `stream`, `http`, `https`, `net`, `tls`, `dns`, `readline`, `timers`, `worker_threads`, `v8` and `perf_hooks` are not part of the first version.

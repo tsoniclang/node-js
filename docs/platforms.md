@@ -34,7 +34,6 @@ Draft of DeepSeek V4.1 (1214), to be decided by the reviewers. A function that o
 | --- | --- | --- | --- |
 | `WriteStream` with `write(text: string): void` | `Console.Out` and `Console.Error`; `TextWriter.Write(string)`; the class wraps one writer | `C: fwrite` to `stdout` or `stderr`; the class wraps one stream | with work — UTF-8 output must be set on Windows |
 | `argv(): string[]` | `Environment.GetCommandLineArgs()` | `C: main` arguments (`argc`, `argv`); `C: GetCommandLineW` on Windows | with work — first entries and text encoding differ |
-| `chdir(path: string): void` | `Directory.SetCurrentDirectory(string)` | `C: chdir` on POSIX; `C: _wchdir` on Windows | with work — Windows needs a UTF-16 path |
 | `cwd(): string` | `Environment.CurrentDirectory` or `Directory.GetCurrentDirectory()` | `C: getcwd` on POSIX; `C: _wgetcwd` on Windows | with work — buffer and Windows UTF-16 conversion |
 | `env(name: string): string \| null` | `Environment.GetEnvironmentVariable(string)` | `C: getenv` on POSIX; `C: _wgetenv` on Windows | with work — Windows names are case-insensitive and values need UTF-16 conversion |
 | `exit(code: int32): never` | `Environment.Exit(int)` | `C: exit` | yes |
@@ -44,12 +43,6 @@ Draft of DeepSeek V4.1 (1214), to be decided by the reviewers. A function that o
 | `stderr(): WriteStream` | `Console.Error` | `C: fwrite` to `stderr` | with work — UTF-8 output must be set on Windows |
 | `stdout(): WriteStream` | `Console.Out` | `C: fwrite` to `stdout` | with work — UTF-8 output must be set on Windows |
 
-## node:child_process
-
-| Export | .NET | Mojo | Fits |
-| --- | --- | --- | --- |
-| `SpawnSyncReturns` with `status: int32 \| null`, `stdout: string`, `stderr: string` | `Process.ExitCode`, `Process.StandardOutput.ReadToEnd()`, `Process.StandardError.ReadToEnd()`; the class holds copies | `C: waitpid` status on POSIX; `C: GetExitCodeProcess` on Windows; pipe reads for output | with work — signal status is null and text must be decoded as UTF-8 |
-| `spawnSync(command: string, args: string[]): SpawnSyncReturns` | `ProcessStartInfo` with `UseShellExecute=false`, `ArgumentList`, `RedirectStandardOutput=true`, `RedirectStandardError=true`; `Process.Start`, `StandardOutput.ReadToEnd`, `StandardError.ReadToEnd`, `WaitForExit` | `C: fork`, `C: execvp`, `C: pipe`, `C: dup2`, `C: waitpid` on POSIX; `C: CreateProcessW`, `C: CreatePipe`, `C: WaitForSingleObject`, `C: ReadFile`, `C: GetExitCodeProcess` on Windows | with work — several calls, no shell, decoding and signal status |
 
 ## node:fs
 
@@ -78,8 +71,6 @@ Draft of DeepSeek V4.1 (1214), to be decided by the reviewers. A function that o
 
 | Export | .NET | Mojo | Fits |
 | --- | --- | --- | --- |
-| `Hash` | `IncrementalHash`; `AppendData` for `update`; `GetHashAndReset` for `digest`; `Encoding.UTF8.GetBytes` for text; `Convert.ToHexString` and `Convert.ToBase64String` | C: OpenSSL `EVP_MD_CTX_new`, `EVP_DigestUpdate`, `EVP_DigestFinal_ex` | yes |
-| `createHash` | `IncrementalHash.CreateHash(new HashAlgorithmName(algorithm))` | C: OpenSSL `EVP_get_digestbyname`, `EVP_MD_CTX_new` | with work: algorithm names map to a platform digest |
 | `hash` | `IncrementalHash.CreateHash`, `AppendData`, `GetHashAndReset`, `Convert.ToHexString(...).ToLowerInvariant()` | C: OpenSSL `EVP_Digest` | with work: algorithm names map to a platform digest and hex is lowercase |
 | `randomBytes` | `RandomNumberGenerator.GetBytes(int)` | C: OpenSSL `RAND_bytes` or `getrandom` | yes |
 | `randomUUID` | `Guid.NewGuid().ToString` with format D | C: `getrandom` and format the 16 bytes as UUID text | yes |
@@ -107,7 +98,7 @@ Draft of DeepSeek V4.1 (1214), to be decided by the reviewers. A function that o
 
 ## Removed
 
-`exitCode()` and `exitCode(code)` of `node:process`: Mojo has no way to set the result of a program that is still running. `exit(code)` is there.
+`exitCode()` and `exitCode(code)` of `node:process`: Mojo has no way to set the result of a program that is still running. `exit(code)` is there. Also `chdir`, `createHash` and `node:child_process`, after the review.
 
 ## What every platform has to do
 
@@ -136,9 +127,6 @@ Draft of DeepSeek V4.1 (1214), to be decided by the reviewers. A function that o
 - `platform()`: Every platform should return the Node names such as `win32`, `darwin` and `linux`, not its own names.
 - `exit(code)`: Every platform should terminate at once with that code and not return to the caller.
 - `env(name)`: Every platform should use the platform's name matching (case-insensitive on Windows) and return the value as text, or null when it is missing.
-- `spawnSync(command, args)`: Every platform should start the command directly with its argument list, never through a shell, and throw an error whose text begins with the Node code when it cannot start.
-- `SpawnSyncReturns.status`: Every platform should return null when the child ends by a signal and the exit code when it exits normally.
-- `SpawnSyncReturns.stdout` and `.stderr`: Every platform should decode the child's output as UTF-8 text.
 - `stdout()` and `stderr()` with `WriteStream.write`: Every platform should write the text as UTF-8 to the process's standard output or standard error without adding a newline.
 
 ### fs

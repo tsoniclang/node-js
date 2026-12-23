@@ -10,9 +10,9 @@ export function main(): void {
         writeFileSync(path, "x");
         try {
             readFileSync(path, "ascii");
-            stdout().write("no error\n");
+            stdout().write("not thrown\n");
         } catch (error) {
-            stdout().write(`${error.message.startsWith("ENOENT")}\n`);
+            stdout().write(`${error.message.startsWith("ERR_INVALID_ARG_VALUE: ")}\n`);
         }
     } finally {
         let options = new RmOptions();

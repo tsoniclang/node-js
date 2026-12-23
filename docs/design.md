@@ -26,7 +26,7 @@ State: proposed. Nothing here is built.
 
 | Rule | |
 | --- | --- |
-| F1 | **No type of a platform is in the form.** `Stats` is a class of this library and not the one of Node. A private field may hold an object of Node. So .NET can offer the same class with another field. |
+| F1 | **No type of a platform is in the form**, also not in a constructor. `Stats` is a class of this library and not the one of Node. A constructor that a program can call is a part of the form and takes only values that every platform has. |
 | F2 | The names, the order of inputs and the meaning are those of Node. Names of types are those of `@types/node`, for example `RmOptions`. |
 | F3 | Where the language cannot say something in the way of Node, section 4 decides, and nobody else. |
 | F4 | `node-js` defines the form. A change of the form is a change of its version, and the other libraries name the version that they fulfil. |
@@ -47,11 +47,10 @@ State: proposed. Nothing here is built.
             os.ts
             process.ts
             process.mjs             the one native file: what a description has no form for
-            process.rules.json      what the compiler has to know about it
+            process.rules.json      what the compiler has to know about it (not written yet, step 5)
             fs.ts                   node:fs, the functions that end in Sync, Stats and the options
             fs/promises.ts          node:fs/promises
             crypto.ts
-            child_process.ts
             timers/promises.ts
         contract/                   what every library has to fulfil
             form.txt                all modules with their exports and types, written by a program
@@ -94,12 +93,17 @@ State: proposed. Nothing here is built.
 | `undefined` | `null` | |
 | any number of inputs (`join`, `resolve`) | signatures with 1 to 8 inputs | the language has no such input |
 | a value that is known only at run time (`EOL`, `argv`, `pid`, `platform`, `sep`) | a function: `EOL()`, `argv()` | a module of Tsonic runs nothing when it is loaded |
+| one thread of the program is the main one | `exit` ends the program | a worker of Node is not a program of its own |
 | the first two entries of `argv()` | the program that runs the code and the code; on a platform without that difference both are the program | |
 | `process.env.NAME` | `env(name): string \| null` | |
 | `Promise<T>` | `Task<T>` | |
 | subclass, prototype, `Symbol`, `any` | left out | |
 
-**Errors.** A function that fails throws an `Error`. Its text begins with the code of Node and a colon: `ENOENT: …`. Another platform finds the same code from its own error. The rest of the text can differ. A program does not decide by it: it asks before, for example with `existsSync`.
+**Errors.** A function that fails throws an `Error`. For `node:fs` its text begins with one of these codes and a colon, if the platform reports this case: `ENOENT`, `EEXIST`, `EACCES`, `ENOTDIR`, `EISDIR`, `ENOTEMPTY`. An input that is not allowed gives `ERR_INVALID_ARG_VALUE: ` and the rule, the same in the functions with and without `Sync`. Every other text is that of the platform. A library finds the code from the structured error of its platform and never from the end of a message. Node writes the code at the beginning of the text already, so `node-js` passes it on.
+
+**Values from a fixed list**, such as an encoding or the name of a hash, are compared here, and Node is called with the literal in each branch. So the list is the same on every platform and does not depend on how Node was built.
+
+**Bytes and tasks.** Without `Sync` a function takes bytes as `owned<uint8[]>`. The task keeps them until the platform is ready, also if nobody waits for it any more. A `Slice` is only an input of functions that end before they return.
 
 **Paths.** The separator and the rules are those of the system on which the program runs.
 
@@ -114,21 +118,25 @@ State: proposed. Nothing here is built.
         readonly mtimeMs: float64;
         private readonly file: boolean;
         private readonly folder: boolean;
+        private readonly link: boolean;
 
-        constructor(size: int64, mtimeMs: float64, file: boolean, folder: boolean) {
+        constructor(size: int64, mtimeMs: float64, file: boolean, folder: boolean, link: boolean) {
             this.size = size;
             this.mtimeMs = mtimeMs;
             this.file = file;
             this.folder = folder;
+            this.link = link;
         }
 
         isFile(): boolean { return this.file; }
         isDirectory(): boolean { return this.folder; }
+        isSymbolicLink(): boolean { return this.link; }
     }
 
     export function statSync(path: string): Stats {
         const found = stat(path);
-        return new Stats(int64(found.size()), found.mtimeMs(), found.isFile(), found.isDirectory());
+        return new Stats(int64(found.size()), found.mtimeMs(), found.isFile(), found.isDirectory(),
+            found.isSymbolicLink());
     }
 
 `found.size()` is written with parentheses, because a field of a class of Node is described as a function that reads it. `int64(…)` fails if the number does not fit, and never rounds.
@@ -138,20 +146,22 @@ State: proposed. Nothing here is built.
 1. **Cases.** A case is a program that prints, with its expected output beside it. The same cases run with every library. For a case without a difference of section 4, `node-js` also runs it without the library, against Node itself.
 2. A case makes its files in a new folder below a folder that it is given, and leaves nothing behind.
 3. A case does not print what differs between systems: absolute paths, times, sizes of memory.
-4. Each function has a case for the ordinary way, for the empty or largest input, and for each error that the scope names.
-5. `form.txt` is compared with the library. The form of another library is compared with the same file.
-6. `scope.md` and the exports are the same list, in both directions.
+4. Each signature has a case for the ordinary way, for the empty or largest input, and for each error that the scope names.
+5. `form.txt` is made from the checked headers with the comparison of LINK08, with origins, access, abilities and constructors. It is changed only on purpose, in a commit of its own, and a test compares the library with it. The form of another library is compared with the same file.
+6. The case of an error checks the whole code, and that the function did throw.
+7. The cases for paths expect a system with `/`. A case with `.win.out` beside it has another output on Windows.
+8. `scope.md` and the exports are the same list, in both directions.
 
 ## 7. Order
 
 | Wave | Modules | Needs from the compiler |
 | ---: | --- | --- |
-| 1 | path, os, process, fs, crypto, child_process | step 5: calls of a library |
+| 1 | path, os, process, fs, crypto | step 5: calls of a library |
 | 2 | fs/promises, timers/promises | step 6: tasks of a library |
 
 **Only what is essential** (decided by Jeswin on 2026-12-23): what a command line, a build tool or a generator of a website needs. The archived libraries for Rust and .NET had 23 modules. Those that are not in the table are not part of the first version.
 
-The first ones to add later are `http`, `events` and `stream`. They need a decision about the form of events first: in Node the type of the listener depends on a text, as in `server.on("request", …)`.
+`child_process` was written and removed again: nothing in our programs needs it, and signals, pipes and a command that does not start differ between platforms. The first ones to add later are `http`, `events` and `stream`. They need a decision about the form of events first: in Node the type of the listener depends on a text, as in `server.on("request", …)`.
 
 Until step 5 of the compiler exists, the code cannot be built. It counts as written, and as working only after the cases have run.
 

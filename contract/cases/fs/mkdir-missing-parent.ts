@@ -9,7 +9,7 @@ export function main(): void {
         const nested = join(root, "x", "y");
         try {
             mkdirSync(nested);
-            stdout().write("no error\n");
+            stdout().write("not thrown\n");
         } catch (error) {
             stdout().write(`missing parent ${error.message.startsWith("ENOENT")}\n`);
         }

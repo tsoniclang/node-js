@@ -1,6 +1,6 @@
 import {
     argv as nodeArgv,
-    chdir as nodeChdir,
+
     cwd as nodeCwd,
     exit as nodeExit,
     pid as nodePid,
@@ -28,8 +28,6 @@ export class WriteStream {
 }
 
 export function argv(): string[] { return nodeArgv(); }
-
-export function chdir(path: string): void { nodeChdir(path); }
 
 export function cwd(): string { return nodeCwd(); }
 

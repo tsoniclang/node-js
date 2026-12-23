@@ -39,7 +39,7 @@ export async function readFile(path: string): Task<uint8[]> {
 
 export async function readFile(path: string, encoding: string): Task<string> {
     if (encoding !== "utf8") {
-        throw new Error("EINVAL: unsupported encoding");
+        throw new Error("ERR_INVALID_ARG_VALUE: The encoding must be utf8");
     }
     const text = await nodeReadFile(path, "utf8");
     return text;
@@ -84,6 +84,6 @@ export async function writeFile(path: string, data: string): Task<void> {
     await nodeWriteFile(path, data);
 }
 
-export async function writeFile(path: string, data: Slice<uint8>): Task<void> {
-    await nodeWriteFile(path, data);
+export async function writeFile(path: string, data: owned<uint8[]>): Task<void> {
+    await nodeWriteFile(path, move(data));
 }

@@ -9,7 +9,7 @@ export function main(): void {
         const missing = join(root, "missing.txt");
         try {
             readFileSync(missing);
-            stdout().write("no error\n");
+            stdout().write("not thrown\n");
         } catch (error) {
             stdout().write(`read missing ${error.message.startsWith("ENOENT")}\n`);
         }

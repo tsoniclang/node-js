@@ -2,5 +2,6 @@ import { hash } from "node:crypto";
 import { stdout } from "node:process";
 
 export function main(): void {
-    stdout().write(`${hash("sha256", "")}\n`);
+    const value = hash("sha256", "");
+    stdout().write(`${value}\n`);
 }
