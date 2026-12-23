@@ -33,7 +33,7 @@ For a function of Node that is not here, install `@types/node` in a program with
 
 ## Tests
 
-`contract/cases` has programs and their output. `npm test` builds each one with the command `tsonic-js`, runs it and compares the output. It needs an installed `tsonic-js`, or `TSONIC_JS` with the path of its start file, such as `../tsonic-js/dist/command/start.mjs`.
+`contract/cases` has programs and their output. `npm test` compares the scope with the exports, builds each one with the command `tsonic-js`, runs it and compares the output. It needs an installed `tsonic-js`, or `TSONIC_JS` with the path of its start file, such as `../tsonic-js/dist/command/start.mjs`.
 
 [Design](docs/design.md) has the files, the rules and the limits.
 

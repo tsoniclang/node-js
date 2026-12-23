@@ -58,6 +58,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
                 fs/read-text.out    what it has to print
         test/
             run.mjs                 builds and runs the cases, and compares their output
+            scope.mjs               compares docs/scope.md with the exports in src
 
     node-cil/                       later: the same paths in src, other bodies
         tsonic.json                 { "name": "node:", "targets": ["cil"] }
@@ -167,7 +168,7 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 5. Not written yet: `form.txt` is made from the checked headers with the comparison of LINK08, with origins, access, abilities and constructors. It is changed only on purpose, in a commit of its own, and a test compares the library with it. The form of another library is compared with the same file.
 6. The case of an error checks the whole code, and that the function did throw.
 7. The cases for paths expect a system with `/`.
-8. `scope.md` and the exports are the same list, in both directions. No test checks that yet.
+8. `scope.md` and the exports are the same list, in both directions. `test/scope.mjs` compares the modules, the signatures and the members of the classes.
 
 ## 7. Which modules
 

@@ -73,7 +73,22 @@ Every function, class and type of the library. Nothing else is exported.
 
 ## node:fs/promises
 
-`copyFile`, `mkdir`, `mkdtemp`, `readFile`, `readdir`, `rename`, `rm`, `stat`, `writeFile`, `unlink`: the inputs of the functions of `node:fs` with `Sync`, the result as a `Task`. Bytes are taken as `owned<uint8[]>`. The classes come from `../fs`.
+    export function copyFile(from: string, to: string): Task<void>;
+    export function mkdir(path: string): Task<void>;
+    export function mkdir(path: string, options: MakeDirectoryOptions): Task<void>;
+    export function mkdtemp(prefix: string): Task<string>;
+    export function readFile(path: string): Task<uint8[]>;
+    export function readFile(path: string, encoding: string): Task<string>;
+    export function readdir(path: string): Task<string[]>;         // in no fixed order
+    export function rename(from: string, to: string): Task<void>;
+    export function rm(path: string): Task<void>;
+    export function rm(path: string, options: RmOptions): Task<void>;
+    export function stat(path: string): Task<Stats>;
+    export function unlink(path: string): Task<void>;
+    export function writeFile(path: string, data: string): Task<void>;
+    export function writeFile(path: string, data: owned<uint8[]>): Task<void>;
+
+These are the functions of `node:fs` with `Sync`, with the result as a `Task`. The classes `MakeDirectoryOptions`, `RmOptions` and `Stats` are those of `node:fs`.
 
 ## node:timers/promises
 
