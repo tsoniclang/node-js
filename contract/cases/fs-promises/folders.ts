@@ -1,5 +1,5 @@
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
-import { existsSync, MakeDirectoryOptions, RmOptions } from "node:fs";
+import { existsSync, MakeDirectoryOptions, RmOptions, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { stdout } from "node:process";
@@ -48,6 +48,6 @@ export async function main(): Task<void> {
     } finally {
         let options = new RmOptions();
         options.recursive = true;
-        await rm(folder, options);
+        rmSync(folder, options);
     }
 }
