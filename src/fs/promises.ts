@@ -34,7 +34,7 @@ export async function mkdtemp(prefix: string): Task<string> {
 
 export async function readFile(path: string): Task<uint8[]> {
     const data = await nodeReadFile(path);
-    return data;
+    return move(data);
 }
 
 export async function readFile(path: string, encoding: string): Task<string> {
@@ -47,7 +47,7 @@ export async function readFile(path: string, encoding: string): Task<string> {
 
 export async function readdir(path: string): Task<string[]> {
     const names = await nodeReaddir(path);
-    return names;
+    return move(names);
 }
 
 export async function rename(from: string, to: string): Task<void> {

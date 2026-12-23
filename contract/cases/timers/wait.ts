@@ -7,8 +7,8 @@ export async function main(): Task<void> {
     stdout().write("after\n");
     const first = waitAndPrint("first", 40);
     const second = waitAndPrint("second", 5);
-    await second;
-    await first;
+    await move(second);
+    await move(first);
 }
 
 async function waitAndPrint(name: owned<string>, milliseconds: uint32): Task<void> {

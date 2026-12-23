@@ -179,7 +179,7 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 | 1 | path, os, process, fs, crypto | step 5: calls of a library |
 | 2 | fs/promises, timers/promises | step 6: tasks of a library |
 
-**Only what is essential** (decided by Jeswin on 2026-12-23): what a command line, a build tool or a generator of a website needs. The archived libraries for Rust and .NET had 23 modules. Those that are not in the table are not part of the first version.
+**Only what is essential** (decided on 2026-12-23): what a command line, a build tool or a generator of a website needs. The archived libraries for Rust and .NET had 23 modules. Those that are not in the table are not part of the first version.
 
 `child_process` was written and removed again: nothing in our programs needs it, and signals, pipes and a command that does not start differ between platforms. The first ones to add later are `http`, `events` and `stream`. They need a decision about the form of events first: in Node the type of the listener depends on a text, as in `server.on("request", …)`.
 
