@@ -11,7 +11,7 @@ Modules of Node for programs in [Tsonic](https://github.com/tsoniclang/tsonic) t
 | `node:crypto` | hashes and random values |
 | `node:timers/promises` | waiting |
 
-This is a part of the interface of Node, not all of it. [Scope](docs/scope.md) lists every function. Libraries for .NET and Mojo will have the same names and types, so that a program which uses this library can be built for them too.
+This is a part of the interface of Node, not all of it. [Scope](docs/scope.md) lists every function. Targets for .NET and Mojo come later. Their libraries will have the same names and types, so that a program which uses this library can be built for them too.
 
 ## Use
 
@@ -33,6 +33,10 @@ For a function of Node that is not here, install `@types/node` in a program with
 
 ## Tests
 
-`contract/cases` has programs and their output. `npm test` builds each one with the command `tsonic-js`, runs it and compares the output. `TSONIC_JS` names the start file of another `tsonic-js`.
+`contract/cases` has programs and their output. `npm test` builds each one with the command `tsonic-js`, runs it and compares the output. It needs an installed `tsonic-js`, or `TSONIC_JS` with the path of its start file, such as `../tsonic-js/dist/command/start.mjs`.
 
 [Design](docs/design.md) has the files, the rules and the limits.
+
+## License
+
+See [LICENSE](LICENSE).
