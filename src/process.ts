@@ -8,8 +8,6 @@ import {
 } from "process";
 
 declare function readEnvironment(name: string): string | null;
-declare function readExitCode(): int32 | null;
-declare function writeExitCode(code: int32): void;
 declare function writeOut(text: string): void;
 declare function writeError(text: string): void;
 
@@ -38,10 +36,6 @@ export function cwd(): string { return nodeCwd(); }
 export function env(name: string): string | null { return readEnvironment(name); }
 
 export function exit(code: int32): never { nodeExit(float64(code)); }
-
-export function exitCode(): int32 | null { return readExitCode(); }
-
-export function exitCode(code: int32): void { writeExitCode(code); }
 
 export function pid(): int32 { return int32(nodePid()); }
 

@@ -40,6 +40,7 @@ State: proposed. Nothing here is built.
         package.json                @tsonic/node-js
         docs/
             design.md               this file
+            platforms.md            what .NET and Mojo use for each function
             scope.md                every function: planned, written, tested or left out with the reason
         src/                        one file for each module; the path is the name of the import
             path.ts                 node:path
@@ -68,7 +69,7 @@ State: proposed. Nothing here is built.
         test/                       runs contract/ of the version of node-js that it fulfils
 
 - A type belongs to the module where Node declares it. Another module imports it from there with `./`.
-- A native file needs a reason. `process.env` of Node is an object with any keys, and a description has no form for that. `exitCode` can be a number or a text there, and `stdout` has a type that is computed. So `process.mjs` has five small functions: read a variable, read and set the exit code, write to the output, write to the error output. There is no other native file.
+- A native file needs a reason. `process.env` of Node is an object with any keys, and a description has no form for that. `stdout` has a type that is computed. So `process.mjs` has three small functions: read a variable, write to the output, write to the error output. There is no other native file.
 
 ## 3. Rules for the code
 
@@ -93,7 +94,7 @@ State: proposed. Nothing here is built.
 | `undefined` | `null` | |
 | any number of inputs (`join`, `resolve`) | signatures with 1 to 8 inputs | the language has no such input |
 | a value that is known only at run time (`EOL`, `argv`, `pid`, `platform`, `sep`) | a function: `EOL()`, `argv()` | a module of Tsonic runs nothing when it is loaded |
-| a value that can be set (`exitCode`) | `exitCode()` and `exitCode(value)` | |
+| the first two entries of `argv()` | the program that runs the code and the code; on a platform without that difference both are the program | |
 | `process.env.NAME` | `env(name): string \| null` | |
 | `Promise<T>` | `Task<T>` | |
 | subclass, prototype, `Symbol`, `any` | left out | |

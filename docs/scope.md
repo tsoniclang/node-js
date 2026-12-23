@@ -33,8 +33,6 @@ Every function, class and type of the library. State: `written` (not built; the 
     export function cwd(): string;
     export function env(name: string): string | null;
     export function exit(code: int32): never;
-    export function exitCode(): int32 | null;
-    export function exitCode(code: int32): void;
     export function pid(): int32;
     export function platform(): string;
     export function stderr(): WriteStream;
