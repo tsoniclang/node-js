@@ -1,6 +1,6 @@
 # What .NET and Mojo can offer: path, os, process, crypto
 
-Draft after review A-409; feasible routes, not tested ports. Supported: .NET NativeAOT on Linux, macOS and Windows; Mojo on Linux x86-64. Names are prefixed `libc:`, `POSIX:`, `Linux:`, `Win32:`, `OpenSSL:`; Win32 is not called in this part. A macro or struct layout that interop cannot express (`S_IS*`, `struct stat` times, `stdout`/`stderr`) goes into one small native shim. All path lexical rules are one common Tsonic implementation of Node's rules per OS; platform code only reads `cwd` for `resolve` and the OS constants. `mkdir` and `mkdtemp` use exclusive creation, with no existence check before it.
+These are feasible routes, not tested ports. Supported: .NET NativeAOT on Linux, macOS and Windows; Mojo on Linux x86-64. Names are prefixed `libc:`, `POSIX:`, `Linux:`, `Win32:`, `OpenSSL:`; Win32 is not called in this part. A macro or struct layout that interop cannot express (`S_IS*`, `struct stat` times, `stdout`/`stderr`) goes into one small native shim. All path lexical rules are one common Tsonic implementation of Node's rules per OS; platform code only reads `cwd` for `resolve` and the OS constants. `mkdir` and `mkdtemp` use exclusive creation, with no existence check before it.
 
 ## node:path
 
