@@ -45,7 +45,7 @@ State: proposed. Nothing here is built.
             path.ts                 node:path
             os.ts
             process.ts
-            process.mjs             the one native file: reads a variable of the environment
+            process.mjs             the one native file: what a description has no form for
             process.rules.json      what the compiler has to know about it
             fs.ts                   node:fs, the functions that end in Sync, Stats and the options
             fs/promises.ts          node:fs/promises
@@ -68,7 +68,7 @@ State: proposed. Nothing here is built.
         test/                       runs contract/ of the version of node-js that it fulfils
 
 - A type belongs to the module where Node declares it. Another module imports it from there with `./`.
-- A native file needs a reason. `process.env` of Node is an object with any keys, and a description has no form for that. So `process.mjs` has one function that takes a name and returns the text or `null`. There is no other native file.
+- A native file needs a reason. `process.env` of Node is an object with any keys, and a description has no form for that. `exitCode` can be a number or a text there, and `stdout` has a type that is computed. So `process.mjs` has five small functions: read a variable, read and set the exit code, write to the output, write to the error output. There is no other native file.
 
 ## 3. Rules for the code
 

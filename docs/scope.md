@@ -1,8 +1,8 @@
 # Scope
 
-Every function, class and type of the library. State: `planned`, `written` (not built), `tested`. Nothing else is exported.
+Every function, class and type of the library. State: `written` (not built; the cases give the expected output on Node), `tested`. Nothing else is exported.
 
-## node:path — planned
+## node:path — written
 
     export function basename(path: string): string;
     export function basename(path: string, suffix: string): string;
@@ -15,7 +15,7 @@ Every function, class and type of the library. State: `planned`, `written` (not 
     export function resolve(a: string, …): string;              // 1 to 8 inputs
     export function sep(): string;
 
-## node:os — planned
+## node:os — written
 
     export function EOL(): string;
     export function arch(): string;
@@ -25,7 +25,7 @@ Every function, class and type of the library. State: `planned`, `written` (not 
     export function platform(): string;
     export function tmpdir(): string;
 
-## node:process — planned
+## node:process — written
 
     export class WriteStream { write(text: string): void }
     export function argv(): string[];
@@ -40,7 +40,7 @@ Every function, class and type of the library. State: `planned`, `written` (not 
     export function stderr(): WriteStream;
     export function stdout(): WriteStream;
 
-## node:fs — planned
+## node:fs — written
 
     export class MakeDirectoryOptions { recursive: boolean | null }
     export class RmOptions { force: boolean | null; recursive: boolean | null }
@@ -54,7 +54,7 @@ Every function, class and type of the library. State: `planned`, `written` (not 
     export function mkdtempSync(prefix: string): string;
     export function readFileSync(path: string): uint8[];
     export function readFileSync(path: string, encoding: string): string;
-    export function readdirSync(path: string): string[];          // sorted by compare
+    export function readdirSync(path: string): string[];          // in no fixed order
     export function realpathSync(path: string): string;
     export function renameSync(from: string, to: string): void;
     export function rmSync(path: string): void;
@@ -65,7 +65,7 @@ Every function, class and type of the library. State: `planned`, `written` (not 
     export function writeFileSync(path: string, data: string): void;
     export function writeFileSync(path: string, data: Slice<uint8>): void;
 
-## node:crypto — planned
+## node:crypto — written
 
     export class Hash { update(data: string): void; update(data: Slice<uint8>): void; digest(): uint8[]; digest(encoding: string): string }
     export function createHash(algorithm: string): Hash;
@@ -73,16 +73,16 @@ Every function, class and type of the library. State: `planned`, `written` (not 
     export function randomBytes(count: uint32): uint8[];
     export function randomUUID(): string;
 
-## node:child_process — planned
+## node:child_process — written
 
     export class SpawnSyncReturns { readonly status: int32 | null; readonly stdout: string; readonly stderr: string }
     export function spawnSync(command: string, args: string[]): SpawnSyncReturns;     // never through a shell
 
-## node:fs/promises — planned, wave 2
+## node:fs/promises — written
 
 `copyFile`, `mkdir`, `mkdtemp`, `readFile`, `readdir`, `rename`, `rm`, `stat`, `writeFile`, `unlink`: the inputs of the functions of `node:fs` with `Sync`, the result as a `Task`. The classes come from `../fs`.
 
-## node:timers/promises — planned, wave 2
+## node:timers/promises — written
 
     export function setTimeout(milliseconds: uint32): Task<void>;
 
@@ -90,7 +90,6 @@ Every function, class and type of the library. State: `planned`, `written` (not 
 
 | Function | Difference | Reason |
 | --- | --- | --- |
-| `readdirSync`, `readdir` | the names are sorted | Node gives the order of the file system, which differs between systems |
 | `Hash.update` | returns nothing | returning the same object needs two names for one owner |
 | `Hash.digest(encoding)`, `readFileSync(path, encoding)` | `"hex"` and `"base64"` for a digest, `"utf8"` for a file; any other text fails | the same list on every platform |
 | `spawnSync` | the output is text in UTF-8, and a command that does not start is an error | one result instead of a union with a field `error` |
