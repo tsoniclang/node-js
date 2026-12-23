@@ -1,132 +1,50 @@
-// Owns the contract case runner: builds and runs each case and compares outputs.
+// Builds each case of contract/ as a package that has this library installed, runs it, and compares the output.
+//   node test/run.mjs [PART…]
+// TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
 import { execFile } from "node:child_process";
-import fs from "node:fs";
-import path from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, copyFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-function copyDir(from, to, rewrite) {
-    fs.mkdirSync(to, { recursive: true });
-    for (const e of fs.readdirSync(from, { withFileTypes: true })) {
-        const s = path.join(from, e.name);
-        const d = path.join(to, e.name);
-        if (e.isDirectory()) copyDir(s, d, rewrite);
-        else if (rewrite && e.name.endsWith(".ts")) {
-            const text = fs.readFileSync(s, "utf8").split('"node:').join('"../../../');
-            fs.writeFileSync(d, text);
-        } else fs.copyFileSync(s, d);
-    }
+const root = join(dirname(fileURLToPath(import.meta.url)), ".."), cases = join(root, "contract/cases"), parts = process.argv.slice(2);
+const { name: library } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const command = process.env.TSONIC_JS === undefined ? ["tsonic-js"] : [process.execPath, resolve(process.env.TSONIC_JS)];
+const names = readdirSync(cases, { recursive: true }).filter(name => name.endsWith(".ts") && (parts.length === 0 || parts.some(part => name.includes(part)))).sort();
+
+function run([program, ...inputs], cwd) {
+    return new Promise(done => execFile(program, inputs, { cwd, timeout: 60000 }, (error, output, errors) => done({ ok: error === null, output, errors: errors + (error?.code ?? "") })));
 }
 
-function findCases(dir, out, module, parts) {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, e.name);
-        if (e.isDirectory()) findCases(full, out, e.name, parts);
-        else if (e.name.endsWith(".ts")) {
-            const name = e.name.slice(0, -3);
-            const label = `${module}/${name}`;
-            if (!parts.length || parts.some((p) => label.includes(p))) out.push({ module, name, label });
-        }
-    }
-    return out;
+// The first line that is different.
+function difference(wanted, given) {
+    const a = wanted.split("\n"), b = given.split("\n"), at = a.findIndex((line, index) => line !== b[index]);
+    return at < 0 ? `more output: ${JSON.stringify(b[a.length])}` : `line ${at + 1}: wanted ${JSON.stringify(a[at])}, is ${JSON.stringify(b[at])}`;
 }
 
-function run(cmd, args, cwd, timeout) {
-    const opts = { cwd, timeout, maxBuffer: 67108864, encoding: "buffer" };
-    return new Promise((resolve) => {
-        execFile(cmd, args, opts, (error, stdout, stderr) => {
-            resolve({ ok: !error, stdout, stderr, detail: error ? error.message : "" });
-        });
-    });
+async function check(name, folder) {
+    mkdirSync(join(folder, "src"), { recursive: true });
+    mkdirSync(join(folder, "node_modules/@tsonic"), { recursive: true });
+    symlinkSync(root, join(folder, "node_modules", library), "dir");
+    copyFileSync(join(cases, name), join(folder, "src/main.ts"));
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }));
+    writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
+    const built = await run([...command, "build"], folder);
+    if (!built.ok) return built.output + built.errors;
+    const { ok, output, errors } = await run([process.execPath, "out/js/start.mjs"], folder), wanted = readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
+    if (!ok) return output + errors;
+    return output === wanted ? null : difference(wanted, output);
 }
 
-function firstDiff(expected, actual) {
-    const a = expected.toString().split("\n");
-    const b = actual.toString().split("\n");
-    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
-        const want = JSON.stringify(a[i] ?? "<missing>");
-        const got = JSON.stringify(b[i] ?? "<missing>");
-        if (want !== got) return `line ${i + 1}: expected ${want}, got ${got}`;
+mkdirSync(join(root, ".temp"), { recursive: true });
+const work = mkdtempSync(join(root, ".temp/run-")), failed = [];
+let next = 0;
+await Promise.all(Array.from({ length: 4 }, async () => {
+    while (next < names.length) {
+        const name = names[next++], reason = await check(name, join(work, name.replace(/[/.]/g, "-")));
+        if (reason !== null) failed.push(`FAIL ${name}\n${reason}`);
     }
-    return "bytes differ";
-}
-
-async function runCase(item, project, repo, driver) {
-    const out = `out/${item.module}-${item.name}`;
-    const app = `src/contract/cases/${item.module}/${item.name}.ts`;
-    const build = await run("node", [driver, "--out", out, "--app", app], project, 60000);
-    if (!build.ok) {
-        const text = `${build.stdout}${build.stderr}`;
-        return { ok: false, message: `compile failed\n${text || build.detail}` };
-    }
-    const exec = await run("node", [`${out}/start.mjs`], project, 10000);
-    if (!exec.ok) {
-        const text = `${exec.stdout}${exec.stderr}`;
-        return { ok: false, message: `run failed\n${text || exec.detail}` };
-    }
-    const file = path.join(repo, "contract", "cases", item.module, `${item.name}.out`);
-    const expected = fs.readFileSync(file);
-    if (!expected.equals(exec.stdout)) {
-        return { ok: false, message: `output differs\n${firstDiff(expected, exec.stdout)}` };
-    }
-    return { ok: true };
-}
-
-async function runAll(items, limit, fn) {
-    const results = [];
-    let index = 0;
-    async function worker() {
-        while (index < items.length) {
-            const i = index;
-            index += 1;
-            results[i] = await fn(items[i]);
-        }
-    }
-    const workers = [];
-    for (let w = 0; w < Math.min(limit, items.length); w += 1) workers.push(worker());
-    await Promise.all(workers);
-    return results;
-}
-
-async function main() {
-    const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-    const driver = process.env.TSONIC_JS ? path.resolve(process.env.TSONIC_JS) : "";
-    const parts = process.argv.slice(2);
-    const cases = findCases(path.join(repo, "contract", "cases"), [], "", parts);
-    if (!driver) {
-        console.error("TSONIC_JS is not set");
-        console.log(`0 of ${cases.length} cases passed`);
-        process.exitCode = 1;
-        return;
-    }
-    if (!cases.length) {
-        console.log("0 of 0 cases passed");
-        process.exitCode = 1;
-        return;
-    }
-    const base = path.join(repo, ".temp");
-    fs.mkdirSync(base, { recursive: true });
-    const project = fs.mkdtempSync(path.join(base, "run-"));
-    let passed = 0;
-    try {
-        fs.writeFileSync(path.join(project, "tsonic.json"), JSON.stringify({ name: "cases", targets: ["js"] }));
-        copyDir(path.join(repo, "src"), path.join(project, "src"), false);
-        copyDir(path.join(repo, "contract"), path.join(project, "src", "contract"), true);
-        // The library asks for the types of Node in the folder of the project.
-        copyDir(path.join(repo, "node_modules", "@types", "node"), path.join(project, "node_modules", "@types", "node"), false);
-        copyDir(path.join(repo, "node_modules", "undici-types"), path.join(project, "node_modules", "undici-types"), false);
-        const results = await runAll(cases, 4, (item) => runCase(item, project, repo, driver));
-        for (let i = 0; i < cases.length; i += 1) {
-            if (results[i].ok) passed += 1;
-            else console.log(`FAIL ${cases[i].label}\n${results[i].message}`);
-        }
-    } finally {
-        fs.rmSync(project, { recursive: true, force: true });
-    }
-    console.log(`${passed} of ${cases.length} cases passed`);
-    if (passed !== cases.length) process.exitCode = 1;
-}
-
-main().catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-});
+}));
+rmSync(work, { recursive: true });
+for (const text of failed) console.log(text);
+console.log(`${names.length - failed.length} of ${names.length} cases passed`);
+process.exitCode = failed.length === 0 && names.length > 0 ? 0 : 1;

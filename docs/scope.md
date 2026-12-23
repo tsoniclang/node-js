@@ -1,8 +1,8 @@
 # Scope
 
-Every function, class and type of the library. State: `written` (not built; the cases give the expected output on Node), `tested`. Nothing else is exported.
+Every function, class and type of the library. Nothing else is exported.
 
-## node:path — written
+## node:path
 
     export function basename(path: string): string;
     export function basename(path: string, suffix: string): string;
@@ -15,7 +15,7 @@ Every function, class and type of the library. State: `written` (not built; the 
     export function resolve(a: string, …): string;              // 1 to 8 inputs
     export function sep(): string;
 
-## node:os — written
+## node:os
 
     export function EOL(): string;
     export function arch(): string;
@@ -25,7 +25,7 @@ Every function, class and type of the library. State: `written` (not built; the 
     export function platform(): string;
     export function tmpdir(): string;
 
-## node:process — written
+## node:process
 
     export class WriteStream { constructor(error: boolean); write(text: string): void }
     export function argv(): string[];
@@ -37,7 +37,7 @@ Every function, class and type of the library. State: `written` (not built; the 
     export function stderr(): WriteStream;
     export function stdout(): WriteStream;
 
-## node:fs — written
+## node:fs
 
     export class MakeDirectoryOptions { constructor(); recursive: boolean | null }
     export class RmOptions { constructor(); force: boolean | null; recursive: boolean | null }
@@ -62,7 +62,7 @@ Every function, class and type of the library. State: `written` (not built; the 
     export function writeFileSync(path: string, data: string): void;
     export function writeFileSync(path: string, data: Slice<uint8>): void;
 
-## node:crypto — written
+## node:crypto
 
     export function hash(algorithm: string, data: string): string;          // hex in small letters
     export function hash(algorithm: string, data: Slice<uint8>): string;
@@ -71,11 +71,11 @@ Every function, class and type of the library. State: `written` (not built; the 
 
 `algorithm` is `md5`, `sha1`, `sha256`, `sha384` or `sha512`. Any other text is an error with `ERR_INVALID_ARG_VALUE`.
 
-## node:fs/promises — written
+## node:fs/promises
 
 `copyFile`, `mkdir`, `mkdtemp`, `readFile`, `readdir`, `rename`, `rm`, `stat`, `writeFile`, `unlink`: the inputs of the functions of `node:fs` with `Sync`, the result as a `Task`. Bytes are taken as `owned<uint8[]>`. The classes come from `../fs`.
 
-## node:timers/promises — written
+## node:timers/promises
 
     export function setTimeout(milliseconds: uint32): Task<void>;
 
