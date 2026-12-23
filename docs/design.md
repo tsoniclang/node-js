@@ -56,6 +56,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
             cases/
                 fs/read-text.ts     a program that prints
                 fs/read-text.out    what it has to print
+                programs/           longer programs that use several parts together
         test/
             run.mjs                 builds and runs the cases, and compares their output
             scope.mjs               compares docs/scope.md with the exports in src
