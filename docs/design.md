@@ -4,13 +4,11 @@
 
 | Library | Platform | Calls | State |
 | --- | --- | --- | --- |
-| `node-js` | JavaScript | Node | this repository |
+| `node-js` | JavaScript | Node | this repository, built |
 | `node-cil` | .NET, NativeAOT | `System.IO` and the other libraries of .NET | later |
 | `node-mojo`, `node-rust` | Mojo, Rust | their standard libraries | later |
 
 The rules of the language for such libraries are in [part 16 of the design of the compiler](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md). Without this library, `node:fs` in a program for JavaScript is Node's own module.
-
-State: proposed. Nothing here is built.
 
 ## 1. The form is common, the code is not
 
@@ -42,25 +40,24 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
         docs/
             design.md               this file
             platforms.md            what .NET and Mojo use for each function
-            scope.md                every function: planned, written, tested or left out with the reason
+            scope.md                every function, and what is left out with the reason
         src/                        one file for each module; the path is the name of the import
             path.ts                 node:path
             os.ts
             process.ts
             process.mjs             the one native file: what a description has no form for
-            process.rules.json      what the compiler has to know about it (not written yet, step 5)
+            process.rules.json      what the compiler has to know about it
             fs.ts                   node:fs, the functions that end in Sync, Stats and the options
             fs/promises.ts          node:fs/promises
             crypto.ts
             timers/promises.ts
         contract/                   what every library has to fulfil
-            form.txt                all modules with their exports and types, written by a program
+            form.txt                all modules with their exports and types (not written yet)
             cases/
                 fs/read-text.ts     a program that prints
                 fs/read-text.out    what it has to print
         test/
-            contract.test.mjs       builds and runs the cases, compares the form
-            scope.test.mjs          scope.md and the exports are the same list
+            run.mjs                 builds and runs the cases, and compares their output
 
     node-cil/                       later: the same paths in src, other bodies
         tsonic.json                 { "name": "node:", "targets": ["cil"] }
@@ -163,27 +160,20 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 
 ## 6. Tests
 
-1. **Cases.** A case is a program that prints, with its expected output beside it. The same cases run with every library. For a case without a difference of section 4, `node-js` also runs it without the library, against Node itself.
+1. **Cases.** A case is a program that prints, with its expected output beside it. The same cases run with every library.
 2. A case makes its files in a new folder below a folder that it is given, and leaves nothing behind.
 3. A case does not print what differs between systems: absolute paths, times, sizes of memory.
 4. Each signature has a case for the ordinary way, for the empty or largest input, and for each error that the scope names.
-5. `form.txt` is made from the checked headers with the comparison of LINK08, with origins, access, abilities and constructors. It is changed only on purpose, in a commit of its own, and a test compares the library with it. The form of another library is compared with the same file.
+5. Not written yet: `form.txt` is made from the checked headers with the comparison of LINK08, with origins, access, abilities and constructors. It is changed only on purpose, in a commit of its own, and a test compares the library with it. The form of another library is compared with the same file.
 6. The case of an error checks the whole code, and that the function did throw.
-7. The cases for paths expect a system with `/`. A case with `.win.out` beside it has another output on Windows.
-8. `scope.md` and the exports are the same list, in both directions.
+7. The cases for paths expect a system with `/`.
+8. `scope.md` and the exports are the same list, in both directions. No test checks that yet.
 
-## 7. Order
+## 7. Which modules
 
-| Wave | Modules | Needs from the compiler |
-| ---: | --- | --- |
-| 1 | path, os, process, fs, crypto | step 5: calls of a library |
-| 2 | fs/promises, timers/promises | step 6: tasks of a library |
+**Only what is essential:** what a command line, a build tool or a generator of a website needs. These are path, os, process, fs, crypto, fs/promises and timers/promises.
 
-**Only what is essential** (decided on 2026-12-23): what a command line, a build tool or a generator of a website needs. The archived libraries for Rust and .NET had 23 modules. Those that are not in the table are not part of the first version.
-
-`child_process` was written and removed again: nothing in our programs needs it, and signals, pipes and a command that does not start differ between platforms. The first ones to add later are `http`, `events` and `stream`. They need a decision about the form of events first: in Node the type of the listener depends on a text, as in `server.on("request", …)`.
-
-Until step 5 of the compiler exists, the code cannot be built. It counts as written, and as working only after the cases have run.
+`child_process` is left out: nothing in our programs needs it, and signals, pipes and a command that does not start differ between platforms. The first ones to add later are `http`, `events` and `stream`. They need a decision about the form of events first: in Node the type of the listener depends on a text, as in `server.on("request", …)`.
 
 ## 8. Open
 
