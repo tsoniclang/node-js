@@ -1,5 +1,5 @@
 export function readEnvironment(name) {
-    return process.env[name] ?? null;
+    return Object.hasOwn(process.env, name) ? process.env[name] : null;
 }
 
 export function writeOut(text) {
