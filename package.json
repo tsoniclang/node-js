@@ -12,6 +12,9 @@
     "src",
     "tsonic.json"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "test": "node test/run.mjs"
   },
