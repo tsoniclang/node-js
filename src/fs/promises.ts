@@ -67,8 +67,13 @@ export async function rm(path: string, options: RmOptions): Task<void> {
 
 export async function stat(path: string): Task<Stats> {
     const found = await nodeStat(path);
+    // Node has rounded a larger size already.
+    const size = found.size();
+    if (size > 9007199254740991) {
+        throw new Error("ERR_OUT_OF_RANGE: The size of the file must be at most 9007199254740991");
+    }
     return new Stats(
-        int64(found.size()),
+        int64(size),
         found.mtimeMs(),
         found.isFile(),
         found.isDirectory(),

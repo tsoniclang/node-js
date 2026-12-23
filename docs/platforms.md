@@ -11,9 +11,9 @@ Draft after review A-409; feasible routes, not tested ports. Supported: .NET Nat
 | `extname(path)` | common | common | Node dot rules |
 | `isAbsolute(path)` | common | common | OS roots, including drives and UNC |
 | `join(a, …)` (1 to 8) | common | common | later absolute stays a segment |
-| `normalize(path)` | common | common | lexical only; never absolute |
-| `relative(from, to)` | common | common | equal is empty; different drives give target |
-| `resolve(a, …)` (1 to 8) | common + `Environment.CurrentDirectory` | common + `POSIX:getcwd` | right to left; no links |
+| `normalize(path)` | common | common | lexical only; an absolute path stays absolute |
+| `relative(from, to)` | common + `Environment.CurrentDirectory` | common + `POSIX:getcwd` | equal is empty; different drives give target |
+| `resolve(a, …)` (1 to 8) | common + `Environment.CurrentDirectory` | common + `POSIX:getcwd` | right to left; no links; Windows also needs the directory of each drive |
 | `sep()` | OS constant | OS constant | separator of the running system |
 
 ## node:os
@@ -36,7 +36,7 @@ Draft after review A-409; feasible routes, not tested ports. Supported: .NET Nat
 | `argv()` | `Environment.ProcessPath` twice, then argument tail | entry args; program twice, then args | no `Win32:GetCommandLineW` |
 | `cwd()` | `Environment.CurrentDirectory` | `POSIX:getcwd` | UTF-8 text |
 | `env(name)` | `Environment.GetEnvironmentVariable` | `libc:getenv` | missing is null; node-js own-key in `process.mjs` |
-| `exit(code)` | `Environment.Exit` | `libc:exit` | never returns |
+| `exit(code)` | `Environment.Exit` | `libc:exit` | only on the first thread, checked before the call; never returns |
 | `pid()` | `Environment.ProcessId` | `POSIX:getpid` | int32 |
 | `platform()` | as `os.platform()` | target OS constant | same Node names |
 | `stderr()` | `Console.Error` | native shim to `stderr` | shared with `WriteStream` |
@@ -46,8 +46,8 @@ Draft after review A-409; feasible routes, not tested ports. Supported: .NET Nat
 
 | Export | .NET | Mojo | Note |
 | --- | --- | --- | --- |
-| `hash` | `IncrementalHash`; finalize once; `Convert.ToHexStringLower`; dispose | `OpenSSL:EVP_DigestInit_ex`, `Update`, `Final_ex`, `EVP_MD_CTX_free` | allowlist; lowercase hex |
-| `randomBytes(count)` | `RandomNumberGenerator.GetBytes` | `OpenSSL:RAND_bytes`, loop on short reads | bound to int range |
+| `hash` | `IncrementalHash`; finalize once; `Convert.ToHexStringLower`; dispose | `OpenSSL:EVP_Digest` | fixed list; lowercase hex; an algorithm that the installed library refuses is an error |
+| `randomBytes(count)` | `RandomNumberGenerator.GetBytes` | `OpenSSL:RAND_bytes`, success is exactly 1 | 0 to 2147483647, checked before the call |
 | `randomUUID()` | `Guid.NewGuid`, format D, lowercase | `OpenSSL:RAND_bytes`; set version 4 and variant; format lowercase | 8-4-4-4-12 |
 
 ## node:fs
@@ -59,7 +59,7 @@ Draft after review A-409; feasible routes, not tested ports. Supported: .NET Nat
 | `Stats` | native shim: libc `stat`/`lstat` or Win32 `GetFileInformationByHandleEx`; `S_IS*` and time fields in shim | C ABI: libc `stat`/`lstat`; Linux `st_mtim`; shim for `S_IS*` | with work — macros are not functions; time fields vary; copy at construction |
 | `appendFileSync` | `FileStream` append, UTF-8 without BOM | libc `fopen` append, `fwrite` loop, `fclose` | with work — errors and partial writes |
 | `copyFileSync` | `File.Copy(from, to, true)` | libc `open`, `read`, `write` loop, `close` | with work — partial I/O and errors |
-| `existsSync` | `File.Exists` or `Directory.Exists` | libc `stat`; false on any error | yes |
+| `existsSync` | shim of `statSync`; false on any error; not `File.Exists`, which is true for a link without its target | libc `stat`; false on any error | with work — follows links |
 | `lstatSync` | native shim `lstat`; Win32 open with reparse point, no follow | libc `lstat` | with work — exact metadata |
 | `mkdirSync` (with or without options) | shim: Win32 `CreateDirectoryW` or libc `mkdir`; exclusive, parent loop | libc `mkdir`; exclusive, parent loop | with work — `Directory.CreateDirectory` creates parents and succeeds if exists |
 | `mkdtempSync` | exclusive `CreateDirectoryW`/`mkdir` retry loop; prefix may be a path | POSIX `mkdtemp` or exclusive `mkdir` loop; prefix may be a path | with work — no temp-dir substitution |
@@ -94,7 +94,7 @@ All tasks use real async scheduling off the caller task thread, close handles be
 
 | Export | .NET | Mojo | Fits |
 | --- | --- | --- | --- |
-| `setTimeout(milliseconds)` | `Task.Delay` | the timer of its task runtime, never a blocking `nanosleep` on the thread of the caller | with work — 0 to 2147483647 ms on every platform, a larger number is an error; it can take longer and never less |
+| `setTimeout(milliseconds)` | `Task.Delay` | the timer of its task runtime, never a blocking `nanosleep` on the thread of the caller | with work — 0 to 2147483647 ms on every platform, a larger number is an error in the task; the exact time is not promised |
 
 ## Removed
 
@@ -105,8 +105,8 @@ All tasks use real async scheduling off the caller task thread, close handles be
 ## What every platform has to do
 
 - Paths: use common Tsonic code per OS, not platform path helpers. Include `basename("a", "a")` as empty, a later absolute segment in `join`, equal paths in `relative`, and Windows drive-relative and rooted inputs.
-- Errors: take the Node code from the structured OS error, never from the end of a message, and prefix the text with the code and a colon. Cover ENOENT, EEXIST, EACCES, ENOTDIR, EISDIR, ENOTEMPTY and ERR_INVALID_ARG_VALUE in sync and async functions.
-- Stats: keep exact int64 size without a JS number round-trip and reject unsafe numeric sizes; `mtimeMs` is float64 milliseconds, keeping the file system fraction and using zero when none exists; `stat` follows links and `lstat` does not; `S_IS*` are macros and need the shim.
+- Errors: take the Node code from the structured OS error, never from the end of a message, and prefix the text with the code and a colon. The promised codes are the table in section 4 of the design, for functions with and without `Sync`.
+- Stats: keep exact int64 size and refuse a size above 9007199254740991; `mtimeMs` is float64 milliseconds, keeping the file system fraction and using zero when none exists; `stat` follows links and `lstat` does not; `S_IS*` are macros and need the shim.
 - `mkdir`: create exclusively with `mkdir`/`CreateDirectoryW` and no existence check before it; recursive accepts an existing directory; non-recursive throws EEXIST.
 - `mkdtemp`: treat the supplied prefix as a path prefix, create exclusively with retry, and never substitute the temp directory.
 - Read: use binary mode, handle partial reads, decode UTF-8 explicitly and keep a BOM; accept only `utf8` and throw for other encodings.

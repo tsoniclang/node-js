@@ -102,8 +102,13 @@ export function statSync(path: string): Stats { return toStats(nodeStatSync(path
 export function symlinkSync(target: string, path: string): void { nodeSymlinkSync(target, path); }
 
 function toStats(found: NodeStats): Stats {
+    // Node has rounded a larger size already.
+    const size = found.size();
+    if (size > 9007199254740991) {
+        throw new Error("ERR_OUT_OF_RANGE: The size of the file must be at most 9007199254740991");
+    }
     return new Stats(
-        int64(found.size()),
+        int64(size),
         found.mtimeMs(),
         found.isFile(),
         found.isDirectory(),

@@ -1,11 +1,11 @@
 import {
     argv as nodeArgv,
-
     cwd as nodeCwd,
     exit as nodeExit,
     pid as nodePid,
     platform as nodePlatform
 } from "process";
+import { isMainThread as nodeIsMainThread } from "worker_threads";
 
 declare function readEnvironment(name: string): string | null;
 declare function writeOut(text: string): void;
@@ -33,7 +33,13 @@ export function cwd(): string { return nodeCwd(); }
 
 export function env(name: string): string | null { return readEnvironment(name); }
 
-export function exit(code: int32): never { nodeExit(float64(code)); }
+// Node ends only the worker if a worker calls it.
+export function exit(code: int32): never {
+    if (!nodeIsMainThread()) {
+        throw new Error("ERR_WORKER_UNSUPPORTED_OPERATION: Only the first thread of the program can end it");
+    }
+    nodeExit(float64(code));
+}
 
 export function pid(): int32 { return int32(nodePid()); }
 

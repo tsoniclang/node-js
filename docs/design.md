@@ -16,13 +16,14 @@ State: proposed. Nothing here is built.
 
 **Form:** the modules, exports, types and rules that a program can see. It is the same in every library. **Code:** what stands in the bodies. It is written for each platform.
 
-    // node-js/src/fs.ts                              // node-cil/src/fs.ts, later
-    import { existsSync as exists } from "fs";        import { File, Directory } from "System.IO";
+    // node-js/src/crypto.ts                          // node-cil/src/crypto.ts, later
+    import { randomUUID as uuid } from "crypto";      import { Guid } from "System";
 
-    export function existsSync(path: string)          export function existsSync(path: string)
-        : boolean {                                       : boolean {
-        return exists(path);                              return File.Exists(path) || Directory.Exists(path);
+    export function randomUUID(): string {            export function randomUUID(): string {
+        return uuid();                                    return Guid.NewGuid().ToString("D");
     }                                                 }
+
+A function of the platform with a similar name is not enough. `File.Exists` of .NET is true for a link whose target is missing, `existsSync` of Node is false. So each library passes the same cases.
 
 | Rule | |
 | --- | --- |
@@ -86,20 +87,35 @@ State: proposed. Nothing here is built.
 | `number` | `int32` for codes and descriptors, `uint32` for counts, `int64` for sizes of files and memory, `float64` for times and fractions | the exact type of the platform |
 | `string \| Buffer \| URL` as a path | `string` | |
 | a text or bytes, by an option | two signatures: `readFileSync(path): uint8[]` and `readFileSync(path, encoding): string`. `encoding` can only be `"utf8"`; any other text fails. | |
-| bytes as an input | `Slice<uint8>` | no copy at the call |
+| bytes as an input of a function that ends before it returns | `Slice<uint8>` | no copy at the call. For tasks see below. |
 | bytes as a result | `uint8[]` | the program owns them |
 | options object | a class with the name from `@types/node`. Required fields are inputs of the constructor, the others are `T \| null` and begin as `null`. | |
 | the result depends on an option | a function for each result, if both are in the scope | |
 | `undefined` | `null` | |
 | any number of inputs (`join`, `resolve`) | signatures with 1 to 8 inputs | the language has no such input |
 | a value that is known only at run time (`EOL`, `argv`, `pid`, `platform`, `sep`) | a function: `EOL()`, `argv()` | a module of Tsonic runs nothing when it is loaded |
-| one thread of the program is the main one | `exit` ends the program | a worker of Node is not a program of its own |
+| `exit` in a worker ends the worker only | `exit` ends the program and can only be called on the thread on which the program began. Elsewhere it fails with `ERR_WORKER_UNSUPPORTED_OPERATION`. | the same meaning on every platform |
+| the size of a file as `number` | `int64`, up to 9007199254740991 bytes. A larger file fails with `ERR_OUT_OF_RANGE`. | Node has rounded a larger number before it gives it to us |
 | the first two entries of `argv()` | the program that runs the code and the code; on a platform without that difference both are the program | |
 | `process.env.NAME` | `env(name): string \| null` | |
 | `Promise<T>` | `Task<T>` | |
 | subclass, prototype, `Symbol`, `any` | left out | |
 
-**Errors.** A function that fails throws an `Error`. For `node:fs` its text begins with one of these codes and a colon, if the platform reports this case: `ENOENT`, `EEXIST`, `EACCES`, `ENOTDIR`, `EISDIR`, `ENOTEMPTY`. An input that is not allowed gives `ERR_INVALID_ARG_VALUE: ` and the rule, the same in the functions with and without `Sync`. Every other text is that of the platform. A library finds the code from the structured error of its platform and never from the end of a message. Node writes the code at the beginning of the text already, so `node-js` passes it on.
+**Errors.** A function that fails throws an `Error`. These texts are promised, always with a colon behind the code:
+
+| Case | Text begins with |
+| --- | --- |
+| a path that has to exist is missing | `ENOENT` |
+| `mkdir` or `symlink` for something that exists | `EEXIST` |
+| the system refuses the access | `EACCES` or `EPERM`, as the system says |
+| a part of the path is a file and not a directory | `ENOTDIR`, on Windows also `ENOENT` |
+| a directory is read as a file | `EISDIR` |
+| a text that is not in the list of allowed ones | `ERR_INVALID_ARG_VALUE` |
+| a number outside of its range | `ERR_OUT_OF_RANGE` |
+
+Every other text is that of the platform, for example for `rm` of a directory without `recursive`. A library finds the code from the structured error of its platform and never from the end of a message. Node writes the code at the beginning of the text already, so `node-js` passes it on.
+
+**When an error arrives.** A function that returns a `Task` never throws at the call. Every error is in the task, also for an input that is not allowed.
 
 **Values from a fixed list**, such as an encoding or the name of a hash, are compared here, and Node is called with the literal in each branch. So the list is the same on every platform and does not depend on how Node was built.
 
@@ -135,11 +151,15 @@ State: proposed. Nothing here is built.
 
     export function statSync(path: string): Stats {
         const found = stat(path);
-        return new Stats(int64(found.size()), found.mtimeMs(), found.isFile(), found.isDirectory(),
-            found.isSymbolicLink());
+        // Node has rounded a larger size already.
+        const size = found.size();
+        if (size > 9007199254740991) {
+            throw new Error("ERR_OUT_OF_RANGE: The size of the file must be at most 9007199254740991");
+        }
+        return new Stats(int64(size), found.mtimeMs(), found.isFile(), found.isDirectory(), found.isSymbolicLink());
     }
 
-`found.size()` is written with parentheses, because a field of a class of Node is described as a function that reads it. `int64(…)` fails if the number does not fit, and never rounds.
+`found.size()` is written with parentheses, because a field of a class of Node is described as a function that reads it. `int64(…)` cannot find a rounding that happened before, so the size is compared first.
 
 ## 6. Tests
 

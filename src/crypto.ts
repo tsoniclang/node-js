@@ -20,6 +20,11 @@ export function hash(algorithm: string, data: Slice<uint8>): string {
     throw new Error("ERR_INVALID_ARG_VALUE: The algorithm must be md5, sha1, sha256, sha384 or sha512");
 }
 
-export function randomBytes(count: uint32): uint8[] { return nodeRandomBytes(float64(count)); }
+export function randomBytes(count: uint32): uint8[] {
+    if (count > 2147483647) {
+        throw new Error("ERR_OUT_OF_RANGE: The count must be at most 2147483647");
+    }
+    return nodeRandomBytes(float64(count));
+}
 
 export function randomUUID(): string { return nodeRandomUUID(); }
