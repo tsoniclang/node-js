@@ -401,9 +401,27 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
 
 These are the functions of `node:fs` with `Sync`, with the result as a `Task`. The classes `MakeDirectoryOptions`, `RmOptions` and `Stats` are those of `node:fs`.
 
+## node:timers
+
+    export class Timeout { constructor(handle: owned<TimeoutHandle>); close(): void; refresh(): void; ref(): void; unref(): void; hasRef(): boolean; isClosed(): boolean }
+    export class Immediate { constructor(handle: owned<ImmediateHandle>); close(): void; ref(): void; unref(): void; hasRef(): boolean; isClosed(): boolean }
+    export function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timeout;
+    export function setInterval(callback: owned<() => void>, milliseconds: uint32): Timeout;
+    export function setImmediate(callback: owned<() => void>): Immediate;
+    export function clearTimeout(timeout: Timeout): void;
+    export function clearInterval(timeout: Timeout): void;
+    export function clearImmediate(immediate: Immediate): void;
+
 ## node:timers/promises
 
+    export class TimerOptions { constructor(); ref: boolean | null }
     export function setTimeout(milliseconds: uint32): Task<void>;
+    export function setTimeout(milliseconds: uint32, options: TimerOptions): Task<void>;
+    export function setImmediate(options: TimerOptions): Task<void>;
+    export function setImmediate(): Task<void>;
+    export function setInterval(milliseconds: uint32): AsyncSequence<uint32>;
+    export function setInterval(milliseconds: uint32, options: TimerOptions): AsyncSequence<uint32>;
+    export function schedulerWait(milliseconds: uint32): Task<void>;
 
 ## Differences from Node that are not in the table of the design
 

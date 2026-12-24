@@ -20,6 +20,7 @@
         "internal/http-handles",
         "internal/net-handles",
         "internal/stream",
+        "internal/timers-handles",
         "internal/transport",
         "internal/wake",
         "net/addresses",
