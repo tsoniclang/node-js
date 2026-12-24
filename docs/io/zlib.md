@@ -1,0 +1,127 @@
+# node:zlib
+
+## node:zlib
+
+```ts
+export class ZlibOptions {
+    constructor();
+    level: int32 | null;
+    strategy: string | null;
+    windowBits: int32 | null;
+    memLevel: int32 | null;
+    chunkSize: uint32 | null;
+    finishFlush: int32 | null;
+    flush: int32 | null;
+    dictionary: uint8[] | null;
+    maxOutputLength: int64 | null;
+}
+
+export class BrotliOptions {
+    constructor();
+    quality: int32 | null;
+    windowBits: int32 | null;
+    mode: string | null;
+    chunkSize: uint32 | null;
+    maxOutputLength: int64 | null;
+}
+
+export class ZstdOptions {
+    constructor();
+    level: int32 | null;
+    chunkSize: uint32 | null;
+    maxOutputLength: int64 | null;
+}
+
+export function gzipSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+export function gzipSync(data: Slice<uint8>): uint8[];
+export function gunzipSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+export function gunzipSync(data: Slice<uint8>): uint8[];
+export function deflateSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+export function deflateSync(data: Slice<uint8>): uint8[];
+export function inflateSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+export function inflateSync(data: Slice<uint8>): uint8[];
+export function deflateRawSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+export function deflateRawSync(data: Slice<uint8>): uint8[];
+export function inflateRawSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+export function inflateRawSync(data: Slice<uint8>): uint8[];
+export function unzipSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+export function unzipSync(data: Slice<uint8>): uint8[];
+export function brotliCompressSync(data: Slice<uint8>, options: BrotliOptions): uint8[];
+export function brotliCompressSync(data: Slice<uint8>): uint8[];
+export function brotliDecompressSync(data: Slice<uint8>, options: BrotliOptions): uint8[];
+export function brotliDecompressSync(data: Slice<uint8>): uint8[];
+export function zstdCompressSync(data: Slice<uint8>, options: ZstdOptions): uint8[];
+export function zstdCompressSync(data: Slice<uint8>): uint8[];
+export function zstdDecompressSync(data: Slice<uint8>, options: ZstdOptions): uint8[];
+export function zstdDecompressSync(data: Slice<uint8>): uint8[];
+
+export function gzip(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+export function gzip(data: owned<uint8[]>): Task<uint8[]>;
+export function gunzip(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+export function gunzip(data: owned<uint8[]>): Task<uint8[]>;
+export function deflate(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+export function deflate(data: owned<uint8[]>): Task<uint8[]>;
+export function inflate(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+export function inflate(data: owned<uint8[]>): Task<uint8[]>;
+export function deflateRaw(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+export function deflateRaw(data: owned<uint8[]>): Task<uint8[]>;
+export function inflateRaw(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+export function inflateRaw(data: owned<uint8[]>): Task<uint8[]>;
+export function unzip(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+export function unzip(data: owned<uint8[]>): Task<uint8[]>;
+export function brotliCompress(data: owned<uint8[]>, options: BrotliOptions): Task<uint8[]>;
+export function brotliCompress(data: owned<uint8[]>): Task<uint8[]>;
+export function brotliDecompress(data: owned<uint8[]>, options: BrotliOptions): Task<uint8[]>;
+export function brotliDecompress(data: owned<uint8[]>): Task<uint8[]>;
+export function zstdCompress(data: owned<uint8[]>, options: ZstdOptions): Task<uint8[]>;
+export function zstdCompress(data: owned<uint8[]>): Task<uint8[]>;
+export function zstdDecompress(data: owned<uint8[]>, options: ZstdOptions): Task<uint8[]>;
+export function zstdDecompress(data: owned<uint8[]>): Task<uint8[]>;
+
+export function createGzip(options: ZlibOptions): Transform;
+export function createGzip(): Transform;
+export function createGunzip(options: ZlibOptions): Transform;
+export function createGunzip(): Transform;
+export function createDeflate(options: ZlibOptions): Transform;
+export function createDeflate(): Transform;
+export function createInflate(options: ZlibOptions): Transform;
+export function createInflate(): Transform;
+export function createDeflateRaw(options: ZlibOptions): Transform;
+export function createDeflateRaw(): Transform;
+export function createInflateRaw(options: ZlibOptions): Transform;
+export function createInflateRaw(): Transform;
+export function createUnzip(options: ZlibOptions): Transform;
+export function createUnzip(): Transform;
+export function createBrotliCompress(options: BrotliOptions): Transform;
+export function createBrotliCompress(): Transform;
+export function createBrotliDecompress(options: BrotliOptions): Transform;
+export function createBrotliDecompress(): Transform;
+export function createZstdCompress(options: ZstdOptions): Transform;
+export function createZstdCompress(): Transform;
+export function createZstdDecompress(options: ZstdOptions): Transform;
+export function createZstdDecompress(): Transform;
+export function crc32(data: Slice<uint8>): uint32;
+export function crc32(data: Slice<uint8>, value: uint32): uint32;
+```
+
+**Behavior.** Sync functions take a borrowed slice and return a fresh `uint8[]`; async functions take owned input kept until the native callback settles and return `Task<uint8[]>`; no error is thrown at the call. Async functions take options by value for the call and copy any option array (such as `dictionary`) into owned bytes before waiting, so no caller option or slice is borrowed across an await. Streams return the shared `node:stream` `Transform` handle (via the internal stream factory) over one private native zlib stream, with the same `read/write/writeText/end/close` contract; `close` destroys the native stream. `createGunzip`/`createInflate`/`createUnzip` fail a pending or later `write`/`end`/`read` task with Node's zlib error code. `ZlibOptions.strategy` is one of `"default"`, `"filtered"`, `"huffmanOnly"`, `"rle"`, `"fixed"`; another string is `ERR_INVALID_ARG_VALUE`. `BrotliOptions.mode` is `"generic"`, `"text"` or `"font"`. `level` is `-1..9` for zlib/deflate, `0..11` for Brotli, `-131072..22` for zstd; out of range is `ERR_OUT_OF_RANGE`. `dictionary` is copied into owned bytes for the task or borrowed only for the synchronous call. `chunkSize` must be at least 64; `maxOutputLength` bounds the result and overflow fails with `ERR_BUFFER_TOO_LARGE`. `crc32` is the standard IEEE CRC-32; with `value` it continues that checksum.
+
+**Ownership and handles.** No native zlib stream, handle id or platform type crosses the module boundary; the only returned handle is `Transform` from `node:stream`. Sync results are owned by the caller; async inputs belong to the task even if the caller stops awaiting. Streams do not share a native object with another public handle. Every error is in the returned task for async functions and thrown as `Error` for sync functions and stream creation option validation.
+
+**JavaScript implementation.** `ZlibOptions.dictionary` is a public option array and uses `uint8[] | null`; the wrapper copies it into owned bytes for a task or passes a borrowed slice only to a synchronous call, so no caller array is borrowed across an await. `src/zlib.mjs` exists only for the task form of `gzip(...)` etc., because `@types/node` declares the callback form with a callback `(error, result)` and no task form, and stream creation needs a private native stream inside `Transform`. Its operations are `compress(method, bytes, options)` completing with `Uint8Array`, `createStream(method, options): NativeStream`, and `crc32(bytes, value): uint32`. Public wrappers declare `Task<uint8[]>`; native waits return Promises, and completion crosses the common JavaScript backend Task/Promise boundary per the shared design. Options are plain data copied to Node's option object before any wait. `src/zlib.rules.json` states `keeps: true` for task bytes, `calls: during` plus `later` for completion, `thread: program`, `requires: nothing`, `fails: true`, `accepts: native`. No files are opened or work started at import time.
+
+**Product files.**
+```
+src/zlib.ts
+src/zlib.mjs
+src/zlib.rules.json
+```
+
+**Omissions.**
+- `constants`: the numeric zlib/Brotli/zstd constant table is not exported as a platform object; `ZlibOptions.strategy` and `BrotliOptions.mode` use fixed strings and levels use exact integer ranges. Compiler request if raw constant codes are required: static constant classes with `values` facts.
+- `inflateSync` with `info: true`, `params` for Brotli, `finishFlush`/`flush` float values beyond documented int32: these change the result shape or use platform constant objects; `info` returns `{ buffer, engine }` where `engine` is a platform handle and is omitted.
+- Callback forms `gzip(data, callback)`, `gunzip(data, callback)` and event-style zlib streams: replaced by `Task<uint8[]>` and the shared `Transform` wrapper; callback overloads would duplicate ownership and error delivery.
+- `ZlibBase`, `Gzip`, `Gunzip`, `Deflate`, `Inflate`, `BrotliCompress` subclass types and `zlib.createZstd*` options from newer Node not in `@types/node` 25.9.1: no platform classes in the form; zstd is included only through `ZstdOptions`/functions present in the installed declarations.
+- `maxOutputLength` above `int64` range and sizes above 9007199254740991 bytes: fail with `ERR_OUT_OF_RANGE` before conversion.
+
+**Tests** (`contract/cases/zlib/`): `gzip-roundtrip-sync`, `gzip-roundtrip-task`, `deflate-raw-unzip`, `brotli-roundtrip`, `zstd-roundtrip` (if Node built with zstd), `crc32-values`, `bad-data-error`, `bad-level-range`, `bad-strategy`, `max-output-length`, `stream-gzip-pipeline`, `stream-error-task`, `task-keeps-input`.
