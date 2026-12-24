@@ -4,9 +4,9 @@
 
 ```ts
 export class ReadLineOptions {
-    constructor(input: Readable);
-    input: Readable;
-    output: Writable | null;
+    constructor(input: owned<ReadableSource>);
+    input: ReadableSource;
+    output: WritableSink | null;
     prompt: string | null;
     terminal: boolean | null;
     historySize: uint32 | null;
@@ -16,7 +16,7 @@ export class ReadLineOptions {
 }
 
 export class Interface {
-    private constructor();
+    constructor(handle: owned<InterfaceHandle>);
     lines(): AsyncSequence<string>;
     question(query: string, callback: owned<(answer: string) => void>): void;
     prompt(preserveCursor: boolean): void;
@@ -30,7 +30,7 @@ export class Interface {
     isClosed(): boolean;
 }
 
-export function createInterface(input: Readable, output: Writable): Interface;
+export function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface;
 export function createInterface(options: ReadLineOptions): Interface;
 ```
 
@@ -57,7 +57,7 @@ src/readline.rules.json
 
 ```ts
 export class Interface {
-    private constructor();
+    constructor(handle: owned<InterfaceHandle>);
     lines(): AsyncSequence<string>;
     question(query: string): Task<string>;
     prompt(preserveCursor: boolean): void;
@@ -71,8 +71,15 @@ export class Interface {
     isClosed(): boolean;
 }
 
-export function createInterface(input: Readable, output: Writable): Interface;
+export function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface;
 export function createInterface(options: ReadLineOptions): Interface;
 ```
 
 `ReadLineOptions` is the class of `node:readline` and is imported from `./readline` in the implementation; it is not redeclared here. `Interface.lines()` is the same Tsonic async-generator sequence as in `node:readline`; the native bridge supplies only one-shot line waits. This is the same interface with `question(query)` returning `Task<string>` instead of a callback. The task settles with the next line, fails with the input error, and fails with `ERR_USE_AFTER_CLOSE` if `close()` is called while it is pending. Closing the task ends only the waiting; the one-shot listener is removed. All other behavior, limitations and bridge functions are identical. Tests reuse the `readline` cases with `question-task`, `question-closes-pending`, `question-input-error`, plus `create-options`.
+
+
+### Construction boundary
+
+The handle inputs of factory-created classes belong to the private module
+`src/internal/readline-handles.ts`. Only this package can name them. The constructor
+transfers ownership without exposing a platform object.

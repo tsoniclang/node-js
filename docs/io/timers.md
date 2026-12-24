@@ -4,7 +4,7 @@
 
 ```ts
 export class Timeout {
-    private constructor();
+    constructor(handle: owned<TimeoutHandle>);
     close(): void;
     refresh(): void;
     ref(): void;
@@ -14,7 +14,7 @@ export class Timeout {
 }
 
 export class Immediate {
-    private constructor();
+    constructor(handle: owned<ImmediateHandle>);
     close(): void;
     ref(): void;
     unref(): void;
@@ -70,3 +70,10 @@ export function schedulerWait(milliseconds: uint32): Task<void>;
 **Omissions.** `setInterval` payload `value` generic argument (Node yields arbitrary values): the form yields the tick count only, because a generic value could be a non-copyable owner; wrap your own value. `AbortSignal` in `TimerOptions`: no abort signal type; close the returned task/sequence or use `node:timers` `Timeout.close`. `scheduler` object and `scheduler.yield()`: omitted as above; `schedulerWait` covers waiting. `setTimeout` concurrency with `ref: false` and process exit: behavior follows Node's event loop and is not fixed across platforms except that `unref` does not keep the program alive.
 
 **Tests** (`contract/cases/timers/`): `timeout-task`, `timeout-range`, `immediate-task`, `timeout-ref-unref`, `timeout-close-refresh`, `interval-sequence-ticks`, `interval-break-clears`, `timer-options-ref-false`, `callback-timeout-basic`, `callback-interval-clear`, `callback-error-native` (documented uncaught behavior). Case paths use the product names above (`contract/cases/timers/` for both modules, with promises cases prefixed `promises-`).
+
+
+### Construction boundary
+
+The handle inputs of factory-created classes belong to the private module
+`src/internal/timers-handles.ts`. Only this package can name them. The constructor
+transfers ownership without exposing a platform object.

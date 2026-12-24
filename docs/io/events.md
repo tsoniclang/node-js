@@ -54,8 +54,7 @@ threshold, zero disables it. No mutable module state exists in Tsonic.
 The module-level setter with no emitter is excluded for that reason.
 The asynchronous helpers subscribe once per waiter or sequence, use a
 single pending task per consumer, and unsubscribe on failure, return or
-early close. The language must provide a wakeable wait before implementing
-these helpers. A timer loop is not an implementation of a wait.
+early close. A private Wake supplies the pending wait. No timer polling is needed.
 
 ### Omissions
 - `off`, `removeListener`, `prependListener`, `prependOnceListener`: listener identity comparison is not available for owned function values and would require sharing a function handle; use the returned `EventSubscription.close()`.
@@ -76,3 +75,36 @@ these helpers. A timer loop is not an implementation of a wait.
 - `error-unhandled-throws.ts/.out`: `emitError` with no listener throws the same error; with listener returns true.
 - `once-await.ts/.out`: `await once(emitter, "ready")`; dropping an awaited task removes the temporary listener.
 - `on-sequence.ts/.out`: `for await` over payloads, early break removes listener, emitter end ends loop.
+
+### Waking a task
+
+`src/internal/wake.ts` is private to the package. Its native operations
+live in `src/internal/wake.mjs` and `src/internal/wake.rules.json`. The
+same contract applies to the independent globals package.
+
+```ts
+export class Wake {
+    constructor();
+    wait(): Task<void>;
+    wake(): void;
+}
+```
+
+One outstanding wait is allowed. A second fails with ERR_INVALID_STATE.
+One or several calls to wake before wait satisfy exactly the next wait.
+After a waiting task closes the signal is reusable. The cancellation guard
+detaches only its own outstanding waiter. A late close cannot remove a newer
+waiter. Event payloads and ordering remain in the caller's Tsonic storage.
+Test wake before and after wait, two wakes, overlapping waits, close and reuse.
+
+### Reentry and release
+
+The emitter wraps shared listener state. Take a short guard only to change
+registration data or to snapshot the active registrations. Release it before
+dispatch. A subscription holds a weak reference and a registration identity.
+On close remove that registration immediately, including the stored callback.
+Only snapshots in progress may keep it alive. Clear the one-shot registration
+before calling it. A nested emit can consume a one-shot listener that also
+appears in an outer snapshot. Its shared fired flag prevents a second call.
+An ordinary removal leaves existing snapshots intact. Build the snapshot in
+one pass. No transfer by repeated removal from the front of a list.
