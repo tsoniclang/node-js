@@ -30,7 +30,7 @@ export class SecureServerOptions {
     minVersion: string | null;
     maxVersion: string | null;
     alpnProtocols: string[] | null;
-    sniCallback: owned<(servername: string) => SecureContext | null> | null;
+    sniCallback: ((servername: string) => SecureContext | null) | null;
     settings: Settings | null;
     peerMaxConcurrentStreams: uint32 | null;
 }
@@ -54,7 +54,7 @@ export class ClientSessionRequestOptions {
     endStream: boolean | null;
     exclusive: boolean | null;
     waitForTrailers: boolean | null;
-    timeoutMs: uint32 | null;
+    timeout: uint32 | null;
 }
 
 export class Server {
@@ -192,6 +192,8 @@ export function connect(authority: string): Task<ClientHttp2Session>;
 
 `Headers` is imported from `node:http`; `EventSubscription` from `node:events`; `AddressInfo` from `node:net`; `SecureContext` from `node:tls`.
 
+All timeout and delay fields and arguments in this module are milliseconds.
+
 ## behavior
 
 - `connect(authority)` accepts `http://host:port` or `https://host:port` and resolves with the session after the connection, protocol preface and initial settings exchange. Connection and TLS failures reject the task with the platform error and close the internal session; no session value is produced. `createServer`/`createSecureServer` do not listen until `listen`; bind failures reject `listen` and reach `onError`, with no unhandled rejection if the task is not awaited.
@@ -213,11 +215,10 @@ Invalid setting values, header names/values or pseudo-header combinations throw 
 
 | Name | Reason |
 | --- | --- |
-| server push (`pushStream` and push events) | HTTP/2 push is deprecated in RFC 9113 and disabled by browsers; a complete push surface adds client cache-policy state with no portable native equivalent. |
-| compatibility API (`createServer` with an HTTP/1 request handler) | mixing HTTP/1 and HTTP/2 is a separate compatibility layer; programs pick `node:http` or `node:http2`. |
-| `session.socket`, `setLocalWindowSize`, `getPackedSettings`, `getUnpackedSettings` | raw socket handles or binary settings encodings; settings values are already the typed form. |
-| `stream.priority`, `stream.sentInfoHeaders` | priority is deprecated in RFC 9113 and sent-info headers are a dynamic informational map. |
-| `stream.pushStream` options | push options outside ordinary request/response use. |
+| server push (`pushStream`, push options and push events) | RFC 9113 disables server push; the push protocol additionally exposes promised-stream callbacks and dynamic push records with no closed typed value form. |
+| compatibility API (`createServer` with an HTTP/1 request handler) | HTTP/1 and HTTP/2 handlers use different stream types, and the form has no dynamic compatibility adapter between them. |
+| `session.socket`, `setLocalWindowSize`, `getPackedSettings`, `getUnpackedSettings` | `session.socket` is a raw platform socket handle; packed settings are binary encodings rather than the typed `Settings` value. |
+| `stream.priority`, `stream.sentInfoHeaders` | priority is removed by RFC 9113; sent-info headers are a dynamic record with no closed typed form. |
 
 ## files and tests
 
@@ -245,7 +246,7 @@ Use Promises for native waits and observe every asynchronous handler per design 
 
 `src/http2.mjs` with `src/http2.rules.json`:
 - `createServer(headerTableSize, enablePush, maxConcurrentStreams, initialWindowSize, maxFrameSize, maxHeaderListSize, peerMaxConcurrentStreams): native Http2Server`, `createSecureServer(key, cert, ca, passphrase, minVersion, maxVersion, alpnProtocols, sniResolver, settings fields, peerMaxConcurrentStreams): native Http2SecureServer`, and `connect(authority, ca, cert, key, passphrase, rejectUnauthorized, servername, minVersion, maxVersion, settings fields, peerMaxConcurrentStreams): native ClientHttp2Session` build Node plain options objects and call `http2.createServer`/`createSecureServer`/`connect`. `sniResolver` adapts Node's SNI callback protocol for the secure server.
-- `requestStream(session, names: string[], values: string[][], endStream, exclusive, timeoutMs): native ClientHttp2Stream`, `respond(stream, names: string[], values: string[][], endStream: boolean): void`, `additionalHeaders(stream, names: string[], values: string[][]): void` build Node's dynamic header record and request options object, then call `session.request`, `stream.respond` or `stream.additionalHeaders`. Forward waitForTrailers on the first two and use the same field translation for `stream.sendTrailers`.
+- `requestStream(session, names: string[], values: string[][], endStream, exclusive, timeout): native ClientHttp2Stream`, `respond(stream, names: string[], values: string[][], endStream: boolean): void`, `additionalHeaders(stream, names: string[], values: string[][]): void` build Node's dynamic header record and request options object, then call `session.request`, `stream.respond` or `stream.additionalHeaders`. Forward waitForTrailers on the first two and use the same field translation for `stream.sendTrailers`.
 - `responseHeaders(stream): native headers` is not returned to public code: `onStreamResponse(stream, sink)` delivers the fixed `response` event; the wrapper reads the native headers through `headersNames(nativeHeaders): string[]`, `headersFirst(nativeHeaders, name): string | null`, `headersValues(nativeHeaders, name): string[]` into a `Headers` copy. The same three header readers serve `onStream` and `onTrailers` payloads.
 - `localSettingHeaderTableSize(session)`, `localSettingEnablePush`, `localSettingMaxConcurrentStreams`, `localSettingInitialWindowSize`, `localSettingMaxFrameSize`, `localSettingMaxHeaderListSize`, and the same six with `remoteSetting...`, each return the typed value or `null`, reading Node's dynamic settings record into a `Settings` copy.
 - `ping(session, sink): void` and `pingWithPayload(session, payload: owned<uint8[]>, sink): void` attach Node's `session.ping` callback protocol; the sink receives an error or `null`. The wrapper settles the returned `Task`; the native wait returns a Promise.
