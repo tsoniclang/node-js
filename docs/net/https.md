@@ -27,16 +27,18 @@ export class AgentOptions {
     sigalgs: string | null;
     ecdhCurve: string | null;
 }
-export class Agent {
+export class Agent implements ImplicitlyCopyable {
     constructor();
     constructor(options: AgentOptions);
+    constructor(slot: AgentSlot);
+    select(slot: mut<AgentSlot>): void;
     destroy(): void;
 }
 export function globalAgent(): Agent;
 
 export class ServerOptions {
     constructor();
-    constructor(key: string, cert: string);
+    constructor(key: owned<string>, cert: owned<string>);
     key: string | null;
     cert: string | null;
     pfx: string | uint8[] | null;
@@ -111,23 +113,23 @@ export class Server {
     setMaxHeadersCount(count: uint32): void;
     maxRequestsPerSocket(): uint32;
     setMaxRequestsPerSocket(count: uint32): void;
-    onRequest(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): EventSubscription;
-    onCheckContinue(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): EventSubscription;
-    onCheckExpectation(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): EventSubscription;
-    onSecureConnection(handler: owned<(socket: owned<TLSSocket>) => Task<void>>): EventSubscription;
-    onUpgrade(handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): EventSubscription;
-    onConnect(handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): EventSubscription;
-    onClientError(handler: owned<(error: Error, socket: Duplex) => void>): EventSubscription;
-    onError(handler: owned<(error: Error) => void>): EventSubscription;
-    onListening(handler: owned<() => void>): EventSubscription;
-    onTimeout(handler: owned<(socket: Duplex) => void>): EventSubscription;
-    onClose(handler: owned<() => void>): EventSubscription;
+    onRequest(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): origins<EventSubscription, handler>;
+    onCheckContinue(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): origins<EventSubscription, handler>;
+    onCheckExpectation(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): origins<EventSubscription, handler>;
+    onSecureConnection(handler: owned<(socket: owned<TLSSocket>) => Task<void>>): origins<EventSubscription, handler>;
+    onUpgrade(handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<EventSubscription, handler>;
+    onConnect(handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<EventSubscription, handler>;
+    onClientError(handler: owned<(error: Error, socket: Duplex) => void>): origins<EventSubscription, handler>;
+    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>;
+    onListening(handler: owned<() => void>): origins<EventSubscription, handler>;
+    onTimeout(handler: owned<(socket: Duplex) => void>): origins<EventSubscription, handler>;
+    onClose(handler: owned<() => void>): origins<EventSubscription, handler>;
 }
 
 export function METHODS(): string[];
 export function STATUS_CODES(): Map<uint32, string>;
-export function createServer(options: ServerOptions, requestListener: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): Server;
-export function createServer(options: ServerOptions): Server;
+export function createServer(options: owned<ServerOptions>, requestListener: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): Server;
+export function createServer(options: owned<ServerOptions>): Server;
 
 export function request(options: RequestOptions, callback: owned<(response: owned<IncomingMessage>) => Task<void>>): ClientRequest;
 export function request(options: RequestOptions): ClientRequest;
@@ -188,18 +190,24 @@ Product paths: `src/https.ts`, `src/https.mjs`, `src/https.rules.json`. Tests un
 
 ## JavaScript implementation
 
-Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous.
-
-`src/https.mjs` with `src/https.rules.json`:
-- `createAgent(options fields...): native https.Agent` builds the plain options object and calls `new https.Agent`; `createServer(key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion, ciphers, sigalgs, ecdhCurve, secureProtocol, alpnProtocols, ticketKeys, sniResolver, alpnResolver, keepAliveTimeout, headersTimeout, requestTimeout, maxHeadersCount, maxRequestsPerSocket): native https.Server` and `request(hostname, port, path, method, timeout, setHost, ca, cert, key, pfx, passphrase, ciphers, sigalgs, ecdhCurve, secureProtocol, servername, rejectUnauthorized, minVersion, maxVersion, alpnProtocols): native https.ClientRequest` build Node's plain options objects (a description cannot pass uncopied plain data) and call `https.createServer`/`https.request`. `get` reuses `request`.
-- `onSecureConnection(nativeServer, sink): () => void` attaches the fixed `secureConnection` event with its fixed argument shape and returns a remover.
-- Shared header, event and outgoing operations use the typed helpers in `src/http.mjs` (`setOutgoingHeader`, `writeHead`, `writeEarlyHints`, `addTrailers`, header readers, `onRequest`, `onCheckContinue`, `onCheckExpectation`, `onUpgrade`, `onConnect`, `onRequestResponse`, `onRequestError`, server error/listening/close, message/response events) because the native objects and event names are the same HTTP/1 objects.
-- `sniResolver` is native glue for Node's SNI callback shape: it calls the wrapper's synchronous resolver and translates the returned `SecureContext` or `null` to Node's native context or no override, without retaining wrapper objects beyond that call. `alpnResolver` adapts Node's ALPN callback shape to the synchronous `(servername, protocols) => string | null` contract and keeps no wrapper value after the call.
-- Rules entries fix inputs, `thread: "program"`, `requires: "nothing"`, synchronous failure of the underlying Node call and reentry according to actual listener invocation. Incoming headers are read as copies into `Headers`; no raw Node handle enters the public form.
-
+The typed wrapper transfers SNI and ALPN callbacks from the owned server
+options. HTTP header snapshots and protocol handlers come from `src/http`.
+`src/internal/tls-options.mjs` builds platform options for TLS and HTTPS,
+including credential copies and callback adaptation. The native operations
+in `src/https.mjs` start the platform server, select a connection pool and
+submit requests. Both protocols use the same error and task observation
+paths. Node already delivers the handshake failure to the client-error
+listener. The HTTPS adapter also forwards it to the server error listener.
 
 ### Construction boundary
 
-The handle inputs of factory-created classes belong to the private module
-`src/internal/https-handles.ts`. Only this package can name them. The constructor
-transfers ownership without exposing a platform object.
+`ServerHandle` and `AgentSlot` are private to the library. Only the package
+can pass a slot to `Agent` or its `select` method. The default constructor
+creates an independent pool. The global factory wraps the platform pool.
+Requests use the supplied agent when present.
+
+### Installed checks
+
+The cases `net/https-pool.ts`, `net/https-post.ts` and
+`net/https-handshake.ts` exercise the selected pool, trust, body length,
+headers, context replacement, handshake failures and shutdown.
