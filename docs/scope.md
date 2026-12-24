@@ -190,6 +190,77 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
     export function fail(message: string | null): never;
     export function ifError(error: string | null): void;
 
+## node:querystring
+
+    export class QueryEntry implements Copyable { constructor(name: string, value: string); readonly name: string; readonly value: string }
+    export class QueryString { constructor(entries: Slice<QueryEntry>); get(name: string): string | null; getAll(name: string): string[]; has(name: string): boolean; names(): string[]; entries(): QueryEntry[]; size(): uint32; toString(): string }
+    export class ParseOptions { constructor(); maxKeys: uint32 | null; decodeURIComponent: boolean | null }
+    export class StringifyOptions { constructor(); encodeURIComponent: boolean | null }
+    export function parse(text: string): QueryString;
+    export function parse(text: string, options: ParseOptions): QueryString;
+    export function stringify(query: QueryString): string;
+    export function stringify(query: QueryString, options: StringifyOptions): string;
+    export function escape(text: string): string;
+    export function unescape(text: string): string;
+
+## node:string_decoder
+
+    export class StringDecoder { constructor(); constructor(encoding: string); write(this: mut<StringDecoder>, data: Slice<uint8>): string; end(this: mut<StringDecoder>): string; end(this: mut<StringDecoder>, data: Slice<uint8>): string }
+
+## node:dns
+
+    export class CaaRecord { constructor(critical: uint32, tag: string, value: string); readonly critical: uint32; readonly tag: string; readonly value: string }
+    export class NaptrRecord { constructor(flags: string, service: string, regexp: string, replacement: string, order: uint32, preference: uint32); readonly flags: string; readonly service: string; readonly regexp: string; readonly replacement: string; readonly order: uint32; readonly preference: uint32 }
+    export class SoaRecord { constructor(nsname: string, hostmaster: string, serial: uint32, refresh: uint32, retry: uint32, expire: uint32, minttl: uint32); readonly nsname: string; readonly hostmaster: string; readonly serial: uint32; readonly refresh: uint32; readonly retry: uint32; readonly expire: uint32; readonly minttl: uint32 }
+    export class LookupServiceResult { constructor(hostname: string, service: string); readonly hostname: string; readonly service: string }
+    export class ResolverOptions { constructor(timeout: int32, tries: uint32); readonly timeout: int32; readonly tries: uint32 }
+    export class LookupAddress { constructor(address: string, family: int32); readonly address: string; readonly family: int32 }
+    export class LookupOptions { constructor(); family: int32 | null; hints: uint32 | null; order: string | null; verbatim: boolean | null }
+    export class MxRecord { constructor(priority: int32, exchange: string); readonly priority: int32; readonly exchange: string }
+    export class SrvRecord { constructor(name: string, port: uint32, priority: int32, weight: int32); readonly name: string; readonly port: uint32; readonly priority: int32; readonly weight: int32 }
+    export class AnyARecord { constructor(address: string, ttl: uint32); readonly type: string; readonly address: string; readonly ttl: uint32 }
+    export class AnyAaaaRecord { constructor(address: string, ttl: uint32); readonly type: string; readonly address: string; readonly ttl: uint32 }
+    export class AnyCnameRecord { constructor(value: string); readonly type: string; readonly value: string }
+    export class AnyMxRecord { constructor(exchange: string, priority: int32); readonly type: string; readonly exchange: string; readonly priority: int32 }
+    export class AnyNaptrRecord { constructor(flags: string, service: string, regexp: string, replacement: string, order: uint32, preference: uint32); readonly type: string; readonly flags: string; readonly service: string; readonly regexp: string; readonly replacement: string; readonly order: uint32; readonly preference: uint32 }
+    export class AnyNsRecord { constructor(value: string); readonly type: string; readonly value: string }
+    export class AnyPtrRecord { constructor(value: string); readonly type: string; readonly value: string }
+    export class AnySoaRecord { constructor(nsname: string, hostmaster: string, serial: uint32, refresh: uint32, retry: uint32, expire: uint32, minttl: uint32); readonly type: string; readonly nsname: string; readonly hostmaster: string; readonly serial: uint32; readonly refresh: uint32; readonly retry: uint32; readonly expire: uint32; readonly minttl: uint32 }
+    export class AnySrvRecord { constructor(name: string, port: uint32, priority: int32, weight: int32); readonly type: string; readonly name: string; readonly port: uint32; readonly priority: int32; readonly weight: int32 }
+    export class AnyTxtRecord { constructor(entries: string[]); readonly type: string; readonly entries: string[] }
+    export class AnyCaaRecord { constructor(critical: uint32, tag: string, value: string); readonly type: string; readonly critical: uint32; readonly tag: string; readonly value: string }
+    export class TlsaRecord { constructor(certUsage: uint32, selector: uint32, match: uint32, data: owned<uint8[]>); readonly certUsage: uint32; readonly selector: uint32; readonly match: uint32; readonly data: uint8[] }
+    export class AnyTlsaRecord { readonly type: string; constructor(certUsage: uint32, selector: uint32, match: uint32, data: owned<uint8[]>); readonly certUsage: uint32; readonly selector: uint32; readonly match: uint32; readonly data: uint8[] }
+    export type AnyRecord = AnyTlsaRecord | AnyARecord | AnyAaaaRecord | AnyCaaRecord | AnyCnameRecord | AnyMxRecord | AnyNaptrRecord | AnyNsRecord | AnyPtrRecord | AnySoaRecord | AnySrvRecord | AnyTxtRecord;
+    export class Resolver { constructor(); constructor(options: ResolverOptions); setLocalAddress(ipv4: string): void; setLocalAddress(ipv4: string, ipv6: string): void; setServers(servers: string[]): void; getServers(): string[]; cancel(): void; resolveCaa(hostname: string): Task<CaaRecord[]>; resolveNaptr(hostname: string): Task<NaptrRecord[]>; resolveTlsa(hostname: string): Task<TlsaRecord[]>; resolveSoa(hostname: string): Task<SoaRecord>; resolveAny(hostname: string): Task<AnyRecord[]>; resolve4(hostname: string): Task<string[]>; resolve6(hostname: string): Task<string[]>; resolveCname(hostname: string): Task<string[]>; resolveMx(hostname: string): Task<MxRecord[]>; resolveNs(hostname: string): Task<string[]>; resolvePtr(hostname: string): Task<string[]>; resolveSrv(hostname: string): Task<SrvRecord[]>; resolveTxt(hostname: string): Task<string[][]>; reverse(ip: string): Task<string[]> }
+    export function lookup(hostname: string): Task<LookupAddress>;
+    export function lookup(hostname: string, options: LookupOptions): Task<LookupAddress>;
+    export function lookupAll(hostname: string): Task<LookupAddress[]>;
+    export function lookupAll(hostname: string, options: LookupOptions): Task<LookupAddress[]>;
+    export function resolveCaa(hostname: string): Task<CaaRecord[]>;
+    export function resolveNaptr(hostname: string): Task<NaptrRecord[]>;
+    export function resolveTlsa(hostname: string): Task<TlsaRecord[]>;
+    export function resolveSoa(hostname: string): Task<SoaRecord>;
+    export function resolveAny(hostname: string): Task<AnyRecord[]>;
+    export function lookupService(address: string, port: uint32): Task<LookupServiceResult>;
+    export function resolve4(hostname: string): Task<string[]>;
+    export function resolve6(hostname: string): Task<string[]>;
+    export function resolveCname(hostname: string): Task<string[]>;
+    export function resolveMx(hostname: string): Task<MxRecord[]>;
+    export function resolveNs(hostname: string): Task<string[]>;
+    export function resolvePtr(hostname: string): Task<string[]>;
+    export function resolveSrv(hostname: string): Task<SrvRecord[]>;
+    export function resolveTxt(hostname: string): Task<string[][]>;
+    export function reverse(ip: string): Task<string[]>;
+    export function getServers(): string[];
+    export function setServers(servers: string[]): void;
+    export function setDefaultResultOrder(order: string): void;
+    export function getDefaultResultOrder(): string;
+
+## node:dns/promises
+
+    export * from "node:dns";
+
 ## node:process
 
     export class WriteStream { constructor(error: boolean); write(text: string): void }

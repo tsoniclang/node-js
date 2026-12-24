@@ -26,10 +26,15 @@ function exportsOf(path, parents = []) {
         if (reexport) {
             const origin = exportsOf(posix.join(posix.dirname(path), reexport[2]), [...parents, path]);
             for (const name of reexport[1].split(",").map(item => item.trim()).filter(Boolean)) {
-                const [before, after = before] = name.split(/\s+as\s+/);
+                const [before, after = before] = name.replace(/^type /, "").split(/\s+as\s+/);
                 assert(origin.has(before), path + " forwards an unknown name " + before);
-                add(after, origin.get(before).map(line => line.replace(/^(function |class |interface )?\w+/, (_, kind) => (kind ?? "") + after)));
+                add(after, origin.get(before).map(line => line.replace(/^(function |class |interface |type )?\w+/, (_, kind) => (kind ?? "") + after)));
             }
+            continue;
+        }
+        const alias = source.match(/^type (\w+) = [^;]+;/);
+        if (alias) {
+            add(alias[1], [plain(alias[0].slice(0, -1))]);
             continue;
         }
         const [, kind, name] = source.match(/^(?:async )?(function|class|interface) (\w+)/) ?? assert.fail(path + " unrecognized export " + source.split("\n")[0]);
@@ -54,8 +59,8 @@ function signatures(line) {
         const [, first, last] = comment.match(/^(\d) to (\d) inputs$/) ?? assert.fail("docs/scope.md has no number of inputs: " + line);
         return Array.from({ length: last - first + 1 }, (_, more) => `${several[1]}(${[..."abcdefghi"].slice(0, Number(first) + more).map(name => `${name}: ${several[2]}`).join(", ")})${several[3]}`);
     }
-    const type = text.match(/^class (\w+) \{ (.*) \}$/);
-    return type === null ? [text] : ["class " + type[1], ...type[2].split(";").map(member => `${type[1]}: ${plain(member)}`)];
+    const type = text.match(/^class (\w+)((?: implements [\w, ]+)?) \{ (.*) \}$/);
+    return type === null ? [text] : ["class " + type[1] + type[2], ...type[3].split(";").map(member => `${type[1]}: ${plain(member)}`)];
 }
 
 const page = readFileSync(join(root, "docs/scope.md"), "utf8");
@@ -63,6 +68,14 @@ const listed = new Map(page.split(/^## /m).filter(part => part.startsWith("node:
     const [title, ...lines] = part.split("\n");
     return [title.slice("node:".length), lines.filter(line => line.startsWith("    ")).flatMap(line => signatures(line.trim()))];
 }));
+// The promise module has the same public declarations, checked independently.
+for (const [name, entries] of listed) {
+    if (entries.length !== 1) continue;
+    const forwarded = entries[0].match(/^\* from "node:([^"]+)"$/);
+    if (!forwarded) continue;
+    assert(listed.has(forwarded[1]) && name !== forwarded[1], "Unknown forwarding source " + entries[0]);
+    listed.set(name, listed.get(forwarded[1]));
+}
 const files = readdirSync(join(root, "src"), { recursive: true }).filter(file => file.endsWith(".ts"));
 const names = files.map(file => file.replaceAll("\\", "/"));
 const { internal } = JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8"));

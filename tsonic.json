@@ -1,5 +1,15 @@
 {
     "name": "node:",
-    "targets": ["js"],
-    "internal": ["fs/stats", "os/values", "path/parsed", "path/parts"]
+    "targets": [
+        "js"
+    ],
+    "internal": [
+        "dns/records",
+        "fs/stats",
+        "os/values",
+        "path/parsed",
+        "path/parts",
+        "querystring/options",
+        "url/parts"
+    ]
 }
