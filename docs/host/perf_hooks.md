@@ -4,12 +4,15 @@ Product tree:
 
     src/perf_hooks.ts             public node:perf_hooks
     src/perf_hooks/entries.ts     internal: converts described Node performance entries to PerformanceEntry values
+    src/perf_hooks.mjs and .rules.json      typed option objects and utilization input
+    src/perf_hooks/entries.mjs and .rules.json    text detail extraction
     docs/host/perf_hooks.md
+    contract/cases/perf/     timeline, observer and histogram clients
 
-`src/perf_hooks/entries.ts` is listed in `tsonic.json` `internal`. No native file; all operations call described `perf_hooks` declarations over the bare name `"perf_hooks"` and convert Node entry objects in the internal file. The Node classes `PerformanceObserver`/entry list are held privately inside the wrapper classes and never appear in a public signature; `@types/node` gives the observer callback a typed entry-list parameter, so no `Unknown[]` bridge is needed. Task/Promise conversion does not apply: no public operation is asynchronous.
+The entries module defines private records for the described Performance and IntervalHistogram handles. Their platform objects cannot appear in public inputs. Use direct calls for their operations except where the reader cannot express an option record, a dynamic entry type, a previous utilization value or the detail of an entry. Node owns observer state, filtering of the timeline, timing and histogram collection. Only the callback list needs to filter a stored snapshot.
 
 ```ts
-export class PerformanceEntry {
+export class PerformanceEntry implements Copyable {
     constructor(name: string, entryType: string, startTime: float64, duration: float64, detail: string | null);
     readonly name: string;
     readonly entryType: string;
@@ -40,7 +43,7 @@ export class PerformanceObserverOptions {
 }
 
 export class PerformanceObserverEntryList {
-    constructor(entries: PerformanceEntry[]);
+    constructor(entries: owned<PerformanceEntry[]>);
     getEntries(): PerformanceEntry[];
     getEntriesByType(entryType: string): PerformanceEntry[];
     getEntriesByName(name: string, entryType: string | null): PerformanceEntry[];
@@ -77,11 +80,10 @@ export class Performance {
     eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization;
 }
 
-export class EventLoopDelay {
-    constructor(handle: owned<EventLoopDelayHandle>);
-    enabled(): boolean;
-    enable(): void;
-    disable(): void;
+export class IntervalHistogram {
+    constructor(handle: owned<HistogramHandle>);
+    enable(): boolean;
+    disable(): boolean;
     reset(): void;
     min(): float64;
     max(): float64;
@@ -91,22 +93,20 @@ export class EventLoopDelay {
 }
 
 export function performance(): Performance;
-export function monitorEventLoopDelay(): EventLoopDelay;
-export function monitorEventLoopDelay(resolution: uint32): EventLoopDelay;
+export function monitorEventLoopDelay(): IntervalHistogram;
+export function monitorEventLoopDelay(resolution: uint32): IntervalHistogram;
 export function eventLoopUtilization(): EventLoopUtilization;
 export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization;
-export function clearMarks(name: string | null): void;
-export function clearMeasures(name: string | null): void;
 ```
 
 ### Behavior and contract
 
-- `performance()` returns the `Performance` facade over Node's `perf_hooks.performance`; its constructor takes the internal handle type from `src/internal/perf_hooks-handles.ts`, and no state is created at import. `now()` is monotonic milliseconds as `float64` with sub-millisecond precision, measured from `timeOrigin()`; `timeOrigin()` is the Unix-epoch origin in milliseconds as Node reports it.
-- `mark(name)` records a mark at `now()` with no detail; `mark(name, options)` adds the copied text detail or null detail. `measure(name)` records a zero-duration measure starting at `now()`; `measure(name, options)` records a measure between named marks or direct numeric values. In `MeasureOptions`, `startMark`/`endMark` and `start`/`end` cannot both be set for the same endpoint; an unknown mark fails with `ERR_INVALID_ARG_VALUE`; a negative or non-finite duration fails with `ERR_OUT_OF_RANGE`; `duration` alone is allowed with `start`/`end` absent. `detail` is copied text or `null`.
+- `performance()` returns the `Performance` facade over Node's `perf_hooks.performance`; its constructor takes the internal handle type from `src/perf_hooks/entries.ts`, and no state is created at import. `now()` is monotonic milliseconds as `float64` with sub-millisecond precision, measured from `timeOrigin()`; `timeOrigin()` is the Unix-epoch origin in milliseconds as Node reports it.
+- `mark(name)` records a mark at `now()` with no detail; `mark(name, options)` adds the copied text detail or null detail. `measure(name)` measures from the time origin to the current instant; `measure(name, options)` records a measure between named marks or direct numeric values. In `MeasureOptions`, `startMark`/`endMark` and `start`/`end` cannot both be set for the same endpoint; an unknown mark fails with `ERR_INVALID_ARG_VALUE`; a negative or non-finite duration fails with `ERR_OUT_OF_RANGE`; `duration` alone is allowed with `start`/`end` absent. `detail` is copied text or `null`.
 - `mark` and `measure` return `PerformanceEntry` values (not subclasses): a mark has `entryType` `"mark"`, `duration` `0` and its detail; a measure has `entryType` `"measure"`, its `duration` and detail. `getEntries` returns copies ordered by start time then insertion order; `getEntriesByName(name, type)` with `type: null` matches any type; `getEntriesByType(type)` returns matches. `clearMarks(null)`/`clearMeasures(null)` clear all of that kind. Returned arrays and entries are copies; later marks do not change them.
 - `PerformanceObserver` registers an `owned` typed callback called later with a `PerformanceObserverEntryList` snapshot; no dynamic object or `Unknown` enters the callback. `observe(options)` accepts only entry types `"mark"` and `"measure"`; an empty list or any other type fails with `ERR_INVALID_ARG_VALUE`. `options.entryTypes` is a copied `string[]`; `buffered` null uses Node's default. `takeRecords()` empties the current queue and returns copies. After `disconnect()`, no callback runs and `takeRecords()` returns an empty array. Observing creates no timer until `observe` is called. A callback exception is an uncaught error on the program thread as in Node; the callback has no error return channel.
 - `eventLoopUtilization()` returns a value snapshot of the current process; `eventLoopUtilization(previous)` computes the interval since that snapshot. `utilization` is dimensionless in `[0,1]`; `active` and `idle` are milliseconds as `float64`.
-- `monitorEventLoopDelay()` starts Node's event-loop delay histogram with Node's default resolution; `monitorEventLoopDelay(resolution)` uses the supplied resolution in milliseconds, passed to Node for validation (`uint32` range is the only wrapper limit). The returned `EventLoopDelay` is a live handle whose constructor takes the internal handle type from `src/internal/perf_hooks-handles.ts`: `min()`, `max()`, `mean()`, `stddev()` return current nanoseconds as `float64`, `percentile(p)` returns the current percentile for `p` in `[0,1]` (out-of-range fails with `ERR_OUT_OF_RANGE`), `enabled()` reads whether collection is active, and `enable()`/`disable()`/`reset()` act on the histogram. Reading does not stop monitoring.
+- `monitorEventLoopDelay()` constructs a disabled event-loop delay histogram with Node's default resolution; `monitorEventLoopDelay(resolution)` uses the supplied resolution in milliseconds, passed to Node for validation (`uint32` range is the only wrapper limit). The returned `IntervalHistogram` is a live handle whose constructor takes the internal handle type from `src/perf_hooks/entries.ts`: `min()`, `max()`, `mean()`, `stddev()` return current nanoseconds as `float64`, `percentile(p)` returns the current percentile for `p` in `(0,100]` (out-of-range fails with `ERR_OUT_OF_RANGE`). `enable()` and `disable()` return true on a state transition. Before the first sample or after reset, the mean and standard deviation are NaN. Reading does not stop monitoring.
 - Errors are ordinary `Error` values whose message starts with the Node code. Byte inputs are absent; values are text, numbers or typed value classes.
 
 ### Omissions
@@ -126,5 +126,5 @@ export function clearMeasures(name: string | null): void;
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/internal/perf_hooks-handles.ts`. Only this package can name them. The constructor
+`src/perf_hooks/entries.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.

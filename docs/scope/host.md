@@ -56,3 +56,20 @@
     export function fileURLToPath(url: URL): string;
     export function pathToFileURL(path: string): URL;
     export function urlToHttpOptions(url: URL): HttpUrlOptions;
+
+## node:perf_hooks
+
+    export class PerformanceEntry implements Copyable { constructor(name: string, entryType: string, startTime: float64, duration: float64, detail: string | null); readonly name: string; readonly entryType: string; readonly startTime: float64; readonly duration: float64; readonly detail: string | null }
+    export class MarkOptions { constructor(); detail: string | null }
+    export class MeasureOptions { constructor(); startMark: string | null; endMark: string | null; start: float64 | null; end: float64 | null; duration: float64 | null; detail: string | null }
+    export class PerformanceObserverOptions { constructor(entryTypes: string[]); entryTypes: string[]; buffered: boolean | null }
+    export class PerformanceObserverEntryList { constructor(entries: owned<PerformanceEntry[]>); getEntries(): PerformanceEntry[]; getEntriesByType(entryType: string): PerformanceEntry[]; getEntriesByName(name: string, entryType: string | null): PerformanceEntry[] }
+    export class PerformanceObserver { constructor(callback: owned<(list: PerformanceObserverEntryList) => void>); observe(options: PerformanceObserverOptions): void; disconnect(): void; takeRecords(): PerformanceEntry[] }
+    export class EventLoopUtilization { constructor(utilization: float64, active: float64, idle: float64); readonly utilization: float64; readonly active: float64; readonly idle: float64 }
+    export class Performance { constructor(handle: owned<PerformanceHandle>); now(): float64; timeOrigin(): float64; mark(name: string): PerformanceEntry; mark(name: string, options: MarkOptions): PerformanceEntry; measure(name: string): PerformanceEntry; measure(name: string, options: MeasureOptions): PerformanceEntry; clearMarks(name: string | null): void; clearMeasures(name: string | null): void; getEntries(): PerformanceEntry[]; getEntriesByName(name: string, type: string | null): PerformanceEntry[]; getEntriesByType(type: string): PerformanceEntry[]; eventLoopUtilization(): EventLoopUtilization; eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization }
+    export class IntervalHistogram { constructor(handle: owned<HistogramHandle>); enable(): boolean; disable(): boolean; reset(): void; min(): float64; max(): float64; mean(): float64; stddev(): float64; percentile(percentile: float64): float64 }
+    export function performance(): Performance;
+    export function monitorEventLoopDelay(): IntervalHistogram;
+    export function monitorEventLoopDelay(resolution: uint32): IntervalHistogram;
+    export function eventLoopUtilization(): EventLoopUtilization;
+    export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization;
