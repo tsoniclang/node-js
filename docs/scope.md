@@ -332,6 +332,80 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
     export function isIPv4(input: string): boolean;
     export function isIPv6(input: string): boolean;
 
+## node:zlib
+
+    export class ZlibOptions { constructor(); level: int32 | null; strategy: string | null; windowBits: int32 | null; memLevel: int32 | null; chunkSize: uint32 | null; finishFlush: int32 | null; flush: int32 | null; dictionary: uint8[] | null; maxOutputLength: int64 | null }
+    export class BrotliOptions { constructor(); quality: int32 | null; windowBits: int32 | null; mode: string | null; chunkSize: uint32 | null; maxOutputLength: int64 | null }
+    export class ZstdOptions { constructor(); level: int32 | null; chunkSize: uint32 | null; maxOutputLength: int64 | null }
+    export function gzipSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+    export function gzipSync(data: Slice<uint8>): uint8[];
+    export function gunzipSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+    export function gunzipSync(data: Slice<uint8>): uint8[];
+    export function deflateSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+    export function deflateSync(data: Slice<uint8>): uint8[];
+    export function inflateSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+    export function inflateSync(data: Slice<uint8>): uint8[];
+    export function deflateRawSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+    export function deflateRawSync(data: Slice<uint8>): uint8[];
+    export function inflateRawSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+    export function inflateRawSync(data: Slice<uint8>): uint8[];
+    export function unzipSync(data: Slice<uint8>, options: ZlibOptions): uint8[];
+    export function unzipSync(data: Slice<uint8>): uint8[];
+    export function brotliCompressSync(data: Slice<uint8>, options: BrotliOptions): uint8[];
+    export function brotliCompressSync(data: Slice<uint8>): uint8[];
+    export function brotliDecompressSync(data: Slice<uint8>, options: BrotliOptions): uint8[];
+    export function brotliDecompressSync(data: Slice<uint8>): uint8[];
+    export function zstdCompressSync(data: Slice<uint8>, options: ZstdOptions): uint8[];
+    export function zstdCompressSync(data: Slice<uint8>): uint8[];
+    export function zstdDecompressSync(data: Slice<uint8>, options: ZstdOptions): uint8[];
+    export function zstdDecompressSync(data: Slice<uint8>): uint8[];
+    export function gzip(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+    export function gzip(data: owned<uint8[]>): Task<uint8[]>;
+    export function gunzip(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+    export function gunzip(data: owned<uint8[]>): Task<uint8[]>;
+    export function deflate(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+    export function deflate(data: owned<uint8[]>): Task<uint8[]>;
+    export function inflate(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+    export function inflate(data: owned<uint8[]>): Task<uint8[]>;
+    export function deflateRaw(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+    export function deflateRaw(data: owned<uint8[]>): Task<uint8[]>;
+    export function inflateRaw(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+    export function inflateRaw(data: owned<uint8[]>): Task<uint8[]>;
+    export function unzip(data: owned<uint8[]>, options: ZlibOptions): Task<uint8[]>;
+    export function unzip(data: owned<uint8[]>): Task<uint8[]>;
+    export function brotliCompress(data: owned<uint8[]>, options: BrotliOptions): Task<uint8[]>;
+    export function brotliCompress(data: owned<uint8[]>): Task<uint8[]>;
+    export function brotliDecompress(data: owned<uint8[]>, options: BrotliOptions): Task<uint8[]>;
+    export function brotliDecompress(data: owned<uint8[]>): Task<uint8[]>;
+    export function zstdCompress(data: owned<uint8[]>, options: ZstdOptions): Task<uint8[]>;
+    export function zstdCompress(data: owned<uint8[]>): Task<uint8[]>;
+    export function zstdDecompress(data: owned<uint8[]>, options: ZstdOptions): Task<uint8[]>;
+    export function zstdDecompress(data: owned<uint8[]>): Task<uint8[]>;
+    export function createGzip(options: ZlibOptions): Transform;
+    export function createGzip(): Transform;
+    export function createGunzip(options: ZlibOptions): Transform;
+    export function createGunzip(): Transform;
+    export function createDeflate(options: ZlibOptions): Transform;
+    export function createDeflate(): Transform;
+    export function createInflate(options: ZlibOptions): Transform;
+    export function createInflate(): Transform;
+    export function createDeflateRaw(options: ZlibOptions): Transform;
+    export function createDeflateRaw(): Transform;
+    export function createInflateRaw(options: ZlibOptions): Transform;
+    export function createInflateRaw(): Transform;
+    export function createUnzip(options: ZlibOptions): Transform;
+    export function createUnzip(): Transform;
+    export function createBrotliCompress(options: BrotliOptions): Transform;
+    export function createBrotliCompress(): Transform;
+    export function createBrotliDecompress(options: BrotliOptions): Transform;
+    export function createBrotliDecompress(): Transform;
+    export function createZstdCompress(options: ZstdOptions): Transform;
+    export function createZstdCompress(): Transform;
+    export function createZstdDecompress(options: ZstdOptions): Transform;
+    export function createZstdDecompress(): Transform;
+    export function crc32(data: Slice<uint8>): uint32;
+    export function crc32(data: Slice<uint8>, value: uint32): uint32;
+
 ## node:process
 
     export class WriteStream { constructor(error: boolean); write(text: string): void }
