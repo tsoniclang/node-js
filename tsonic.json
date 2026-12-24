@@ -6,6 +6,8 @@
     "internal": [
         "child_process/native",
         "child_process/options",
+        "console/format",
+        "console/state",
         "dgram/state",
         "dns/records",
         "fs/from-node",

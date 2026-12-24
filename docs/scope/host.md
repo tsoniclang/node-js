@@ -113,3 +113,24 @@
     export function spawnSync(file: string, options: SpawnSyncOptions): SpawnSyncResult;
     export function spawnSync(file: string, args: Slice<string>): SpawnSyncResult;
     export function spawnSync(file: string, args: Slice<string>, options: SpawnSyncOptions): SpawnSyncResult;
+
+## node:console
+
+    export class ConsoleOptions { constructor(); stdout: Writable | null; stderr: Writable | null; ignoreErrors: boolean | null; colorMode: string | null }
+    export class Console { constructor(options: ConsoleOptions | null); constructor(state: ConsoleState); log(message: string, ...parts: Slice<string>): Task<void>; info(message: string, ...parts: Slice<string>): Task<void>; warn(message: string, ...parts: Slice<string>): Task<void>; error(message: string, ...parts: Slice<string>): Task<void>; debug(message: string, ...parts: Slice<string>): Task<void>; trace(message: string, ...parts: Slice<string>): Task<void>; dir(message: string): Task<void>; assert(condition: boolean, message: string, ...parts: Slice<string>): Task<void>; count(label: string): Task<void>; countReset(label: string): void; group(label: string, ...parts: Slice<string>): Task<void>; groupEnd(): Task<void>; time(label: string): void; timeLog(label: string, ...parts: Slice<string>): Task<void>; timeEnd(label: string): Task<void>; clear(): Task<void> }
+    export function log(message: string, ...parts: Slice<string>): Task<void>;
+    export function info(message: string, ...parts: Slice<string>): Task<void>;
+    export function warn(message: string, ...parts: Slice<string>): Task<void>;
+    export function error(message: string, ...parts: Slice<string>): Task<void>;
+    export function debug(message: string, ...parts: Slice<string>): Task<void>;
+    export function trace(message: string, ...parts: Slice<string>): Task<void>;
+    export function dir(message: string): Task<void>;
+    export function assert(condition: boolean, message: string, ...parts: Slice<string>): Task<void>;
+    export function count(label: string): Task<void>;
+    export function countReset(label: string): void;
+    export function group(label: string, ...parts: Slice<string>): Task<void>;
+    export function groupEnd(): Task<void>;
+    export function time(label: string): void;
+    export function timeLog(label: string, ...parts: Slice<string>): Task<void>;
+    export function timeEnd(label: string): Task<void>;
+    export function clear(): Task<void>;
