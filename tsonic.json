@@ -4,6 +4,8 @@
         "js"
     ],
     "internal": [
+        "child_process/native",
+        "child_process/options",
         "dgram/state",
         "dns/records",
         "fs/stats",

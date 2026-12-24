@@ -26,6 +26,7 @@ async function check(name, folder) {
     mkdirSync(join(folder, "node_modules/@tsonic"), { recursive: true });
     symlinkSync(root, join(folder, "node_modules", library), "dir");
     copyFileSync(join(cases, name), join(folder, "src/main.ts"));
+    if (name.startsWith("child/")) copyFileSync(join(root, "test/echo.mjs"), join(folder, "echo.mjs"));
     writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run([...command, "build"], folder);

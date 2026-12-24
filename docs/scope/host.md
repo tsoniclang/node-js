@@ -73,3 +73,43 @@
     export function monitorEventLoopDelay(resolution: uint32): IntervalHistogram;
     export function eventLoopUtilization(): EventLoopUtilization;
     export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization;
+
+## node:child_process
+
+    export class ExecFileOptions { constructor(); cwd: string | null; env: Map<string, string> | null; timeout: uint32 | null; maxBuffer: uint32 | null; killSignal: string | null; shell: boolean | string | null; windowsHide: boolean | null; windowsVerbatimArguments: boolean | null }
+    export class SpawnOptions { constructor(); cwd: string | null; env: Map<string, string> | null; stdin: string | null; stdout: string | null; stderr: string | null; detached: boolean | null; shell: boolean | string | null; windowsHide: boolean | null; windowsVerbatimArguments: boolean | null; timeout: uint32 | null; killSignal: string | null }
+    export class ExecFileSyncOptions { constructor(); cwd: string | null; env: Map<string, string> | null; timeout: uint32 | null; maxBuffer: uint32 | null; killSignal: string | null; shell: boolean | string | null; windowsHide: boolean | null; windowsVerbatimArguments: boolean | null }
+    export class SpawnSyncOptions { constructor(); cwd: string | null; env: Map<string, string> | null; input: uint8[] | null; stdin: string | null; stdout: string | null; stderr: string | null; timeout: uint32 | null; maxBuffer: uint32 | null; killSignal: string | null; shell: boolean | string | null; detached: boolean | null; windowsHide: boolean | null; windowsVerbatimArguments: boolean | null }
+    export class ExecResult { constructor(stdout: string, stderr: string, exitCode: int32 | null, signal: string | null); readonly stdout: string; readonly stderr: string; readonly exitCode: int32 | null; readonly signal: string | null }
+    export class ExecFileBytesResult { constructor(stdout: owned<uint8[]>, stderr: owned<uint8[]>, exitCode: int32 | null, signal: string | null); readonly stdout: uint8[]; readonly stderr: uint8[]; readonly exitCode: int32 | null; readonly signal: string | null }
+    export class SpawnSyncResult { constructor(pid: int32 | null, status: int32 | null, signal: string | null, stdout: owned<uint8[]>, stderr: owned<uint8[]>, errorCode: string | null); readonly pid: int32 | null; readonly status: int32 | null; readonly signal: string | null; readonly stdout: uint8[]; readonly stderr: uint8[]; readonly errorCode: string | null }
+    export class ChildExit { constructor(exitCode: int32 | null, signal: string | null); readonly exitCode: int32 | null; readonly signal: string | null }
+    export class ChildProcess { constructor(handle: owned<ChildProcessHandle>); readonly stdin: Writable | null; readonly stdout: Readable | null; readonly stderr: Readable | null; readonly pid: int32 | null; killed(): boolean; exitCode(): int32 | null; signalCode(): string | null; wait(): Task<ChildExit>; kill(signal: string): boolean; ref(): void; unref(): void; onExit(listener: owned<(code: int32 | null, signal: string | null) => void>): origins<EventSubscription, listener>; onClose(listener: owned<(code: int32 | null, signal: string | null) => void>): origins<EventSubscription, listener>; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onSpawn(listener: owned<() => void>): origins<EventSubscription, listener> }
+    export function execFile(file: string): Task<ExecResult>;
+    export function execFile(file: string, options: ExecFileOptions): Task<ExecResult>;
+    export function execFile(file: string, args: owned<string[]>): Task<ExecResult>;
+    export function execFile(file: string, args: owned<string[]>, options: ExecFileOptions): Task<ExecResult>;
+    export function execFileBytes(file: string): Task<ExecFileBytesResult>;
+    export function execFileBytes(file: string, options: ExecFileOptions): Task<ExecFileBytesResult>;
+    export function execFileBytes(file: string, args: owned<string[]>): Task<ExecFileBytesResult>;
+    export function execFileBytes(file: string, args: owned<string[]>, options: ExecFileOptions): Task<ExecFileBytesResult>;
+    export function execFileSync(file: string): ExecResult;
+    export function execFileSync(file: string, options: ExecFileSyncOptions): ExecResult;
+    export function execFileSync(file: string, args: Slice<string>): ExecResult;
+    export function execFileSync(file: string, args: Slice<string>, options: ExecFileSyncOptions): ExecResult;
+    export function execFileSyncBytes(file: string): ExecFileBytesResult;
+    export function execFileSyncBytes(file: string, options: ExecFileSyncOptions): ExecFileBytesResult;
+    export function execFileSyncBytes(file: string, args: Slice<string>): ExecFileBytesResult;
+    export function execFileSyncBytes(file: string, args: Slice<string>, options: ExecFileSyncOptions): ExecFileBytesResult;
+    export function exec(command: string): Task<ExecResult>;
+    export function exec(command: string, options: ExecFileOptions): Task<ExecResult>;
+    export function execSync(command: string): ExecResult;
+    export function execSync(command: string, options: ExecFileSyncOptions): ExecResult;
+    export function spawn(file: string): ChildProcess;
+    export function spawn(file: string, options: SpawnOptions): ChildProcess;
+    export function spawn(file: string, args: Slice<string>): ChildProcess;
+    export function spawn(file: string, args: Slice<string>, options: SpawnOptions): ChildProcess;
+    export function spawnSync(file: string): SpawnSyncResult;
+    export function spawnSync(file: string, options: SpawnSyncOptions): SpawnSyncResult;
+    export function spawnSync(file: string, args: Slice<string>): SpawnSyncResult;
+    export function spawnSync(file: string, args: Slice<string>, options: SpawnSyncOptions): SpawnSyncResult;
