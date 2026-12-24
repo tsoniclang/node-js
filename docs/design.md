@@ -262,3 +262,14 @@ No host import, native declaration or host-only field belongs there.
 An implementation helper is private as well. The list in tsonic.json
 is the exact inventory of the private files that have landed. The scope
 test follows named re-exports and compares public members in both directions.
+
+## 10. Compiler requirements
+
+Every class member repeated with different parameter types requires method
+overload selection. The same applies to a repeated static name. Repeated
+constructors require constructor selection. Each constructor initializes the
+whole object. Rest inputs and class constants also require the corresponding
+language support. These declarations describe the planned form. Wait for
+the compiler to support the affected group without introducing extra names.
+An internal handle parameter is visible only to the package that owns it.
+Only a class with no public construction path uses a private constructor.
