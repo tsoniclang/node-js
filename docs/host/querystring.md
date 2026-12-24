@@ -32,8 +32,10 @@ export class StringifyOptions {
     encodeURIComponent: boolean | null;
 }
 
-export function parse(text: string, options: ParseOptions | null): QueryString;
-export function stringify(query: QueryString, options: StringifyOptions | null): string;
+export function parse(text: string): QueryString;
+export function parse(text: string, options: ParseOptions): QueryString;
+export function stringify(query: QueryString): string;
+export function stringify(query: QueryString, options: StringifyOptions): string;
 export function escape(text: string): string;
 export function unescape(text: string): string;
 ```

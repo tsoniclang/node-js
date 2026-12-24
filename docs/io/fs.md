@@ -2,7 +2,7 @@
 
 ## node:fs
 
-Existing exports unchanged from `docs/scope.md`, exact names: `MakeDirectoryOptions`, `RmOptions`, `Stats`, `appendFileSync(path, data: string)`, `copyFileSync`, `existsSync`, `lstatSync`, `mkdirSync(path)`, `mkdirSync(path, options)`, `mkdtempSync`, `readFileSync(path)`, `readFileSync(path, encoding)`, `readdirSync(path)`, `realpathSync`, `renameSync`, `rmSync(path)`, `rmSync(path, options)`, `statSync`, `symlinkSync`, `unlinkSync`, `writeFileSync(path, data: string)`, `writeFileSync(path, data: Slice<uint8>)`. Their existing types, error contract and option classes do not change. New declarations in this module:
+Except for mkdir with options, existing exports unchanged from `docs/scope.md`, exact names: `MakeDirectoryOptions`, `RmOptions`, `Stats`, `appendFileSync(path, data: string)`, `copyFileSync`, `existsSync`, `lstatSync`, `mkdirSync(path)`, `mkdirSync(path, options)`, `mkdtempSync`, `readFileSync(path)`, `readFileSync(path, encoding)`, `readdirSync(path)`, `realpathSync`, `renameSync`, `rmSync(path)`, `rmSync(path, options)`, `statSync`, `symlinkSync`, `unlinkSync`, `writeFileSync(path, data: string)`, `writeFileSync(path, data: Slice<uint8>)`. Their existing types, error contract and option classes do not change. New declarations in this module:
 
 ```ts
 export class Dirent {
@@ -19,6 +19,10 @@ export class Dirent {
     isCharacterDevice(): boolean;
 }
 
+export class ReadDirectoryOptions {
+    constructor();
+    recursive: boolean | null;
+}
 export class ReadDirectoryEntriesOptions {
     constructor();
     recursive: boolean | null;
@@ -113,11 +117,15 @@ export class FileHandle {
 
 export class FSWatcher {
     constructor(handle: owned<FSWatcherHandle>);
+    onError(listener: owned<(error: Error) => void>): EventSubscription;
     onEvent(listener: owned<(event: WatchEvent) => void>): EventSubscription;
     close(): void;
     isClosed(): boolean;
 }
 
+export function readdirSync(path: string, options: ReadDirectoryOptions): string[];
+export function mkdirSync(path: string, options: MakeDirectoryOptions): string | null;
+export function symlinkSync(target: string, path: string, type: string): void;
 export function readSync(file: FileHandle, buffer: mut<Slice<uint8>>, position: int64 | null): uint32;
 export function writeSync(file: FileHandle, data: Slice<uint8>, position: int64 | null): uint32;
 export function writeSync(file: FileHandle, data: string, position: int64 | null): uint32;
@@ -180,11 +188,22 @@ these cases, an empty directory, short I/O and a nonzero slice offset.
 
 **JavaScript implementation.** `src/fs.mjs` is required only for operations whose Node declaration takes callbacks, `any` event arguments or platform option objects that the fixed form cannot pass: `openNative(path, flags, mode)` returning a native file handle, `readNative(handle, position, length)` returning bytes, `writeNative(handle, bytes, position)` returning bytes written, `statNative(handleOrPath, follow)` returning stat data, `ftruncateNative`, `fsyncNative`, `closeNative`, `watchNative(path, recursive, callback)` returning a native watcher, `unwatchNative`, `readdirEntriesNative(path, recursive)` returning entry data, `accessNative(path, mode)`, `chmodNative`, `utimesNative`, `readStreamNative(path, options)`, `writeStreamNative(path, options)`. The public and internal wrappers declare `Task<...>` where an operation waits; the `.mjs` file returns a Promise for a native wait, and completion crosses the common JavaScript backend Task/Promise boundary as in the shared design. It also checks fixed string flags/encodings before branching to literals. `src/fs.rules.json` states `thread: program`, `requires: nothing`, `fails: true` where Node can fail, `keeps: true` for task byte inputs, `calls: later` for watcher callbacks, `accepts: native` for watcher callbacks, `reenters: false` for file operations. Existing synchronous functions remain direct calls in `src/fs.ts`; no state is cached and nothing is opened at import time.
 
+### Directory options and watcher failures
+
+Recursive readdir returns relative names. The mkdir overload with options
+replaces the existing void result and returns the first created path, or
+null when no recursive directory was created. Its task counterpart does the
+same. Code ignoring a result keeps its call syntax. Symlink type is file,
+dir or junction, validated at the boundary. The host determines support.
+Test recursive names, the first created directory, no change on repeat,
+a nonexistent parent in ordinary mode and each link type.
+
+A watch error reaches onError before the watcher closes. With no listener,
+propagate the error through the host error channel. A listener failure has
+the same rule as every other callback. Closing removes subscriptions.
+
 **Omissions.**
-- `readdir`/`readdirSync` options `encoding: "buffer"`, `withFileTypes` as a mutable option field, `base`/`recursive` string directory names: `Dirent` names are text, result-changing options are separate functions per design section 4, and recursive names with `Dirent` are covered by `readdirEntriesSync` but recursive string names are omitted (use repeated `readdirSync` calls).
-- `fs.watch` options `encoding` (text only), `signal`, and watcher `error` event: text only and no abort signal; watcher errors are delivered by closing the watcher and are not a separate callback in this form.
 - `exists` callback form, `unlink`/`rm`/`rmdir` callback forms, `fs.constants` object: replaced by sync functions, `Task` forms in `node:fs/promises`, and `constants` constants.
-- `fs.realpath` with cache/encoding option, `fs.symlink` type option on Windows, `fs.mkdir` with `mode`/recursive string return: existing `realpathSync`/`symlinkSync`/`mkdirSync` keep the scope form; adding return of the first created directory path would change the existing result type.
 
 **Product files.**
 ```
@@ -214,7 +233,7 @@ src/fs.rules.json
 
 ## node:fs/promises
 
-Existing exports unchanged from `docs/scope.md`, exact names: `copyFile`, `mkdir(path)`, `mkdir(path, options)`, `mkdtemp`, `readFile(path)`, `readFile(path, encoding)`, `readdir`, `rename`, `rm(path)`, `rm(path, options)`, `stat`, `unlink`, `writeFile(path, data: string)`, `writeFile(path, data: owned<uint8[]>)`. The option and `Stats` classes are those of `node:fs`. New declarations:
+Except for mkdir with options, existing exports unchanged from `docs/scope.md`, exact names: `copyFile`, `mkdir(path)`, `mkdir(path, options)`, `mkdtemp`, `readFile(path)`, `readFile(path, encoding)`, `readdir`, `rename`, `rm(path)`, `rm(path, options)`, `stat`, `unlink`, `writeFile(path, data: string)`, `writeFile(path, data: owned<uint8[]>)`. The option and `Stats` classes are those of `node:fs`. New declarations:
 
 ```ts
 export function cp(from: string, to: string): Task<void>;
@@ -228,6 +247,10 @@ export function statfs(path: string): Task<StatFs>;
 export function opendir(path: string): AsyncSequence<Dirent>;
 export function glob(pattern: string): AsyncSequence<string>;
 export function glob(pattern: string, options: owned<GlobOptions>): AsyncSequence<string>;
+export function readdir(path: string, options: ReadDirectoryOptions): Task<string[]>;
+export function mkdir(path: string, options: MakeDirectoryOptions): Task<string | null>;
+export function symlink(target: string, path: string): Task<void>;
+export function symlink(target: string, path: string, type: string): Task<void>;
 export function access(path: string): Task<void>;
 export function access(path: string, mode: uint32): Task<void>;
 export function appendFile(path: string, data: string): Task<void>;

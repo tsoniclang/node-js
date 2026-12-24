@@ -69,9 +69,12 @@ export class TextDecoder {
 
 export function format(template: string, ...parts: Slice<string>): string;
 export function formatWithOptions(options: FormatOptions, template: string, ...parts: Slice<string>): string;
-export function inspect(value: string, options: FormatOptions | null): string;
-export function inspect(value: Slice<uint8>, options: FormatOptions | null): string;
-export function inspect(value: Slice<float64>, options: FormatOptions | null): string;
+export function inspect(value: string): string;
+export function inspect(value: string, options: FormatOptions): string;
+export function inspect(value: Slice<uint8>): string;
+export function inspect(value: Slice<uint8>, options: FormatOptions): string;
+export function inspect(value: Slice<float64>): string;
+export function inspect(value: Slice<float64>, options: FormatOptions): string;
 export function isDeepStrictEqual(actual: string, expected: string): boolean;
 export function isDeepStrictEqual(a: Slice<uint8>, b: Slice<uint8>): boolean;
 export function stripVTControlCharacters(text: string): string;
