@@ -14,12 +14,12 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
     export function extname(path: string): string;
     export function format(path: ParsedPath): string;
     export function isAbsolute(path: string): boolean;
-    export function join(a: string, …): string;                 // 1 to 8 inputs
+    export function join(...parts: Slice<string>): string;
     export function matchesGlob(path: string, pattern: string): boolean;
     export function normalize(path: string): string;
     export function parse(path: string): ParsedPath;
     export function relative(from: string, to: string): string;
-    export function resolve(a: string, …): string;              // 1 to 8 inputs
+    export function resolve(...parts: Slice<string>): string;
     export function sep(): string;
     export function toNamespacedPath(path: string): string;
 
@@ -33,10 +33,12 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
     export function extname(path: string): string;
     export function format(path: ParsedPath): string;
     export function isAbsolute(path: string): boolean;
+    export function join(...parts: Slice<string>): string;
     export function matchesGlob(path: string, pattern: string): boolean;
     export function normalize(path: string): string;
     export function parse(path: string): ParsedPath;
     export function relative(from: string, to: string): string;
+    export function resolve(...parts: Slice<string>): string;
     export function sep(): string;
     export function toNamespacedPath(path: string): string;
 
@@ -50,10 +52,12 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
     export function extname(path: string): string;
     export function format(path: ParsedPath): string;
     export function isAbsolute(path: string): boolean;
+    export function join(...parts: Slice<string>): string;
     export function matchesGlob(path: string, pattern: string): boolean;
     export function normalize(path: string): string;
     export function parse(path: string): ParsedPath;
     export function relative(from: string, to: string): string;
+    export function resolve(...parts: Slice<string>): string;
     export function sep(): string;
     export function toNamespacedPath(path: string): string;
 

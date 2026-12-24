@@ -33,51 +33,7 @@ export function format(path: ParsedPath): string { return nodeFormat(toNode(path
 
 export function isAbsolute(path: string): boolean { return nodeIsAbsolute(path); }
 
-export function join(a: string): string { return nodeJoin(a); }
-
-export function join(a: string, b: string): string { return nodeJoin(a, b); }
-
-export function join(a: string, b: string, c: string): string { return nodeJoin(a, b, c); }
-
-export function join(a: string, b: string, c: string, d: string): string { return nodeJoin(a, b, c, d); }
-
-export function join(
-    a: string,
-    b: string,
-    c: string,
-    d: string,
-    e: string
-): string { return nodeJoin(a, b, c, d, e); }
-
-export function join(
-    a: string,
-    b: string,
-    c: string,
-    d: string,
-    e: string,
-    f: string
-): string { return nodeJoin(a, b, c, d, e, f); }
-
-export function join(
-    a: string,
-    b: string,
-    c: string,
-    d: string,
-    e: string,
-    f: string,
-    g: string
-): string { return nodeJoin(a, b, c, d, e, f, g); }
-
-export function join(
-    a: string,
-    b: string,
-    c: string,
-    d: string,
-    e: string,
-    f: string,
-    g: string,
-    h: string
-): string { return nodeJoin(a, b, c, d, e, f, g, h); }
+export function join(...parts: Slice<string>): string { return nodeJoin(...parts); }
 
 export function matchesGlob(path: string, pattern: string): boolean {
     return nodeMatchesGlob(path, pattern);
@@ -89,51 +45,7 @@ export function parse(path: string): ParsedPath { return fromNode(nodeParse(path
 
 export function relative(from: string, to: string): string { return nodeRelative(from, to); }
 
-export function resolve(a: string): string { return nodeResolve(a); }
-
-export function resolve(a: string, b: string): string { return nodeResolve(a, b); }
-
-export function resolve(a: string, b: string, c: string): string { return nodeResolve(a, b, c); }
-
-export function resolve(a: string, b: string, c: string, d: string): string { return nodeResolve(a, b, c, d); }
-
-export function resolve(
-    a: string,
-    b: string,
-    c: string,
-    d: string,
-    e: string
-): string { return nodeResolve(a, b, c, d, e); }
-
-export function resolve(
-    a: string,
-    b: string,
-    c: string,
-    d: string,
-    e: string,
-    f: string
-): string { return nodeResolve(a, b, c, d, e, f); }
-
-export function resolve(
-    a: string,
-    b: string,
-    c: string,
-    d: string,
-    e: string,
-    f: string,
-    g: string
-): string { return nodeResolve(a, b, c, d, e, f, g); }
-
-export function resolve(
-    a: string,
-    b: string,
-    c: string,
-    d: string,
-    e: string,
-    f: string,
-    g: string,
-    h: string
-): string { return nodeResolve(a, b, c, d, e, f, g, h); }
+export function resolve(...parts: Slice<string>): string { return nodeResolve(...parts); }
 
 export function sep(): string { return nodeSep(); }
 

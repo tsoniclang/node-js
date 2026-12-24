@@ -51,14 +51,8 @@ function exportsOf(path, parents = []) {
     return found;
 }
 
-// `join(a: string, …): string;   // 1 to 8 inputs` stands for eight signatures.
 function signatures(line) {
-    const [, text, comment = ""] = line.match(/^export (.*?);?\s*(?:\/\/ (.*))?$/) ?? assert.fail("docs/scope.md: " + line);
-    const several = text.match(/^(function \w+)\(a: (\w+), …\)(.*)$/);
-    if (several !== null) {
-        const [, first, last] = comment.match(/^(\d) to (\d) inputs$/) ?? assert.fail("docs/scope.md has no number of inputs: " + line);
-        return Array.from({ length: last - first + 1 }, (_, more) => `${several[1]}(${[..."abcdefghi"].slice(0, Number(first) + more).map(name => `${name}: ${several[2]}`).join(", ")})${several[3]}`);
-    }
+    const [, text] = line.match(/^export (.*?);?\s*(?:\/\/ (.*))?$/) ?? assert.fail("docs/scope.md: " + line);
     const type = text.match(/^(class|interface) (\w+)((?:<[^{}]+>)?(?: implements [\w, ]+)?) \{ (.*) \}$/);
     return type === null ? [text] : [type[1] + " " + type[2] + type[3], ...type[4].split(";").map(member => `${type[2]}: ${plain(member)}`)];
 }
