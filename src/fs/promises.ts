@@ -1,4 +1,4 @@
-import { MakeDirectoryOptions as NodeMakeDirectoryOptions, RmOptions as NodeRmOptions, Stats as NodeStats } from "fs";
+import { MakeDirectoryOptions as NodeMakeDirectoryOptions, RmOptions as NodeRmOptions } from "fs";
 import {
     copyFile as nodeCopyFile,
     mkdir as nodeMkdir,
@@ -12,22 +12,7 @@ import {
     writeFile as nodeWriteFile
 } from "fs/promises";
 import { MakeDirectoryOptions, RmOptions, Stats } from "../fs";
-
-// The same text is in fs.ts.
-function toStats(found: NodeStats): Stats {
-    // Node has rounded a larger size already.
-    const size = found.size();
-    if (size > 9007199254740991) {
-        throw new Error("ERR_OUT_OF_RANGE: The size of the file must be at most 9007199254740991");
-    }
-    return new Stats(
-        int64(size),
-        found.mtimeMs(),
-        found.isFile(),
-        found.isDirectory(),
-        found.isSymbolicLink()
-    );
-}
+import { toStats } from "./stats";
 
 export async function copyFile(from: string, to: string): Task<void> {
     await nodeCopyFile(from, to);

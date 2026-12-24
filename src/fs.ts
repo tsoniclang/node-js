@@ -15,9 +15,9 @@ import {
     unlinkSync as nodeUnlinkSync,
     writeFileSync as nodeWriteFileSync,
     MakeDirectoryOptions as NodeMakeDirectoryOptions,
-    RmOptions as NodeRmOptions,
-    Stats as NodeStats
+    RmOptions as NodeRmOptions
 } from "fs";
+import { toStats } from "./fs/stats";
 
 export class MakeDirectoryOptions {
     recursive: boolean | null;
@@ -53,22 +53,6 @@ export class Stats {
     isFile(): boolean { return this.file; }
     isDirectory(): boolean { return this.folder; }
     isSymbolicLink(): boolean { return this.link; }
-}
-
-// The same text is in fs/promises.ts.
-function toStats(found: NodeStats): Stats {
-    // Node has rounded a larger size already.
-    const size = found.size();
-    if (size > 9007199254740991) {
-        throw new Error("ERR_OUT_OF_RANGE: The size of the file must be at most 9007199254740991");
-    }
-    return new Stats(
-        int64(size),
-        found.mtimeMs(),
-        found.isFile(),
-        found.isDirectory(),
-        found.isSymbolicLink()
-    );
 }
 
 export function appendFileSync(path: string, data: string): void { nodeAppendFileSync(path, data); }

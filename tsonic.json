@@ -1,4 +1,5 @@
 {
     "name": "node:",
-    "targets": ["js"]
+    "targets": ["js"],
+    "internal": ["fs/stats"]
 }

@@ -45,14 +45,11 @@ const listed = new Map(page.split(/^## /m).filter(part => part.startsWith("node:
 }));
 const files = readdirSync(join(root, "src"), { recursive: true }).filter(file => file.endsWith(".ts"));
 const names = files.map(file => file.replaceAll("\\", "/"));
-assert.deepEqual(names.filter(file => !isBuiltin("node:" + file.slice(0, -3))), [], "Files in src that are no module of Node");
-const exported = new Map(names.map(file => [file.slice(0, -3), exportsOf(readFileSync(join(root, "src", file), "utf8"), file)]));
+const { internal } = JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8"));
+assert.deepEqual(names.map(file => file.slice(0, -3)).filter(file => !isBuiltin("node:" + file)).sort(), internal.toSorted(), "Files in src that are no module of Node, and internal in tsonic.json");
+const exported = new Map(names.filter(file => !internal.includes(file.slice(0, -3))).map(file => [file.slice(0, -3), exportsOf(readFileSync(join(root, "src", file), "utf8"), file)]));
 
 assert.deepEqual([...listed.keys()].sort(), [...exported.keys()].sort(), "The modules of docs/scope.md and src");
-// The conversion of what stat gives stands twice.
-const conversion = file => readFileSync(join(root, "src", file), "utf8").match(/^function toStats[^]*?^}/m)?.[0] ?? assert.fail(file + " has no toStats");
-assert.equal(conversion("fs/promises.ts"), conversion("fs.ts"), "toStats in src/fs/promises.ts and in src/fs.ts");
-
 const differences = [...exported].flatMap(([module, own]) => {
     const wanted = listed.get(module);
     return [...own.filter(item => !wanted.includes(item)).map(item => `node:${module}: only in src: ${item}`), ...wanted.filter(item => !own.includes(item)).map(item => `node:${module}: only in docs/scope.md: ${item}`)];
