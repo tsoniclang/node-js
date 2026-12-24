@@ -64,6 +64,7 @@
         "stream/writable-core",
         "tls/options",
         "tls/support",
+        "url/params",
         "url/parts",
         "util/args",
         "util/format",

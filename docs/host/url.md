@@ -3,6 +3,7 @@
 Product tree:
 
     src/url.ts              public node:url
+    src/url/parts.ts        query entries shared with node:querystring, legacy and HTTP options
     src/url/params.ts       internal: converts URL/URLSearchParams values to and from the described Node URL classes
     src/url.mjs, src/url.rules.json    calls missing from descriptions
     docs/host/url.md
@@ -16,24 +17,33 @@ export class QueryEntry implements Copyable {
     readonly value: string;
 }
 
-export class URLSearchParams {
+export class URLSearchParams implements ImplicitlyCopyable {
+    constructor();
+    constructor(handle: owned<URLSearchParamsHandle>);
     constructor(init: string | null);
     append(name: string, value: string): void;
     delete(name: string): void;
+    delete(name: string, value: string): void;
     get(name: string): string | null;
     getAll(name: string): string[];
     has(name: string): boolean;
-    hasValue(name: string, value: string): boolean;
+    has(name: string, value: string): boolean;
     set(name: string, value: string): void;
     sort(): void;
     size(): uint32;
     toString(): string;
-    names(): string[];
+    keys(): string[];
     values(): string[];
     entries(): QueryEntry[];
 }
 
-export class URL {
+export class URL implements ImplicitlyCopyable {
+    constructor(input: string);
+    constructor(handle: owned<URLHandle>);
+    static canParse(input: string): boolean;
+    static canParse(input: string, base: string): boolean;
+    static parse(input: string): URL | null;
+    static parse(input: string, base: string): URL | null;
     constructor(input: string, base: string | null);
     origin(): string;
     searchParams(): URLSearchParams;
@@ -86,26 +96,30 @@ export class HttpUrlOptions {
     readonly auth: string | null;
 }
 
+export function domainToASCII(domain: string): string;
+export function domainToUnicode(domain: string): string;
+export function parse(input: string): LegacyUrl;
 export function parse(input: string, parseQueryString: boolean): LegacyUrl;
 export function format(url: LegacyUrl): string;
 export function resolve(from: string, to: string): string;
 export function fileURLToPath(url: string): string;
+export function fileURLToPath(url: URL): string;
 export function pathToFileURL(path: string): URL;
 export function urlToHttpOptions(url: URL): HttpUrlOptions;
 ```
 
 ### Behavior and contract
 
-- `new URL(input, base)` is the single two-argument constructor: `base: null` requires an absolute URL, and a non-null base resolves a relative input; invalid input or base fails with `ERR_INVALID_URL`. `origin()` returns `"null"` for non-special schemes as the URL standard and Node do. `searchParams()` returns the live `URLSearchParams` handle: mutating it changes `search()`/`href()` on the next read, and `setSearch`/`setHref` changes it in return. `href()`, `protocol()`, `username()`, `password()`, `host()`, `hostname()`, `port()`, `pathname()`, `search()` and `hash()` are getter methods and each has a matching `set*` method because URL fields change their own interpretation. A setter that the URL standard rejects fails with `ERR_INVALID_URL` and leaves the URL value unchanged. `toString()` and `toJSON()` return `href()`.
-- `new URLSearchParams(init)` takes a query string with or without a leading `?`; `null` means an empty parameter list. `append`, `set` and `delete` mutate the list; `get` returns the first value or `null`; `getAll` returns an empty array when absent; `has` checks a name and `hasValue` checks a name/value pair. `names()`, `values()` and `entries()` are snapshots in iteration order; `size()` is the number of entries. `sort()` sorts by UTF-16 code units of names. Encoding/decoding follows the URL standard (`+` is space in form encoding), and all names and values are text; no byte input is accepted.
-- `fileURLToPath(url)` accepts only a `file:` URL text; another scheme fails with `ERR_INVALID_URL_SCHEME`. `pathToFileURL(path)` returns a `URL` whose `href()` is percent-encoded per the URL standard; a relative path is resolved against the current working directory. Windows drive letters and UNC paths follow Node's platform rules. No file is read and no network is accessed.
-- `parse(input, parseQueryString)` parses with Node's legacy parser into `LegacyUrl`; when `parseQueryString` is true `query` is a live `URLSearchParams` and `search` keeps the raw text; when false `query` is `null`. `format(url)` builds the legacy URL text from `LegacyUrl` fields; `resolve(from, to)` resolves with Node's legacy URL resolver and returns text. `urlToHttpOptions(url)` copies protocol, hostname, port, path (pathname+search) and auth (from username/password, `null` when empty) for `node:http` consumers in the parent lane; it creates no request. `HttpUrlOptions` is a copied value class; `LegacyUrl` fields are copied at construction except the `query` handle, which is shared by identity as Node's live query object is.
+- An omitted or null base requires an absolute URL. A supplied base resolves a relative input. URL.canParse tests validity and URL.parse returns null on failure. For construction, invalid input or base fails with `ERR_INVALID_URL`. `origin()` returns `"null"` for non-special schemes as the URL standard and Node do. `searchParams()` returns the live `URLSearchParams` handle: mutating it changes `search()`/`href()` on the next read, and `setSearch`/`setHref` changes it in return. `href()`, `protocol()`, `username()`, `password()`, `host()`, `hostname()`, `port()`, `pathname()`, `search()` and `hash()` are getter methods and each has a matching `set*` method because URL fields change their own interpretation. An invalid href fails with `ERR_INVALID_URL`. The other setters retain the platform behavior, including ignored invalid values. `toString()` and `toJSON()` return `href()`.
+- `new URLSearchParams(init)` takes a query string with or without a leading `?`; `null` means an empty parameter list. `append`, `set` and `delete` mutate the list; `get` returns the first value or `null`; `getAll` returns an empty array when absent; `has` and `delete` accept a name or a name and value. `keys()`, `values()` and `entries()` are snapshots in iteration order; `size()` is the number of entries. `sort()` sorts by UTF-16 code units of names. Encoding/decoding follows the URL standard (`+` is space in form encoding), and all names and values are text; no byte input is accepted.
+- `fileURLToPath(url)` accepts a `file:` URL or its text; another scheme fails with `ERR_INVALID_URL_SCHEME`. `pathToFileURL(path)` returns a `URL` whose `href()` is percent-encoded per the URL standard; a relative path is resolved against the current working directory. Windows drive letters and UNC paths follow Node's platform rules. No file is read and no network is accessed.
+- `parse(input, parseQueryString)` parses with Node's legacy parser into `LegacyUrl`; when `parseQueryString` is true `query` is a live `URLSearchParams` and `search` keeps the raw text; when false `query` is `null`. `format(url)` builds the legacy URL text from `LegacyUrl` fields; `resolve(from, to)` resolves with Node's legacy URL resolver and returns text. `urlToHttpOptions(url)` copies protocol, hostname, port, path (pathname+search) and auth (from username/password, `null` when empty) for `node:http` consumers; it creates no request. `HttpUrlOptions` is a snapshot; `LegacyUrl` fields are copied at construction except the `query` handle, which is shared by identity as Node's live query object is.
 - Nothing runs at import time and no function in this module performs I/O. Errors are `Error` values whose message starts with the Node code.
+
+The constructor records URLHandle and URLSearchParamsHandle belong to the private params module. They preserve the identity of the described objects when wrapping an existing URL or live search parameters. Bare domainToASCII and domainToUnicode handle international domain names. The legacy native formatter receives named record fields and takes precedence from Node, including a query and an empty search.
 
 ### Omissions
 
-- `url.domainToASCII`/`domainToUnicode`: IDNA mapping tables are platform-runtime data and omitted; URL parsing already applies the URL standard's host handling for hosts the standard covers.
-- `URL` constructor overloading and `URL.parse`/`URL.canParse` statics: the two-argument constructor with `base: string | null` covers absolute and relative cases; callers check validity by catching `ERR_INVALID_URL` or pre-checking with their own text rule. No `canParse` wrapper is added.
 - `URLPattern`: a browser/Node pattern class with its own option surface; omitted from this URL module.
 - `URLSearchParams` record/iterable/tuple initializers: arbitrary dynamic records are outside the form; callers construct empty/full text init and call `append` for pairs.
 - `url.parse` accepting an existing `URL` object or returning Node's plain object shape: the form takes text and returns the typed `LegacyUrl` value class.
