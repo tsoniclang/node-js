@@ -1,0 +1,14 @@
+{
+    "ServerHandle": { "category": "handle", "identity": true },
+    "ServerHandle.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "ServerHandle.native": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "ServerHandle.markListening": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "ServerHandle.wasListened": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "ServerHandle.markClosed": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "ServerHandle.wasClosed": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "SocketHandle": { "category": "handle", "identity": true },
+    "SocketHandle.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "SocketHandle.native": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "SocketHandle.decodeWrite": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no" }] },
+    "SocketHandle.decodeEnd": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] }
+}
