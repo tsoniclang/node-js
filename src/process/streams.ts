@@ -24,7 +24,13 @@ import {
     setStdinRawMode,
     writeOut,
     writeError,
-    onOutputResize
+    onOutputResize,
+    colorDepth,
+    hasColors,
+    clearLine,
+    clearScreenDown,
+    cursorTo,
+    moveCursor
 } from "./native";
 import {
     subscribeOutputError,
@@ -58,6 +64,16 @@ function nullableUint32(value: float64 | null): uint32 | null {
         return null;
     }
     return converted;
+}
+
+export class WindowSize implements ImplicitlyCopyable {
+    readonly columns: uint32;
+    readonly rows: uint32;
+
+    constructor(columns: uint32, rows: uint32) {
+        this.columns = columns;
+        this.rows = rows;
+    }
 }
 
 export class WriteStream implements WritableSink, StreamCompletion {
@@ -102,6 +118,54 @@ export class WriteStream implements WritableSink, StreamCompletion {
             return nullableUint32(stderrRows());
         }
         return nullableUint32(stdoutRows());
+    }
+
+    private terminal(): boolean {
+        if (this.isClosed()) throw new Error("ERR_INVALID_STATE: The output stream is closed");
+        return this.isTTY();
+    }
+
+    getWindowSize(): WindowSize {
+        if (this.terminal()) {
+            const columns = this.columns();
+            const rows = this.rows();
+            if (columns !== null && rows !== null) return new WindowSize(columns, rows);
+        }
+        throw new Error("ERR_TTY_INIT_FAILED: The output has no terminal dimensions");
+    }
+
+    getColorDepth(): uint32 {
+        if (!this.terminal()) throw new Error("ERR_TTY_INIT_FAILED: The output is not a terminal");
+        return colorDepth(this.error);
+    }
+
+    hasColors(count: uint32): boolean {
+        if (count < 2) throw new Error("ERR_OUT_OF_RANGE: The color count must be at least 2");
+        return this.terminal() && hasColors(this.error, count);
+    }
+
+    hasColors(): boolean {
+        return this.terminal() && hasColors(this.error, null);
+    }
+
+    clearLine(direction: int32): boolean {
+        return this.terminal() && clearLine(this.error, direction);
+    }
+
+    clearScreenDown(): boolean {
+        return this.terminal() && clearScreenDown(this.error);
+    }
+
+    cursorTo(x: int32, y: int32): boolean {
+        return this.terminal() && cursorTo(this.error, x, y);
+    }
+
+    cursorTo(x: int32): boolean {
+        return this.terminal() && cursorTo(this.error, x, null);
+    }
+
+    moveCursor(dx: int32, dy: int32): boolean {
+        return this.terminal() && moveCursor(this.error, dx, dy);
     }
 
     writable(): Writable {

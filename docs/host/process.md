@@ -28,6 +28,15 @@ export class WriteStream implements WritableSink, StreamCompletion {
     isTTY(): boolean;
     columns(): uint32 | null;
     rows(): uint32 | null;
+    getWindowSize(): WindowSize;
+    getColorDepth(): uint32;
+    hasColors(count: uint32): boolean;
+    hasColors(): boolean;
+    clearLine(direction: int32): boolean;
+    clearScreenDown(): boolean;
+    cursorTo(x: int32, y: int32): boolean;
+    cursorTo(x: int32): boolean;
+    moveCursor(dx: int32, dy: int32): boolean;
     writable(): Writable;
     onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>;
     onDrain(listener: owned<() => void>): origins<EventSubscription, listener>;
@@ -204,7 +213,11 @@ preserves the platform error code, including EINVAL. Nothing runs at import.
 - **No process-wide close on stdio.** `WriteStream.close()` and `end()` affect only that wrapper: they stop new writes after pending work, `isClosed()`/`writableEnded()` report the wrapper state, and the process's own stdout/stderr descriptors stay open for the rest of the program. A shared `Writable` obtained from `writable()` follows the same rule; closing it does not close process stdout/stderr. `stdin()` returns a `ReadStream` wrapper over the shared `Readable`; closing that wrapper does not close process stdin. Writing after close fails with `ERR_STREAM_DESTROYED`. `close()` is synchronous and idempotent.
 - `stdin()` is lazy and creates no handle at import. `ReadStream`'s constructor accepts only the internal handle type from `src/process/native.ts`. `ReadStream.read(): Task<uint8[] | null>` returns `null` only at EOF; `readText()` decodes UTF-8 incrementally across chunks. `stdout()`/`stderr()` return `WriteStream` wrappers; `writable()` yields the shared stream type and `readable()` yields the shared readable.
 - `WriteStream.isTTY()` is true when the underlying output is a terminal. `columns()` and `rows()` return the live terminal width and height in cells as `uint32`, or `null` when the output is not a TTY or reports no size. `onResize` subscribes to the output stream's `resize` event and returns `EventSubscription`; closing the subscription stops future calls. Non-TTY outputs emit no resize.
-- `ReadStream.isTTY()` reports terminal input. `readable()` returns the shared `Readable` handle accepted by `node:tty` functions. `ReadStream.setRawMode(enabled)` calls the same `node:tty` raw-mode operation on that handle, and `isRaw()` reads the same native state, so changes made through either surface are visible to the other. `setRawMode` on a closed or non-TTY stream fails with the `node:tty` error code (`ERR_INVALID_STATE`, `ERR_TTY_INIT_FAILED` or `ENOTTY` as Node reports). Closing the wrapper leaves the process input descriptor and raw-mode state owned by the process.
+- `ReadStream` and `WriteStream` are also exported by [node:tty](../io/tty.md).
+  The input reports raw mode and can change it on a terminal. The output
+  supports terminal dimensions, color depth and cursor control. The stream
+  views are for byte I/O. They do not expose terminal state.
+  Closing a wrapper leaves the descriptor and raw mode owned by the process.
 - `WarningOptions` fields default to `null`: `type` null uses Node's default warning type, `code` and `detail` null mean absent. `emitWarning` delivers each warning to registered `onWarning` listeners on the program thread as an `Error` message plus the resolved type, code or `null`, and detail or `null`; without a listener Node's default warning output remains. Wrong option types fail with `ERR_INVALID_ARG_TYPE`, invalid text fails with `ERR_INVALID_ARG_VALUE`, and a listener failure is observed without becoming an unobserved rejection.
 - `resourceUsage()` returns a copied snapshot whose CPU times are microseconds, `maxRSS` is kilobytes and size fields are bytes; fault, I/O, IPC, signal and context-switch fields are counts. `availableMemory()` and `constrainedMemory()` return bytes as `int64`; `constrainedMemory()` returns `0` when the platform reports no memory constraint. `threadCpuUsage()` returns the current thread's microsecond user/system snapshot and `threadCpuUsage(previous)` subtracts the previous snapshot in the same way as `cpuUsage`. Values beyond the checked `int64` range fail with `ERR_OUT_OF_RANGE`.
 - `getuid`, `geteuid`, `getgid`, `getegid` return current `uint32` ids and `getgroups` returns a copied `uint32[]`. `setuid`, `seteuid`, `setgid`, `setegid` accept a `uint32` id or a user/group name, `setgroups` accepts ids or names, and `initgroups` accepts a user id or name plus a group id or name. Each changes the process credentials or throws Node's or the platform's `Error` with its code at the start; no wrapper-invented `ENOSYS` is promised.

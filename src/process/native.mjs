@@ -329,3 +329,29 @@ export function initGroups(isUserName, userName, userId, isGroupName, groupName,
         throw coded(error);
     }
 }
+
+function output(error) { return error ? process.stderr : process.stdout; }
+
+export function colorDepth(error) {
+    return output(error).getColorDepth();
+}
+
+export function hasColors(error, count) {
+    return output(error).hasColors(count ?? undefined);
+}
+
+export function clearLine(error, direction) {
+    return output(error).clearLine(direction);
+}
+
+export function clearScreenDown(error) {
+    return output(error).clearScreenDown();
+}
+
+export function cursorTo(error, x, y) {
+    return output(error).cursorTo(x, y ?? undefined);
+}
+
+export function moveCursor(error, dx, dy) {
+    return output(error).moveCursor(dx, dy);
+}

@@ -101,3 +101,10 @@ export declare function initGroups(
     groupName: string,
     groupId: uint32
 ): void;
+
+export declare function colorDepth(error: boolean): uint32;
+export declare function hasColors(error: boolean, count: uint32 | null): boolean;
+export declare function clearLine(error: boolean, direction: int32): boolean;
+export declare function clearScreenDown(error: boolean): boolean;
+export declare function cursorTo(error: boolean, x: int32, y: int32 | null): boolean;
+export declare function moveCursor(error: boolean, dx: int32, dy: int32): boolean;
