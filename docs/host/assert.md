@@ -6,7 +6,7 @@ Product tree:
     src/assert/strict.ts     public node:assert/strict
     docs/host/assert.md
 
-No native file and no internal file; all operations are described Node calls over the bare `"assert"` and `"assert/strict"` modules. The strict module re-exports the strict variants under its own module name; it does not create another assertion engine. Failures are language `Error` values whose message starts with the Node code (`ERR_ASSERTION`); no platform error class is public.
+Use only Tsonic operations. Both modules share the same implementations and defined failure messages.
 
 ```ts
 export function assert(value: boolean, message: string | null): void;

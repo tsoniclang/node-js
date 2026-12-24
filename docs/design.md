@@ -78,7 +78,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
 
 ## 3. Rules for the code
 
-1. **Thin.** Call Node, convert, return. No cache, no state, no second implementation of something that Node does.
+1. Use native calls for host operations, encodings, URL parsing, cryptography and compression. Implement portable policy once in Tsonic, including events, listeners, querystring, assertions, pipeline, compose, consumers, parseArgs and format.
 2. Node is imported by its short name: `"fs"`, never `"node:fs"`, which is this library.
 3. A function of Node that is called gets another name in the import, so that ours can have the name of Node.
 4. No cast, no `any`, no `unsafe`. What cannot be written is left out and goes to `docs/scope.md` with the reason.

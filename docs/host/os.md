@@ -59,6 +59,10 @@ export function cpus(): CpuInfo[];
 export function devNull(): string;
 export function endianness(): string;
 export function freemem(): int64;
+export function getPriority(): int32;
+export function getPriority(pid: int32): int32;
+export function setPriority(priority: int32): void;
+export function setPriority(pid: int32, priority: int32): void;
 export function homedir(): string;
 export function hostname(): string;
 export function loadavg(): float64[];
@@ -77,6 +81,8 @@ export function constants(): OsConstants;
 
 ### Behavior and contract
 
+- Priority is an int32 from -20 to 19. Omitted pid means this process. Check the range before changing anything and preserve native permission and missing-process errors. Test reading this process, an invalid priority and a missing pid without changing the test runner priority.
+
 - All functions read the live platform when called. Nothing is cached at import. `EOL` and `constants` are functions for the same reason.
 - `cpus` returns a copy per call; the order is that of the platform. `times*` are milliseconds as `float64`. `speedMhz` is the platform's reported speed, `0` when unknown; a value beyond `uint32` (`4294967295`) fails with `ERR_OUT_OF_RANGE` instead of clamping or wrapping.
 - `networkInterfaces` flattens the platform map into `NetworkInterface` values sorted by name; each `addresses` list preserves platform order. IPv6 `scopeId` is `uint32` or `null` when absent. `family` is `"IPv4"` or `"IPv6"`.
@@ -89,7 +95,6 @@ export function constants(): OsConstants;
 
 ### Omissions
 
-- `os.getPriority`/`setPriority`: process scheduling priority is platform-specific and already covered by OS tools; excluded because it needs a process id and differs in privilege rules on every platform.
 - `os.machine` on unsupported runtimes is still returned as text from Node; no extra fallback is added.
 - `os.networkInterfaces()` raw address objects with Node-specific `cidr`: `cidr` is derivable from `address` and `netmask`, so it is omitted rather than storing redundant text.
 - Any raw namespace object: omitted as platform metadata outside the portable form.

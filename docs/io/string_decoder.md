@@ -4,6 +4,7 @@
 
 ```ts
 export class StringDecoder {
+    constructor();
     constructor(encoding: string);
     write(data: Slice<uint8>): string;
     end(): string;
@@ -11,17 +12,24 @@ export class StringDecoder {
 }
 ```
 
-**Behavior and ownership.** `StringDecoder` decodes a byte stream in pieces without splitting a multi-byte character. `encoding` is `"utf8"` only; any other value throws `ERR_INVALID_ARG_VALUE` at construction (Node also accepts `"utf16le"` and `"base64"`; those are listed as omissions below). `write(data)` consumes the borrowed slice for this call only, returns all complete characters as a `string`, and keeps at most the incomplete trailing UTF-8 sequence internally as a native decoder state. Invalid UTF-8 bytes become U+FFFD exactly as Node's decoder does. `end()` flushes the remaining state, replacing an incomplete trailing sequence with U+FFFD, and resets the decoder so it can be reused. `end(data)` first writes `data` and then flushes as `end()`. The decoder is a handle over one private native Node `StringDecoder`; inputs are never retained after the call, no bytes are exposed, and the caller owns every returned string. The handle has no OS resource and needs no `close`; it is released by the language scope like any handle.
+### Form
 
-**Errors.** Construction with an unsupported encoding throws `ERR_INVALID_ARG_VALUE`. `write` and `end` cannot fail for a valid UTF-8 decoder; invalid byte sequences decode to U+FFFD rather than throwing.
+UTF-8 is the default. Accept all Node encodings and their aliases,
+case-insensitively, including utf8, utf-8, utf16le, utf-16le, ucs2, ucs-2,
+base64, base64url, hex, ascii, latin1 and binary. Unknown encodings fail
+with ERR_UNKNOWN_ENCODING. Inputs are read only for the call. Decode in
+pieces, keep incomplete input in decoder state and flush it on end. Invalid
+UTF-8 decodes with the replacement character. The decoder can be reused
+after end. The platform fields and subclass protocol stay private.
 
-**Omissions.** `"utf16le"` and `"base64"` encodings: the form's encoding rule permits `"utf8"` only (`docs/design.md`, section 4); add them as a separate fixed-list extension if a program needs them, with literals passed to Node. `StringDecoder` as a subclassable class and internal `lastNeed`/`lastTotal`/`lastChar` fields: platform fields are not exposed; the state stays native. Node's `encoding` option as a runtime string from user input: the fixed list is checked in Tsonic before the native call.
+### JavaScript implementation
 
-**Product files.**
-```
-src/string_decoder.ts
-```
+`src/string_decoder.ts` uses the native decoder in the bare string_decoder
+module. Where the reader omits an overload, `src/string_decoder.mjs` and
+`src/string_decoder.rules.json` provide just the typed operation.
 
-**JavaScript implementation.** None required: `string_decoder` declares a typed `StringDecoder` class with `write` and `end`; the wrapper holds the native instance in a private field and passes slices as bytes. No state is created at import time.
+### Cases
 
-**Tests** (`contract/cases/string_decoder/`): `split-multibyte`, `invalid-sequence-replacement`, `end-flushes-incomplete`, `end-with-data`, `reuse-after-end`, `bad-encoding`.
+Test split multibyte sequences, one byte at a time, empty writes, incomplete
+input, reuse, every encoding and alias, a view of part of an array and an
+unknown encoding. Compare against the native decoder.
