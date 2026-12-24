@@ -2,6 +2,10 @@
 
 Every function, class and type of the library. Nothing else is exported.
 
+These files in `src` are no modules of Node. Other files of the library use them, and a program does not import them:
+
+- `src/fs/stats.ts`
+
 ## node:path
 
     export function basename(path: string): string;

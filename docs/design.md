@@ -49,6 +49,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
             process.rules.json      what the compiler has to know about it
             fs.ts                   node:fs, the functions that end in Sync, Stats and the options
             fs/promises.ts          node:fs/promises
+            fs/stats.ts             the one conversion of what stat gives, for both; no module of Node
             crypto.ts
             timers/promises.ts
         contract/                   what every library has to fulfil

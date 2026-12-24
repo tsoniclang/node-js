@@ -37,12 +37,15 @@ function signatures(line) {
     return type === null ? [text] : ["class " + type[1], ...type[2].split(";").map(member => `${type[1]}: ${plain(member)}`)];
 }
 
-const listed = new Map(readFileSync(join(root, "docs/scope.md"), "utf8").split(/^## /m).filter(part => part.startsWith("node:")).map(part => {
+const page = readFileSync(join(root, "docs/scope.md"), "utf8"), inner = [...page.matchAll(/^- `src\/(\S+)`$/gm)].map(found => found[1]);
+const listed = new Map(page.split(/^## /m).filter(part => part.startsWith("node:")).map(part => {
     const [title, ...lines] = part.split("\n");
     return [title.slice("node:".length), lines.filter(line => line.startsWith("    ")).flatMap(line => signatures(line.trim()))];
 }));
 const files = readdirSync(join(root, "src"), { recursive: true }).filter(file => file.endsWith(".ts"));
-const exported = new Map(files.map(file => [file.replaceAll("\\", "/").slice(0, -3), exportsOf(readFileSync(join(root, "src", file), "utf8"), file)]));
+const names = files.map(file => file.replaceAll("\\", "/"));
+assert.deepEqual(inner.filter(file => !names.includes(file)), [], "Files of docs/scope.md that are not in src");
+const exported = new Map(names.filter(file => !inner.includes(file)).map(file => [file.slice(0, -3), exportsOf(readFileSync(join(root, "src", file), "utf8"), file)]));
 
 assert.deepEqual([...listed.keys()].sort(), [...exported.keys()].sort(), "The modules of docs/scope.md and src");
 const differences = [...exported].flatMap(([module, own]) => {

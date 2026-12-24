@@ -12,6 +12,7 @@ import {
     writeFile as nodeWriteFile
 } from "fs/promises";
 import { MakeDirectoryOptions, RmOptions, Stats } from "../fs";
+import { toStats } from "./stats";
 
 export async function copyFile(from: string, to: string): Task<void> {
     await nodeCopyFile(from, to);
@@ -67,18 +68,7 @@ export async function rm(path: string, options: RmOptions): Task<void> {
 
 export async function stat(path: string): Task<Stats> {
     const found = await nodeStat(path);
-    // Node has rounded a larger size already.
-    const size = found.size();
-    if (size > 9007199254740991) {
-        throw new Error("ERR_OUT_OF_RANGE: The size of the file must be at most 9007199254740991");
-    }
-    return new Stats(
-        int64(size),
-        found.mtimeMs(),
-        found.isFile(),
-        found.isDirectory(),
-        found.isSymbolicLink()
-    );
+    return toStats(found);
 }
 
 export async function unlink(path: string): Task<void> {
