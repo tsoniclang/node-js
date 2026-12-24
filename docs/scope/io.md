@@ -132,3 +132,16 @@ These are the functions of `node:fs` with `Sync`, with the result as a `Task`. T
     export function utimes(path: string, atimeSeconds: float64, mtimeSeconds: float64): Task<void>;
     export function watch(path: string): AsyncSequence<WatchEvent>;
     export function watch(path: string, options: WatchOptions): AsyncSequence<WatchEvent>;
+
+## node:readline
+
+    export class ReadLineOptions { constructor(input: owned<ReadableSource>); input: ReadableSource; output: WritableSink | null; prompt: string | null; terminal: boolean | null; historySize: uint32 | null; removeHistoryDuplicates: boolean | null; crlfDelay: uint32 | null; tabSize: uint32 | null }
+    export class Interface { constructor(handle: owned<InterfaceHandle>); lines(): AsyncSequence<string>; question(query: string, callback: owned<(answer: string) => void>): void; prompt(preserveCursor: boolean): void; prompt(): void; setPrompt(prompt: string): void; getPrompt(): string; write(data: string): void; pause(): void; resume(): void; close(): void; isClosed(): boolean }
+    export function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface;
+    export function createInterface(options: owned<ReadLineOptions>): Interface;
+
+## node:readline/promises
+
+    export class Interface { constructor(handle: owned<InterfaceHandle>); lines(): AsyncSequence<string>; question(query: string): Task<string>; prompt(preserveCursor: boolean): void; prompt(): void; setPrompt(prompt: string): void; getPrompt(): string; write(data: string): void; pause(): void; resume(): void; close(): void; isClosed(): boolean }
+    export function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface;
+    export function createInterface(options: owned<ReadLineOptions>): Interface;

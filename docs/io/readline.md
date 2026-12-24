@@ -31,27 +31,44 @@ export class Interface {
 }
 
 export function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface;
-export function createInterface(options: ReadLineOptions): Interface;
+export function createInterface(options: owned<ReadLineOptions>): Interface;
 ```
 
-`ReadLineOptions` has its one home in `node:readline`; `node:readline/promises` imports the same type from there. `createInterface` wraps one input `Readable` and an optional output `Writable` from `node:stream`. The `Interface` owns a private native Node readline interface; it borrows the input/output handles for its lifetime and never closes them. `lines()` returns an `AsyncSequence<string>` of lines without the line endings, produced by a Tsonic async generator in `src/readline.ts` that awaits the bridge's `nextLine` operation; the native bridge never constructs an `AsyncSequence`. Only one `lines()` sequence may be active per interface (a second call throws `ERR_INVALID_STATE` or, if the first is closed, starts a new one). Closing the sequence pauses the interface and removes its wait; it does not close the interface. This depends on async generators (part 15); if library-produced `AsyncSequence<T>` is unavailable, `lines` is omitted and line delivery uses the remaining interface methods. `close()` ends the interface and any active lines sequence; `isClosed()` reports it. `pause()`/`resume()` stop and resume line delivery; `prompt()` writes the current prompt to `output` when one is configured. `question(query, callback)` writes `query` to output, waits for the next line, removes the one-shot line listener, and calls the `owned` callback on the program thread. The callback is called later by the library, must not throw, and its error is reported as an uncaught program error as in Node; a program that wants a task uses `node:readline/promises`. `write(data)` feeds text to the interface as if typed. `setPrompt`/`getPrompt` read and write the prompt string; `prompt(true)` preserves the cursor position. `crlfDelay` is milliseconds (0..2147483647); `historySize` and `tabSize` are counts; out-of-range values fail synchronously with `ERR_OUT_OF_RANGE`. `terminal` defaults to the input's terminal state via the native implementation; a program that needs a fixed value sets it.
+Both factories consume the source and optional sink, including when they arrive
+inside options. Copy a copyable stream first to keep using it elsewhere. Closing
+the interface cancels the read and leaves the underlying streams open.
 
-**Omissions.** `readline.emitKeypressEvents`, keypress handling, `Interface` key bindings, tab completion (`completer` option and the `completion` event), `history` and `historySize` persistence to a file, `SIGINT`/`SIGTSTP` listener installation, `Terminal` class, `cursorTo`/`moveCursor`/`clearLine`/`clearScreenDown` (use `node:tty`), and `[Symbol.asyncIterator]` (use `lines()`) are omitted: symbols, subclass/prototype hooks, signal handlers and callback event maps are not in the form, and no measured program needs them. `question` with an abort signal is omitted (no `AbortSignal`; close the interface). `input` as a raw file descriptor or process.stdin with options only is omitted until `node:process` exposes a `Readable` stdin wrapper in its own lane; in this module input is always a `node:stream` `Readable`.
+Node readline owns UTF-8 decoding, split CRLF, EOF, history, tab expansion,
+terminal editing and cursor preservation. Set terminal explicitly for a
+terminal sink. A plain WritableSink has no terminal metadata and defaults to
+line mode. crlfDelay is in milliseconds, at most 2147483647, with Node's
+100 ms floor. tabSize must be positive. Invalid ranges fail synchronously.
+The prompt defaults to `> `. A question writes its query without changing
+the configured prompt. Prompt and edit output go to the sink in order.
 
-**JavaScript implementation and handles.** `src/readline.mjs` is needed for line event consumption (`lines`), one-shot `question` and feeding `interface.write` because `@types/node` exposes them through callback/event types with `any` payloads. Its operations are `create(input, output, options): NativeInterface`, `nextLine(native)` completing with a string or `null`, `closeLines(native): void`, `question(native, query, callback): void`, `close(native): void`, `pause(native): void`, `resume(native): void`, `writeInput(native, text): void`, `setPrompt(native, text): void`, `prompt(native, preserveCursor): void`, `getPrompt(native): string`, `isClosed(native): boolean`. The public wrappers declare `Task<string>`/`Task<string | null>` where waiting; native waits return Promises, and completion crosses the common JavaScript backend Task/Promise boundary per the shared design. The native interface object is held only in a private field of `Interface`; no id or handle escapes. `src/readline.rules.json` states `thread: program`, `requires: nothing`, `calls` (`later` for line/question callbacks), `accepts: passes` for `question` callbacks, `keeps: true` for callback inputs, `reenters: true`, `fails: true` where native can fail. Nothing runs at import time.
+Only one lines sequence can be active per interface. A second fails with
+ERR_INVALID_STATE. The sequence yields lines without terminators and ends
+normally on input EOF. Leaving the sequence releases its subscription
+and pauses reading. A later sequence resumes reading. Explicit close wakes
+waiters with ERR_USE_AFTER_CLOSE and cancels pending callbacks. A read failure
+fails waiting tasks and iteration. A callback receives the next line once
+on the program thread. Uncaught callback failures follow Node error delivery.
+The task version removes its subscription on cancellation.
 
-**Product files.**
-```
-src/readline.ts
-src/readline/promises.ts
-src/readline.mjs
-src/readline.rules.json
-```
-`src/readline/promises.ts` imports `ReadLineOptions` and the shared interface types from `node:readline`; it creates no second native file.
+## Ownership and platform operations
 
-**Error contract.** Construction option validation throws synchronously with `ERR_OUT_OF_RANGE`/`ERR_INVALID_ARG_VALUE`. `nextLine` failures (input error or interface close) settle the `AsyncSequence` step with the Node error; closing the sequence removes listeners. Calling `question` after `close()` throws `ERR_USE_AFTER_CLOSE` before writing; closing while a callback-form question is pending drops it (the callback form has no error delivery channel), while the `readline/promises` form settles its task with `ERR_USE_AFTER_CLOSE`.
+The private editor in src/internal/readline-platform.mjs accepts bytes or text
+and returns completed lines and rendered text from the host interface.
+It retains no program source, sink or task. Tsonic owns the read task,
+output queue and the registered listeners through node:events. The generator
+and the callback and task wrappers share one implementation. An unread or
+partly read sequence owns a guard for the subscription. Explicit close and
+last-owner cleanup release the input task without ending a shared stream.
 
-**Tests** (`contract/cases/readline/`): `lines-basic`, `lines-crlf-and-eof`, `lines-break-pauses`, `close-ends-lines`, `prompt-write`, `question-callback`, `question-after-close`, `option-ranges`, `input-error`.
+The interface exposes neither platform event maps nor key bindings. Tab
+completion callbacks, signal hooks, saved history, descriptors, and the
+symbol iterator are outside this surface. Use lines for iteration and
+node:tty for cursor and screen operations.
 
 ## node:readline/promises
 
@@ -72,14 +89,14 @@ export class Interface {
 }
 
 export function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface;
-export function createInterface(options: ReadLineOptions): Interface;
+export function createInterface(options: owned<ReadLineOptions>): Interface;
 ```
 
-`ReadLineOptions` is the class of `node:readline` and is imported from `./readline` in the implementation; it is not redeclared here. `Interface.lines()` is the same Tsonic async-generator sequence as in `node:readline`; the native bridge supplies only one-shot line waits. This is the same interface with `question(query)` returning `Task<string>` instead of a callback. The task settles with the next line, fails with the input error, and fails with `ERR_USE_AFTER_CLOSE` if `close()` is called while it is pending. Closing the task ends only the waiting; the one-shot listener is removed. All other behavior, limitations and bridge functions are identical. Tests reuse the `readline` cases with `question-task`, `question-closes-pending`, `question-input-error`, plus `create-options`.
+Import ReadLineOptions from node:readline. Both interfaces share the same
+editor and stream behavior. The promise form returns a Task for the next
+line. EOF or explicit close before the answer fails it with ERR_USE_AFTER_CLOSE.
 
-
-### Construction boundary
-
-The handle inputs of factory-created classes belong to the private module
-`src/internal/readline-handles.ts`. Only this package can name them. The constructor
-transfers ownership without exposing a platform object.
+The InterfaceHandle constructor parameter is internal. No native object
+crosses the public API. Installed tests in contract/cases/readline cover
+both forms, prompt behavior, line endings, terminal editing, early exit,
+invalid options, errors and cancellation.
