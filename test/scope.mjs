@@ -3,26 +3,46 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { isBuiltin } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const plain = text => text.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").trim();
-
-// One entry for each function, for each class and for each member of a class that is not private.
-function exportsOf(text, path) {
-    const found = [];
-    for (const { index, 0: line } of text.matchAll(/^export\b.*/gm)) {
-        const [, kind, name] = line.match(/^export (?:async )?(function|class) (\w+)/) ?? assert.fail(`${path}: ${line} is neither a function nor a class`);
-        const rest = text.slice(index + "export ".length), open = rest.indexOf("{");
-        if (kind === "function") {
-            found.push(plain(rest.slice(0, open)).replace(/^async /, ""));
-        } else {
-            found.push("class " + name);
-            const body = rest.slice(open + 2, rest.indexOf("\n}"));
-            for (const [, member] of body.matchAll(/^ {4}(?! |\}|private )([^{;]+)[{;]/gm)) found.push(`${name}: ${plain(member)}`);
-        }
+// The source and the inventory use a line per public declaration or member.
+// Resolve named re-exports before comparing signatures, including every overload.
+const plain = text => text.trim().replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").replace(/^(?:public )?(?:async )?/, "");
+const modules = new Map();
+function exportsOf(path, parents = []) {
+    if (modules.has(path)) return modules.get(path);
+    assert(!parents.includes(path), "Cyclic re-export in " + path);
+    const text = readFileSync(join(root, "src", path + ".ts"), "utf8");
+    const found = new Map();
+    function add(name, signatures) {
+        if (!found.has(name)) found.set(name, []);
+        found.get(name).push(...signatures);
     }
+    for (const { index } of text.matchAll(/^export\s/gm)) {
+        const source = text.slice(index + 7);
+        const reexport = source.match(/^\{([^}]+)\}\s+from "([.][^"]+)";/);
+        if (reexport) {
+            const origin = exportsOf(posix.join(posix.dirname(path), reexport[2]), [...parents, path]);
+            for (const name of reexport[1].split(",").map(item => item.trim()).filter(Boolean)) {
+                const [before, after = before] = name.split(/\s+as\s+/);
+                assert(origin.has(before), path + " forwards an unknown name " + before);
+                add(after, origin.get(before).map(line => line.replace(/^(function |class |interface )?\w+/, (_, kind) => (kind ?? "") + after)));
+            }
+            continue;
+        }
+        const [, kind, name] = source.match(/^(?:async )?(function|class|interface) (\w+)/) ?? assert.fail(path + " unrecognized export " + source.split("\n")[0]);
+        const open = source.indexOf("{");
+        assert(open > 0, path + " missing declaration body for " + name);
+        add(name, [plain(source.slice(0, open))]);
+        if (kind === "function") continue;
+        const end = source.indexOf("\n}", open);
+        assert(end > open, path + " missing class end for " + name);
+        const body = source.slice(open + 1, end);
+        for (const [, header] of body.matchAll(/^ {4}(?!\s|\}|private |\/\/|@)([^{;]+)[{;]/gm)) add(name, [name + ": " + plain(header)]);
+    }
+    modules.set(path, found);
     return found;
 }
 
@@ -47,11 +67,13 @@ const files = readdirSync(join(root, "src"), { recursive: true }).filter(file =>
 const names = files.map(file => file.replaceAll("\\", "/"));
 const { internal } = JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8"));
 assert.deepEqual(names.map(file => file.slice(0, -3)).filter(file => !isBuiltin("node:" + file)).sort(), internal.toSorted(), "Files in src that are no module of Node, and internal in tsonic.json");
-const exported = new Map(names.filter(file => !internal.includes(file.slice(0, -3))).map(file => [file.slice(0, -3), exportsOf(readFileSync(join(root, "src", file), "utf8"), file)]));
+const exported = new Map(names.filter(file => !internal.includes(file.slice(0, -3))).map(file => [file.slice(0, -3), [...exportsOf(file.slice(0, -3)).values()].flat()]));
 
 assert.deepEqual([...listed.keys()].sort(), [...exported.keys()].sort(), "The modules of docs/scope.md and src");
 const differences = [...exported].flatMap(([module, own]) => {
     const wanted = listed.get(module);
+    assert.equal(new Set(own).size, own.length, module + " duplicate public signature");
+    assert.equal(new Set(wanted).size, wanted.length, module + " duplicate documented signature");
     return [...own.filter(item => !wanted.includes(item)).map(item => `node:${module}: only in src: ${item}`), ...wanted.filter(item => !own.includes(item)).map(item => `node:${module}: only in docs/scope.md: ${item}`)];
 });
 for (const line of differences) console.error(line);

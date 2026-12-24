@@ -5,13 +5,11 @@ Product tree:
     src/path.ts              public node:path, host platform rules
     src/path/posix.ts        public node:path/posix, POSIX rules on every host
     src/path/win32.ts        public node:path/win32, Windows rules on every host
+    src/path/parts.ts        the ParsedPath value shared by all three modules
     src/path/parsed.ts       internal conversion to the single ParsedPath of node:path
-    src/path.mjs, src/path.rules.json    host calls missing from descriptions
-    src/path/posix.mjs, src/path/posix.rules.json    POSIX calls missing from descriptions
-    src/path/win32.mjs, src/path/win32.rules.json    Windows calls missing from descriptions
     docs/host/path.md
 
-`src/path/parsed.ts` is listed in `tsonic.json` `internal`. No native file; all calls go to the described `path`, `path/posix` and `path/win32` functions over the bare names `"path"`, `"path/posix"`, `"path/win32"`. Every other path helper is a thin conversion in those files.
+`src/path/parts.ts` and `src/path/parsed.ts` are listed in `tsonic.json` `internal`. No native file; all calls go to the described `path`, `path/posix` and `path/win32` functions over the bare names `"path"`, `"path/posix"`, `"path/win32"`. Every other path helper is a thin conversion in those files.
 
 ```ts
 // node:path

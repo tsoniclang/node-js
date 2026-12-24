@@ -4,26 +4,191 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
 
 ## node:path
 
+    export class ParsedPath { constructor(root: string, dir: string, base: string, ext: string, name: string); readonly root: string; readonly dir: string; readonly base: string; readonly ext: string; readonly name: string }
     export function basename(path: string): string;
     export function basename(path: string, suffix: string): string;
+    export function delimiter(): string;
     export function dirname(path: string): string;
     export function extname(path: string): string;
+    export function format(path: ParsedPath): string;
     export function isAbsolute(path: string): boolean;
     export function join(a: string, …): string;                 // 1 to 8 inputs
+    export function matchesGlob(path: string, pattern: string): boolean;
     export function normalize(path: string): string;
+    export function parse(path: string): ParsedPath;
     export function relative(from: string, to: string): string;
     export function resolve(a: string, …): string;              // 1 to 8 inputs
     export function sep(): string;
+    export function toNamespacedPath(path: string): string;
+
+## node:path/posix
+
+    export class ParsedPath { constructor(root: string, dir: string, base: string, ext: string, name: string); readonly root: string; readonly dir: string; readonly base: string; readonly ext: string; readonly name: string }
+    export function basename(path: string): string;
+    export function basename(path: string, suffix: string): string;
+    export function delimiter(): string;
+    export function dirname(path: string): string;
+    export function extname(path: string): string;
+    export function format(path: ParsedPath): string;
+    export function isAbsolute(path: string): boolean;
+    export function matchesGlob(path: string, pattern: string): boolean;
+    export function normalize(path: string): string;
+    export function parse(path: string): ParsedPath;
+    export function relative(from: string, to: string): string;
+    export function sep(): string;
+    export function toNamespacedPath(path: string): string;
+
+## node:path/win32
+
+    export class ParsedPath { constructor(root: string, dir: string, base: string, ext: string, name: string); readonly root: string; readonly dir: string; readonly base: string; readonly ext: string; readonly name: string }
+    export function basename(path: string): string;
+    export function basename(path: string, suffix: string): string;
+    export function delimiter(): string;
+    export function dirname(path: string): string;
+    export function extname(path: string): string;
+    export function format(path: ParsedPath): string;
+    export function isAbsolute(path: string): boolean;
+    export function matchesGlob(path: string, pattern: string): boolean;
+    export function normalize(path: string): string;
+    export function parse(path: string): ParsedPath;
+    export function relative(from: string, to: string): string;
+    export function sep(): string;
+    export function toNamespacedPath(path: string): string;
 
 ## node:os
 
+    export class CpuInfo { constructor(model: string, speedMhz: uint32, timesUserMs: float64, timesNiceMs: float64, timesSysMs: float64, timesIdleMs: float64, timesIrqMs: float64); readonly model: string; readonly speedMhz: uint32; readonly timesUserMs: float64; readonly timesNiceMs: float64; readonly timesSysMs: float64; readonly timesIdleMs: float64; readonly timesIrqMs: float64 }
+    export class NetworkAddress { constructor(address: string, netmask: string, family: string, mac: string, internal: boolean, scopeId: uint32 | null); readonly address: string; readonly netmask: string; readonly family: string; readonly mac: string; readonly internal: boolean; readonly scopeId: uint32 | null }
+    export class NetworkInterface { constructor(name: string, addresses: owned<NetworkAddress[]>); readonly name: string; readonly addresses: NetworkAddress[] }
+    export class UserInfo { constructor(username: string, uid: int32, gid: int32, shell: string | null, homedir: string); readonly username: string; readonly uid: int32; readonly gid: int32; readonly shell: string | null; readonly homedir: string }
+    export class OsConstants { constructor(signals: owned<Map<string, int32>>, errno: owned<Map<string, int32>>, priority: owned<Map<string, int32>>); readonly signals: Map<string, int32>; readonly errno: Map<string, int32>; readonly priority: Map<string, int32> }
     export function EOL(): string;
     export function arch(): string;
     export function availableParallelism(): uint32;
+    export function cpus(): CpuInfo[];
+    export function devNull(): string;
+    export function endianness(): string;
+    export function freemem(): int64;
+    export function getPriority(): int32;
+    export function getPriority(pid: int32): int32;
+    export function setPriority(priority: int32): void;
+    export function setPriority(pid: int32, priority: int32): void;
     export function homedir(): string;
     export function hostname(): string;
+    export function loadavg(): float64[];
+    export function machine(): string;
+    export function networkInterfaces(): NetworkInterface[];
     export function platform(): string;
+    export function release(): string;
     export function tmpdir(): string;
+    export function totalmem(): int64;
+    export function type(): string;
+    export function uptime(): float64;
+    export function userInfo(): UserInfo;
+    export function version(): string;
+    export function constants(): OsConstants;
+
+## node:assert
+
+    export function assert(value: boolean): void;
+    export function assert(value: boolean, message: string | null): void;
+    export function ok(value: boolean): void;
+    export function ok(value: boolean, message: string | null): void;
+    export function equal(actual: int32, expected: int32): void;
+    export function equal(actual: int32, expected: int32, message: string | null): void;
+    export function equal(actual: string, expected: string): void;
+    export function equal(actual: string, expected: string, message: string | null): void;
+    export function equal(actual: Slice<uint8>, expected: Slice<uint8>): void;
+    export function equal(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
+    export function notEqual(actual: string, expected: string): void;
+    export function notEqual(actual: string, expected: string, message: string | null): void;
+    export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
+    export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
+    export function strictEqual(actual: string, expected: string): void;
+    export function strictEqual(actual: string, expected: string, message: string | null): void;
+    export function strictEqual(actual: int32, expected: int32): void;
+    export function strictEqual(actual: int32, expected: int32, message: string | null): void;
+    export function notStrictEqual(actual: string, expected: string): void;
+    export function notStrictEqual(actual: string, expected: string, message: string | null): void;
+    export function deepStrictEqual(actual: string, expected: string): void;
+    export function deepStrictEqual(actual: string, expected: string, message: string | null): void;
+    export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
+    export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
+    export function notDeepStrictEqual(actual: string, expected: string): void;
+    export function notDeepStrictEqual(actual: string, expected: string, message: string | null): void;
+    export function match(actual: string, pattern: string): void;
+    export function match(actual: string, pattern: string, message: string | null): void;
+    export function doesNotMatch(actual: string, pattern: string): void;
+    export function doesNotMatch(actual: string, pattern: string, message: string | null): void;
+    export function throws(callback: () => void): void;
+    export function throws(callback: () => void, message: string | null): void;
+    export function throwsCode(callback: () => void, code: string): void;
+    export function throwsCode(callback: () => void, code: string, message: string | null): void;
+    export function doesNotThrow(callback: () => void): void;
+    export function doesNotThrow(callback: () => void, message: string | null): void;
+    export function rejects(callback: owned<() => Task<void>>): Task<void>;
+    export function rejects(callback: owned<() => Task<void>>, message: string | null): Task<void>;
+    export function rejectsCode(callback: owned<() => Task<void>>, code: string): Task<void>;
+    export function rejectsCode(callback: owned<() => Task<void>>, code: string, message: string | null): Task<void>;
+    export function doesNotReject(callback: owned<() => Task<void>>): Task<void>;
+    export function doesNotReject(callback: owned<() => Task<void>>, message: string | null): Task<void>;
+    export function fail(): never;
+    export function fail(message: string | null): never;
+    export function ifError(error: string | null): void;
+
+## node:assert/strict
+
+    export function assert(value: boolean): void;
+    export function assert(value: boolean, message: string | null): void;
+    export function ok(value: boolean): void;
+    export function ok(value: boolean, message: string | null): void;
+    export function equal(actual: int32, expected: int32): void;
+    export function equal(actual: int32, expected: int32, message: string | null): void;
+    export function equal(actual: string, expected: string): void;
+    export function equal(actual: string, expected: string, message: string | null): void;
+    export function equal(actual: Slice<uint8>, expected: Slice<uint8>): void;
+    export function equal(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
+    export function notEqual(actual: string, expected: string): void;
+    export function notEqual(actual: string, expected: string, message: string | null): void;
+    export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
+    export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
+    export function strictEqual(actual: string, expected: string): void;
+    export function strictEqual(actual: string, expected: string, message: string | null): void;
+    export function strictEqual(actual: int32, expected: int32): void;
+    export function strictEqual(actual: int32, expected: int32, message: string | null): void;
+    export function notStrictEqual(actual: string, expected: string): void;
+    export function notStrictEqual(actual: string, expected: string, message: string | null): void;
+    export function deepStrictEqual(actual: string, expected: string): void;
+    export function deepStrictEqual(actual: string, expected: string, message: string | null): void;
+    export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
+    export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
+    export function notDeepStrictEqual(actual: string, expected: string): void;
+    export function notDeepStrictEqual(actual: string, expected: string, message: string | null): void;
+    export function deepEqual(actual: string, expected: string): void;
+    export function deepEqual(actual: string, expected: string, message: string | null): void;
+    export function deepEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
+    export function deepEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
+    export function notDeepEqual(actual: string, expected: string): void;
+    export function notDeepEqual(actual: string, expected: string, message: string | null): void;
+    export function match(actual: string, pattern: string): void;
+    export function match(actual: string, pattern: string, message: string | null): void;
+    export function doesNotMatch(actual: string, pattern: string): void;
+    export function doesNotMatch(actual: string, pattern: string, message: string | null): void;
+    export function throws(callback: () => void): void;
+    export function throws(callback: () => void, message: string | null): void;
+    export function throwsCode(callback: () => void, code: string): void;
+    export function throwsCode(callback: () => void, code: string, message: string | null): void;
+    export function doesNotThrow(callback: () => void): void;
+    export function doesNotThrow(callback: () => void, message: string | null): void;
+    export function rejects(callback: owned<() => Task<void>>): Task<void>;
+    export function rejects(callback: owned<() => Task<void>>, message: string | null): Task<void>;
+    export function rejectsCode(callback: owned<() => Task<void>>, code: string): Task<void>;
+    export function rejectsCode(callback: owned<() => Task<void>>, code: string, message: string | null): Task<void>;
+    export function doesNotReject(callback: owned<() => Task<void>>): Task<void>;
+    export function doesNotReject(callback: owned<() => Task<void>>, message: string | null): Task<void>;
+    export function fail(): never;
+    export function fail(message: string | null): never;
+    export function ifError(error: string | null): void;
 
 ## node:process
 
