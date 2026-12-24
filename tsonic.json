@@ -6,6 +6,7 @@
     "internal": [
         "dns/records",
         "fs/stats",
+        "internal/wake",
         "os/values",
         "path/parsed",
         "path/parts",

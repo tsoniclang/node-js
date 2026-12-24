@@ -2,7 +2,7 @@
 //   node test/run.mjs [PART…]
 // TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, copyFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, copyFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -32,6 +32,12 @@ async function check(name, folder) {
     if (!built.ok) return built.output + built.errors;
     const { ok, output, errors } = await run([process.execPath, "out/js/start.mjs"], folder), wanted = readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
     if (!ok) return output + errors;
+    const warning = join(cases, name.replace(/ts$/, "warnings"));
+    if (existsSync(warning)) {
+        const actual = [...errors.matchAll(/\b(\w+Warning):/g)].map(match => match[1]).join("\n") + "\n";
+        const expected = readFileSync(warning, "utf8");
+        if (expected !== actual) return "warnings " + difference(expected, actual);
+    }
     return output === wanted ? null : difference(wanted, output);
 }
 

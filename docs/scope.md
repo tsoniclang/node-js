@@ -261,6 +261,18 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
 
     export * from "node:dns";
 
+## node:events
+
+    export class EventSubscription { constructor(remove: owned<() => void>); close(): void; isClosed(): boolean }
+    export class EventEmitter<T extends Copyable> { constructor(); on(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; addListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; once(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; prependListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; prependOnceListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; emit(event: string, value: T): boolean; emitError(error: Error): boolean; removeAllListeners(): void; removeAllListeners(event: string | null): void; listenerCount(event: string): uint32; eventNames(): string[]; getMaxListeners(): uint32; setMaxListeners(count: uint32): void }
+    export function once<T extends Copyable>(emitter: EventEmitter<T>, event: string): Task<T>;
+    export function on<T extends Copyable>(emitter: EventEmitter<T>, event: string): AsyncSequence<T>;
+    export function listenerCount<T extends Copyable>(emitter: EventEmitter<T>, event: string): uint32;
+    export function eventNames<T extends Copyable>(emitter: EventEmitter<T>): string[];
+    export function getMaxListeners<T extends Copyable>(emitter: EventEmitter<T>): uint32;
+    export function setMaxListeners<T extends Copyable>(emitter: EventEmitter<T>, count: uint32): void;
+    export function defaultMaxListeners(): uint32;
+
 ## node:process
 
     export class WriteStream { constructor(error: boolean); write(text: string): void }

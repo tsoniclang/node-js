@@ -45,7 +45,7 @@ function exportsOf(path, parents = []) {
         const end = source.indexOf("\n}", open);
         assert(end > open, path + " missing class end for " + name);
         const body = source.slice(open + 1, end);
-        for (const [, header] of body.matchAll(/^ {4}(?!\s|\}|private |\/\/|@)([^{;]+)[{;]/gm)) add(name, [name + ": " + plain(header)]);
+        for (const [, header] of body.matchAll(/^ {4}(?!\s|\}|\)|private |\/\/|@)([^{;]+)[{;]/gm)) add(name, [name + ": " + plain(header)]);
     }
     modules.set(path, found);
     return found;
@@ -59,7 +59,7 @@ function signatures(line) {
         const [, first, last] = comment.match(/^(\d) to (\d) inputs$/) ?? assert.fail("docs/scope.md has no number of inputs: " + line);
         return Array.from({ length: last - first + 1 }, (_, more) => `${several[1]}(${[..."abcdefghi"].slice(0, Number(first) + more).map(name => `${name}: ${several[2]}`).join(", ")})${several[3]}`);
     }
-    const type = text.match(/^class (\w+)((?: implements [\w, ]+)?) \{ (.*) \}$/);
+    const type = text.match(/^class (\w+)((?:<[^{}]+>)?(?: implements [\w, ]+)?) \{ (.*) \}$/);
     return type === null ? [text] : ["class " + type[1] + type[2], ...type[3].split(";").map(member => `${type[1]}: ${plain(member)}`)];
 }
 
