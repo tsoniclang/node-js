@@ -21,7 +21,7 @@ function exportsOf(path, parents = []) {
         found.get(name).push(...signatures);
     }
     for (const { index } of text.matchAll(/^export\s/gm)) {
-        const source = text.slice(index + 7);
+        const source = text.slice(index + 7).replace(/^declare (?=class )/, "");
         const reexport = source.match(/^(?:type )?\{([^}]+)\}\s+from "([.][^"]+)";/);
         if (reexport) {
             const origin = exportsOf(posix.join(posix.dirname(path), reexport[2]), [...parents, path]);

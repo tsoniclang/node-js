@@ -2,7 +2,7 @@
 
 These are the implemented declarations. [The design](HLD.md) records proposed additions and omissions.
 
-[Network modules](scope/net.md) include DNS, TCP and UDP.
+[Network modules](scope/net.md) include DNS, TCP, UDP and HTTP.
 
 ## node:path
 
