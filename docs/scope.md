@@ -1,6 +1,6 @@
 # Scope
 
-Every function, class and type of the library. Nothing else is exported.
+These are the implemented declarations. [The design](HLD.md) records proposed additions and omissions.
 
 ## node:path
 
@@ -101,6 +101,21 @@ These are the functions of `node:fs` with `Sync`, with the result as a `Task`. T
 | `hash` | bytes can be a slice, and the result is always hex | the program that needs it, and one result |
 | `readFileSync(path, encoding)` | only `"utf8"`; bytes that are not UTF-8 become U+FFFD, as in Node | a program that has to know reads bytes and decodes them itself |
 
-## Left out
+## Boundary of the portable library
 
-Everything else of these modules. `child_process`, `url`, `util`, `assert`, `zlib`, `events`, `stream`, `http`, `https`, `net`, `tls`, `dns`, `readline`, `timers`, `worker_threads`, `v8` and `perf_hooks` are not part of the first version.
+The following groups cover the other public built-ins of Node 26.13.1.
+These exclusions concern the portable interface. A platform-specific program
+can use its platform directly, including a native file for a prefix-only name.
+
+| Modules | Reason |
+| --- | --- |
+| async_hooks, diagnostics_channel, trace_events | Observe and manipulate the Node async resource graph, named channels with arbitrary JS values or Node tracing. A portable task has no Node resource identity. |
+| cluster | Coordinates Node processes with the Node IPC and server handle protocol. Ordinary processes and sockets have their own typed modules. |
+| module, repl, vm, v8, inspector, inspector/promises | Require the JS loader, evaluator, heap or debugger. The public form has no JS contexts, scripts, remote objects or module records. |
+| domain, sys, constants, punycode | Legacy error domains depend on Node execution context. The other three duplicate util, per-module constants or URL domain conversion. |
+| wasi, node:ffi, node:sea | Hosting Wasm instances, calling raw foreign addresses and Node single-executable assets belong to the target or its build tools. |
+| node:test, node:test/reporters | Require the Node test runner, its execution context and event protocol. Assertions remain available separately. |
+| node:sqlite | The database interface includes JS callbacks, extension loading and dynamically keyed rows. A portable typed database interface needs its own row and value contract. |
+
+Underscore-prefixed internals are private to Node. This package has no
+third-party package discovery, package installation or compatibility layer.
