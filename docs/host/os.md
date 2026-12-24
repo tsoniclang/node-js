@@ -1,0 +1,98 @@
+## node:os
+
+Product tree:
+
+    src/os.ts        public node:os (existing exports plus the surface below)
+    docs/host/os.md
+
+No native file and no internal file; every operation is a described Node call over the bare `"os"` module. Existing exports keep their names and signatures.
+
+```ts
+export class CpuInfo {
+    constructor(model: string, speedMhz: uint32, timesUserMs: float64, timesNiceMs: float64, timesSysMs: float64, timesIdleMs: float64, timesIrqMs: float64);
+    readonly model: string;
+    readonly speedMhz: uint32;
+    readonly timesUserMs: float64;
+    readonly timesNiceMs: float64;
+    readonly timesSysMs: float64;
+    readonly timesIdleMs: float64;
+    readonly timesIrqMs: float64;
+}
+
+export class NetworkAddress {
+    constructor(address: string, netmask: string, family: string, mac: string, internal: boolean, scopeId: uint32 | null);
+    readonly address: string;
+    readonly netmask: string;
+    readonly family: string;
+    readonly mac: string;
+    readonly internal: boolean;
+    readonly scopeId: uint32 | null;
+}
+
+export class NetworkInterface {
+    constructor(name: string, addresses: NetworkAddress[]);
+    readonly name: string;
+    readonly addresses: NetworkAddress[];
+}
+
+export class UserInfo {
+    constructor(username: string, uid: int32, gid: int32, shell: string | null, homedir: string);
+    readonly username: string;
+    readonly uid: int32;
+    readonly gid: int32;
+    readonly shell: string | null;
+    readonly homedir: string;
+}
+
+export class OsConstants {
+    constructor(signals: Map<string, int32>, errno: Map<string, int32>, priority: Map<string, int32>);
+    readonly signals: Map<string, int32>;
+    readonly errno: Map<string, int32>;
+    readonly priority: Map<string, int32>;
+}
+
+export function EOL(): string;
+export function arch(): string;
+export function availableParallelism(): uint32;
+export function cpus(): CpuInfo[];
+export function devNull(): string;
+export function endianness(): string;
+export function freemem(): int64;
+export function homedir(): string;
+export function hostname(): string;
+export function loadavg(): float64[];
+export function machine(): string;
+export function networkInterfaces(): NetworkInterface[];
+export function platform(): string;
+export function release(): string;
+export function tmpdir(): string;
+export function totalmem(): int64;
+export function type(): string;
+export function uptime(): float64;
+export function userInfo(): UserInfo;
+export function version(): string;
+export function constants(): OsConstants;
+```
+
+### Behavior and contract
+
+- All functions read the live platform when called. Nothing is cached at import. `EOL` and `constants` are functions for the same reason.
+- `cpus` returns a copy per call; the order is that of the platform. `times*` are milliseconds as `float64`. `speedMhz` is the platform's reported speed, `0` when unknown; a value beyond `uint32` (`4294967295`) fails with `ERR_OUT_OF_RANGE` instead of clamping or wrapping.
+- `networkInterfaces` flattens the platform map into `NetworkInterface` values sorted by name; each `addresses` list preserves platform order. IPv6 `scopeId` is `uint32` or `null` when absent. `family` is `"IPv4"` or `"IPv6"`.
+- `totalmem`/`freemem` are bytes as `int64`. A platform value beyond `9007199254740991` fails with `ERR_OUT_OF_RANGE`, never rounded silently.
+- `loadavg` differs by platform: Windows always has `[0,0,0]`. Always exactly three entries.
+- `endianness()` is `"BE"` or `"LE"`. `devNull()` is the platform null device path. `userInfo()` returns `shell: null` when the platform has no shell field; `uid`/`gid` are `-1` on platforms without numeric identities (Windows), matching Node's values where present.
+- `constants()` copies the three Node constant maps into Tsonic `Map<string, int32>`. Numeric values outside `int32` fail with `ERR_OUT_OF_RANGE`; unknown keys are absent, never `0`. The `OsConstants` constructor copies its maps, and `signals`/`errno`/`priority` fields are never live platform maps.
+- `tmpdir()` returns the directory Node resolves, including `TMPDIR`/`TEMP` environment overrides.
+- Errors are the platform's, with code at the start. Functions that cannot fail on a given platform do not invent failures.
+
+### Omissions
+
+- `os.getPriority`/`setPriority`: process scheduling priority is platform-specific and already covered by OS tools; excluded because it needs a process id and differs in privilege rules on every platform.
+- `os.machine` on unsupported runtimes is still returned as text from Node; no extra fallback is added.
+- `os.networkInterfaces()` raw address objects with Node-specific `cidr`: `cidr` is derivable from `address` and `netmask`, so it is omitted rather than storing redundant text.
+- Any raw namespace object: omitted as platform metadata outside the portable form.
+
+### Tests
+
+`os-eol-nonempty`, `os-arch-platform-type`, `os-available-parallelism-positive`, `os-cpus-shape`, `os-cpus-times-nonnegative`, `os-cpus-speed-range`, `os-network-interfaces-shape`, `os-network-interfaces-copy`, `os-tmpdir-exists`, `os-homedir-nonempty`, `os-hostname-nonempty`, `os-memory-positive`, `os-loadavg-three`, `os-userinfo-shape`, `os-constants-known-signal`, `os-constants-maps-copy`, `os-devnull`, `os-endianness-value`, `os-version-release`, `os-no-import-side-effect`.
