@@ -153,7 +153,7 @@ export class ConnectOptions {
     }
 }
 
-function checkVersion(value: string | null, name: string): void {
+export function checkVersion(value: string | null, name: string): void {
     if (value === null) {
         return;
     }

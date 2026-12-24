@@ -30,7 +30,7 @@ async function check(name, folder) {
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run([...command, "build"], folder);
     if (!built.ok) return built.output + built.errors;
-    if (name.startsWith("net/tls-") || name.startsWith("net/https-")) {
+    if (name.startsWith("net/tls-") || name.startsWith("net/https-") || name.startsWith("net/http2-secure")) {
         // Ephemeral identity confined to this case's temporary directory.
         const identity = await run(["openssl", "req", "-x509", "-newkey", "ec",
             "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
