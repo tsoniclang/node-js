@@ -1,3 +1,4 @@
+import { observeTask } from "./internal/transport";
 import {
     getDefaultAutoSelectFamily as nodeGetDefaultAutoSelectFamily,
     setDefaultAutoSelectFamily as nodeSetDefaultAutoSelectFamily,
@@ -60,7 +61,6 @@ declare function onSocketTimeout(socket: NodeSocket, sink: owned<() => void>): o
 declare function onSocketDrain(socket: NodeSocket, sink: owned<() => void>): origins<() => void, sink>;
 declare function guardServer(server: NodeServer): void;
 declare function guardConnections(server: NodeServer): void;
-declare function observeTask(task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 declare function emitServerError(server: NodeServer, error: Error): void;
 declare function emitSocketError(socket: NodeSocket, error: Error): void;
 declare function destroySocket(socket: NodeSocket): void;

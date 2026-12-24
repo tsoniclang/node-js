@@ -4,10 +4,17 @@
         "js"
     ],
     "internal": [
+        "dgram/state",
         "dns/records",
         "fs/stats",
+        "internal/dgram-handles",
+        "internal/net-handles",
         "internal/stream",
+        "internal/transport",
         "internal/wake",
+        "net/addresses",
+        "net/blocklist",
+        "net/ip",
         "os/values",
         "path/parsed",
         "path/parts",
@@ -28,10 +35,6 @@
         "stream/values",
         "stream/writable",
         "stream/writable-core",
-        "url/parts",
-        "internal/net-handles",
-        "net/addresses",
-        "net/blocklist",
-        "net/ip"
+        "url/parts"
     ]
 }

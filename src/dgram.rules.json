@@ -1,0 +1,21 @@
+{
+    "createSocketNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}] },
+    "waitListening": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "closeSocket": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "sendNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true }, {}, {}] },
+    "connectNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}] },
+    "disconnectNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "addressText": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "addressFamily": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "addressPort": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "remoteAddressText": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "remoteAddressFamily": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "remoteAddressPort": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "onMessageNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
+    "onConnectNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
+    "onListeningNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
+    "onErrorNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
+    "onCloseNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
+    "guardSocket": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "emitSocketError": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] }
+}

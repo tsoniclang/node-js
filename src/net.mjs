@@ -1,36 +1,6 @@
+import { coded, premature, writeFailure, subscribe } from "./internal/transport.mjs";
 import { createServer as nodeCreateServer, connect as nodeConnect } from "net";
 import { finished as nodeFinished } from "stream/promises";
-
-function coded(error) {
-    if (error !== null && typeof error === "object") {
-        const code = error.code;
-        const message = typeof error.message === "string" ? error.message : "";
-        if (typeof code === "string" && code.length > 0) {
-            if (message.startsWith(code + ":")) {
-                return error;
-            }
-            return new Error(code + ": " + message);
-        }
-        if (typeof error.message === "string") {
-            return new Error(message);
-        }
-    }
-    return new Error(String(error));
-}
-
-function premature() {
-    return new Error("ERR_STREAM_PREMATURE_CLOSE: Premature close");
-}
-
-function writeFailure(socket, error) {
-    if (socket.errored) {
-        return coded(socket.errored);
-    }
-    if (error !== null && typeof error === "object" && error.code === "ERR_STREAM_DESTROYED") {
-        return premature();
-    }
-    return coded(error);
-}
 
 export function createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay) {
     try {
@@ -397,13 +367,6 @@ export function finishedSocket(socket) {
     return nodeFinished(socket, { cleanup: true }).then(() => undefined, (error) => Promise.reject(coded(error)));
 }
 
-function subscribe(target, event, listener) {
-    target.on(event, listener);
-    return () => {
-        target.removeListener(event, listener);
-    };
-}
-
 export function onConnection(server, sink) {
     const listener = (socket) => sink(socket);
     return subscribe(server, "connection", listener);
@@ -454,21 +417,6 @@ export function guardConnections(server) {
     server.on("connection", (socket) => {
         if (server.listenerCount("connection") === 1) socket.destroy();
     });
-}
-
-export function observeTask(task, onFailure) {
-    const fail = (error) => {
-        try {
-            onFailure(coded(error));
-        } catch {
-            return;
-        }
-    };
-    try {
-        task.then(() => undefined, fail);
-    } catch (error) {
-        fail(error);
-    }
 }
 
 export function emitServerError(server, error) { server.emit("error", coded(error)); }

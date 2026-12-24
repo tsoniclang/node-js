@@ -39,7 +39,6 @@
     "onSocketDrain": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
     "guardServer": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "guardConnections": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
-    "observeTask": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "calls": ["later"], "accepts": "native" }] },
     "emitServerError": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] },
     "emitSocketError": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] },
     "destroySocket": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] }

@@ -63,11 +63,18 @@ function signatures(line) {
     return type === null ? [text] : [type[1] + " " + type[2] + type[3], ...type[4].split(";").map(member => `${type[2]}: ${plain(member)}`)];
 }
 
-const page = readFileSync(join(root, "docs/scope.md"), "utf8");
-const listed = new Map(page.split(/^## /m).filter(part => part.startsWith("node:")).map(part => {
-    const [title, ...lines] = part.split("\n");
-    return [title.slice("node:".length), lines.filter(line => line.startsWith("    ")).flatMap(line => signatures(line.trim()))];
-}));
+const more = readdirSync(join(root, "docs/scope")).filter(name => name.endsWith(".md")).sort();
+const pages = ["scope.md", ...more.map(name => "scope/" + name)];
+const listed = new Map();
+for (const path of pages) {
+    const page = readFileSync(join(root, "docs", path), "utf8");
+    for (const part of page.split(/^## /m).filter(part => part.startsWith("node:"))) {
+        const [title, ...lines] = part.split("\n");
+        const name = title.slice("node:".length);
+        assert(!listed.has(name), "Duplicate module in inventory " + title);
+        listed.set(name, lines.filter(line => line.startsWith("    ")).flatMap(line => signatures(line.trim())));
+    }
+}
 // The promise module has the same public declarations, checked independently.
 for (const [name, entries] of listed) {
     if (entries.length !== 1) continue;
