@@ -56,6 +56,7 @@ export class Writable implements WritableSink, StreamCompletion, Copyable {
 }
 export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
     constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>);
+    constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>, completion: Completion);
     read(): Task<uint8[] | null>;
     values(): AsyncSequence<uint8[]>;
     write(data: owned<uint8[]>): Task<void>;
@@ -172,8 +173,12 @@ stream of arbitrary JavaScript values or prototype-based subclass callbacks.
 ## Files
 
 `src/stream.ts` exports the public declarations. `src/stream/contracts.ts`
-owns the four interfaces. `src/stream/pipeline.ts` owns pipeline, compose and
-finished. `src/stream/consumers.ts` and `src/stream/promises.ts` are public
+owns the four public interfaces. `src/stream/pipeline.ts` owns pipeline,
+finished and the shared transfer loop. `src/stream/composition.ts` owns
+compose. It supplies the private Completion input to Duplex so a failed
+transfer can wake finished() even when no read is active. Only the two
+outer ports own the transfer task. The task holds the stages, and no
+stage holds that task. An ordinary Duplex creates its own completion. `src/stream/consumers.ts` and `src/stream/promises.ts` are public
 subpaths. These algorithms are written in Tsonic. `src/internal/wake.ts`
 supplies a wait without transporting data. `src/internal/stream.ts` adapts
 host endpoints to the interfaces with `src/internal/stream.mjs` and
@@ -190,3 +195,9 @@ UTF-8 character, empty data, EOF, a previously ended stream, close during a
 pending read, simultaneous failures, early break and cancellation. Repeat
 pipeline and finished via the promises subpath. Verify zero lost wake-ups and
 that no subscription or native handle remains when a case ends.
+
+
+The installed cases `stream/compose.ts`, `compose-close.ts` and
+`compose-order.ts` cover one stage, several stages, final flush, transform
+failure, closing a pending read, last-owner release, and reverse-order
+cleanup when an intermediate stage throws.

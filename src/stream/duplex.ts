@@ -32,6 +32,13 @@ export class Duplex implements ReadableSource, WritableSink, StreamStage, Stream
         this.state = new Shared<Mutex<DuplexState>>(new Mutex<DuplexState>(new DuplexState()));
     }
 
+    constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>, completion: Completion) {
+        this.completion = copy(completion);
+        this.readerCore = new ReadableCore(move(reader), copy(completion));
+        this.writerCore = new WritableCore(move(writer), copy(completion));
+        this.state = new Shared<Mutex<DuplexState>>(new Mutex<DuplexState>(new DuplexState()));
+    }
+
     read(): Task<uint8[] | null> {
         return this.readerCore.read();
     }

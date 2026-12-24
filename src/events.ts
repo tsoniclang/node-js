@@ -92,12 +92,8 @@ class Listeners<A> {
     }
 
     add(this: mut<Listeners<A>>, item: owned<Shared<Registration<A>>>, first: boolean, maximum: uint32): boolean {
-        this.entries.add(move(item));
-        if (first) {
-            for (let i = this.entries.count - 1; i > 0; i -= 1) {
-                this.entries.exchange(i, i - 1);
-            }
-        }
+        if (first) this.entries.insert(0, move(item));
+        else this.entries.add(move(item));
         if (maximum === 0 || this.warned || this.entries.count <= maximum) return false;
         this.warned = true;
         return true;

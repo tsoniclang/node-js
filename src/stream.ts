@@ -12,6 +12,7 @@ export { Duplex } from "./stream/duplex";
 export { Transform } from "./stream/transform";
 export { PassThrough } from "./stream/pass-through";
 export { pipeline, finished } from "./stream/pipeline";
+export { compose } from "./stream/composition";
 
 declare function hostGetDefaultHighWaterMark(objectMode: boolean): float64;
 declare function hostSetDefaultHighWaterMark(objectMode: boolean, value: float64): void;

@@ -45,6 +45,7 @@
         "process/values",
         "querystring/options",
         "stream/completion",
+        "stream/composition",
         "stream/contracts",
         "stream/duplex",
         "stream/endpoint",

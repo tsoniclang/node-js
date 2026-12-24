@@ -1,9 +1,18 @@
 import { ReadableSource, WritableSink, StreamStage, StreamCompletion } from "./contracts";
 import { chooseError } from "./state";
 
+// A pipeline owns its source and destination. Composition exposes them as a duplex.
+export interface Transfers {
+    links(): uint32;
+    read(link: uint32): Task<uint8[] | null>;
+    write(link: uint32, data: owned<uint8[]>): Task<void>;
+    end(link: uint32): Task<void>;
+    fail(message: string): void;
+}
+
 // Link i reads the preceding stage (or the source) and writes stage i (or the destination).
 // The chain stays intact until all active transfers and their cleanup have finished.
-class Chain {
+class Chain implements Transfers {
     private readonly source: origins<ReadableSource, source>;
     private readonly stages: origins<StreamStage[], stages>;
     private readonly destination: origins<WritableSink, destination>;
@@ -16,8 +25,12 @@ class Chain {
         this.closed = new Atomic<boolean>(false);
     }
 
-    count(): uint32 {
-        return this.stages.count;
+    fail(message: string): void {
+        this.close();
+    }
+
+    links(): uint32 {
+        return this.stages.count + 1;
     }
 
     read(link: uint32): Task<uint8[] | null> {
@@ -58,7 +71,7 @@ class Chain {
     }
 }
 
-async function forward(chain: owned<Shared<Chain>>, link: uint32): Task<void> {
+async function forward<T extends Transfers>(chain: owned<Shared<T>>, link: uint32): Task<void> {
     try {
         while (true) {
             const chunk = await chain.value.read(link);
@@ -70,19 +83,18 @@ async function forward(chain: owned<Shared<Chain>>, link: uint32): Task<void> {
         }
     } catch (error) {
         // Closing releases adjacent transfers even when this task is not the one being awaited.
-        chain.value.close();
+        chain.value.fail(error.message);
         throw move(error);
     }
 }
 
-async function runPipeline(chain: owned<Shared<Chain>>): Task<void> {
+export async function transfer<T extends Transfers>(chain: owned<Shared<T>>): Task<void> {
     let tasks: Task<void>[] = [];
     try {
-        let link = chain.value.count();
-        while (true) {
-            tasks.add(forward(copy(chain), link));
-            if (link === 0) break;
+        let link = chain.value.links();
+        while (link > 0) {
             link -= 1;
+            tasks.add(forward(copy(chain), link));
         }
         let failure: string | null = null;
         while (tasks.count > 0) {
@@ -95,11 +107,15 @@ async function runPipeline(chain: owned<Shared<Chain>>): Task<void> {
         }
         if (failure !== null) throw new Error(move(failure));
     } finally {
-        try {
-            tasks.clear();
-        } finally {
-            chain.value.close();
-        }
+        tasks.clear();
+    }
+}
+
+async function runPipeline(chain: owned<Shared<Chain>>): Task<void> {
+    try {
+        await transfer(copy(chain));
+    } finally {
+        chain.value.close();
     }
 }
 
