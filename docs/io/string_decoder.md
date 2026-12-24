@@ -6,9 +6,9 @@
 export class StringDecoder {
     constructor();
     constructor(encoding: string);
-    write(data: Slice<uint8>): string;
-    end(): string;
-    end(data: Slice<uint8>): string;
+    write(this: mut<StringDecoder>, data: Slice<uint8>): string;
+    end(this: mut<StringDecoder>): string;
+    end(this: mut<StringDecoder>, data: Slice<uint8>): string;
 }
 ```
 
