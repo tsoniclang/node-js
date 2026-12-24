@@ -25,3 +25,16 @@
     export function styleText(formats: Slice<string>, text: string): string;
     export function parseEnv(content: string): Map<string, string>;
     export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): ParseArgsResult;
+
+## node:worker_threads
+
+    export class ResourceLimits { constructor(); maxOldGenerationSizeMb: uint32 | null; maxYoungGenerationSizeMb: uint32 | null; codeRangeSizeMb: uint32 | null; stackSizeMb: uint32 | null }
+    export class WorkerOptions { constructor(); execArgv: string[] | null; env: Map<string, string> | null; argv: string[] | null; resourceLimits: ResourceLimits | null; stdin: boolean | null; stdout: boolean | null; stderr: boolean | null; workerData: string | uint8[] | null; name: string | null }
+    export class Worker { constructor(filename: string); constructor(filename: string, options: WorkerOptions); postMessage(data: string | uint8[]): void; postMessage(data: string | uint8[], port: MessagePort): void; terminate(): Task<int32>; ref(): void; unref(): void; threadId(): int32; resourceLimits(): ResourceLimits; threadName(): string | null; readonly stdin: Writable | null; readonly stdout: Readable; readonly stderr: Readable; onMessage(listener: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>): origins<EventSubscription, listener>; onMessageError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onExit(listener: owned<(code: int32) => void>): origins<EventSubscription, listener>; onOnline(listener: owned<() => void>): origins<EventSubscription, listener> }
+    export class MessagePort { constructor(handle: owned<MessagePortHandle>); postMessage(worker: WorkerHandle, data: string | uint8[]): void; postMessage(data: string | uint8[]): void; postMessage(data: string | uint8[], port: MessagePort): void; close(): void; isClosed(): boolean; start(): void; onMessage(listener: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>): origins<EventSubscription, listener>; onMessageError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onClose(listener: owned<() => void>): origins<EventSubscription, listener> }
+    export class MessageChannel { constructor(); readonly port1: MessagePort; readonly port2: MessagePort }
+    export class BroadcastChannel { constructor(name: string); name(): string; postMessage(data: string | uint8[]): void; close(): void; isClosed(): boolean; onMessage(listener: owned<(message: owned<string | uint8[]>) => void>): origins<EventSubscription, listener>; onMessageError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener> }
+    export function isMainThread(): boolean;
+    export function threadId(): int32;
+    export function parentPort(): MessagePort | null;
+    export function workerData(): string | uint8[] | null;

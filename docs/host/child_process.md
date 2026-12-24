@@ -4,6 +4,7 @@ Product tree:
 
     src/child_process.ts             public node:child_process
     src/child_process/options.ts     internal: option value conversion and fixed-list validation
+    src/internal/environment.ts      nullable environment snapshot shared with worker_threads
     src/child_process/streams.ts     internal: wraps child pipes as node:stream Readable/Writable
     src/child_process/events.ts      internal: event listeners to node:events EventSubscription
     src/child_process/native.ts      internal declarations for the native bridge

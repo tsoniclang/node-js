@@ -1,3 +1,4 @@
+import type { EnvironmentEntry } from "./internal/environment";
 import { stripVTControlCharacters as stripVTText } from "util";
 import {
     FormatOptions,
@@ -17,7 +18,6 @@ export { ParseArgsOption, ParseArgsOptionsConfig, ParseArgsResult } from "./util
 
 declare function applyStyle(formats: Slice<string>, text: string): string;
 
-type EnvironmentEntry = { name: string, value: string };
 declare function environmentEntries(content: string): EnvironmentEntry[];
 
 declare class NativeTextDecoder implements ImplicitlyCopyable {

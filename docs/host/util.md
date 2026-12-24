@@ -1,5 +1,7 @@
 ## node:util
 
+The private module `src/internal/environment.ts` defines the environment entries used by parseEnv and process creation.
+
 The public module is `src/util.ts`. The private modules in `src/util/`
 own argument parsing, format strings and validation. `src/util.mjs` binds
 the Encoding API, converts dynamic environment entries to typed records

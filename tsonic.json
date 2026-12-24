@@ -24,6 +24,7 @@
         "https/options",
         "https/server",
         "internal/dgram-handles",
+        "internal/environment",
         "internal/http-handles",
         "internal/http2-handles",
         "internal/https-handles",
@@ -65,6 +66,8 @@
         "tls/support",
         "url/parts",
         "util/args",
-        "util/format"
+        "util/format",
+        "worker_threads/native",
+        "worker_threads/options"
     ]
 }
