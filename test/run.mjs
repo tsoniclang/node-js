@@ -30,6 +30,14 @@ async function check(name, folder) {
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run([...command, "build"], folder);
     if (!built.ok) return built.output + built.errors;
+    if (name.startsWith("net/tls-") || name.startsWith("net/https-")) {
+        // Ephemeral identity confined to this case's temporary directory.
+        const identity = await run(["openssl", "req", "-x509", "-newkey", "ec",
+            "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+            "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
+            "-keyout", "loopback.key", "-out", "loopback.crt"], folder);
+        if (!identity.ok) return "Cannot create local TLS test identity. " + identity.errors;
+    }
     const { ok, output, errors } = await run([process.execPath, "out/js/start.mjs"], folder), wanted = readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
     if (!ok) return output + errors;
     if (name === "process/handles.ts" && errors !== "independent diagnostic\n") {

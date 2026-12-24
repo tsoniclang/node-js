@@ -5,7 +5,7 @@ TLS over TCP with PEM credentials. This module owns `SecureContext`, `PeerCertif
 ## node:tls
 
 ```ts
-export class SecureContext {
+export class SecureContext implements ImplicitlyCopyable {
     constructor(handle: owned<SecureContextHandle>);
 }
 
@@ -36,7 +36,7 @@ export class SecureContextOptions {
 
 export class ServerOptions {
     constructor();
-    constructor(key: string, cert: string);
+    constructor(key: owned<string>, cert: owned<string>);
     key: string | null;
     cert: string | null;
     pfx: string | uint8[] | null;
@@ -86,10 +86,10 @@ export class Server {
     setSecureContext(options: ServerOptions): void;
     setTicketKeys(keys: Slice<uint8>): void;
     getTicketKeys(): uint8[];
-    onSecureConnection(handler: owned<(socket: owned<TLSSocket>) => Task<void>>): EventSubscription;
-    onListening(handler: owned<() => void>): EventSubscription;
-    onError(handler: owned<(error: Error) => void>): EventSubscription;
-    onClose(handler: owned<() => void>): EventSubscription;
+    onSecureConnection(handler: owned<(socket: owned<TLSSocket>) => Task<void>>): origins<EventSubscription, handler>;
+    onListening(handler: owned<() => void>): origins<EventSubscription, handler>;
+    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>;
+    onClose(handler: owned<() => void>): origins<EventSubscription, handler>;
 }
 
 export class TLSSocket implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
@@ -120,17 +120,17 @@ export class TLSSocket implements ReadableSource, WritableSink, StreamStage, Str
     localAddress(): AddressInfo | null;
     bytesRead(): int64;
     bytesWritten(): int64;
-    onSecureConnect(handler: owned<() => Task<void>>): EventSubscription;
-    onTimeout(handler: owned<() => Task<void>>): EventSubscription;
-    onDrain(handler: owned<() => Task<void>>): EventSubscription;
-    onError(handler: owned<(error: Error) => void>): EventSubscription;
-    onClose(handler: owned<(hadError: boolean) => void>): EventSubscription;
+    onSecureConnect(handler: owned<() => Task<void>>): origins<EventSubscription, handler>;
+    onTimeout(handler: owned<() => Task<void>>): origins<EventSubscription, handler>;
+    onDrain(handler: owned<() => Task<void>>): origins<EventSubscription, handler>;
+    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>;
+    onClose(handler: owned<(hadError: boolean) => void>): origins<EventSubscription, handler>;
     values(): AsyncSequence<uint8[]>;
     finished(): Task<void>;
 }
 
-export function createServer(options: ServerOptions, secureConnectionListener: owned<(socket: owned<TLSSocket>) => Task<void>>): Server;
-export function createServer(options: ServerOptions): Server;
+export function createServer(options: owned<ServerOptions>, secureConnectionListener: owned<(socket: owned<TLSSocket>) => Task<void>>): Server;
+export function createServer(options: owned<ServerOptions>): Server;
 
 export function connect(options: ConnectOptions): Task<TLSSocket>;
 export function connect(port: uint32, host: string): Task<TLSSocket>;
@@ -147,11 +147,17 @@ export function checkServerIdentity(hostname: string, certificate: PeerCertifica
 ## behavior
 
 Timeout and delay arguments in this module are milliseconds.
+Server creation takes ownership of its options. The server retains the
+two optional callbacks, moving them out of the options at construction.
+The constructor takes its key and certificate strings by value. The
+context replacement operation reads ordinary context fields only.
+The installed tests create a temporary loopback identity with OpenSSL in
+the test directory. No certificate or private key is installed with the module.
 
 - `connect` performs the TCP connect and TLS handshake and resolves only after the handshake completes and identity verification passes. A certificate or socket failure rejects the task with the platform code at the start (`ERR_TLS_CERT_ALTNAME_INVALID`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `ECONNREFUSED`, `ETIMEDOUT`) and closes the internal socket; no `TLSSocket` is produced. `connect(port, host)` uses host as the default SNI name when it is a DNS name. `pfx` text or owned bytes and all other credential text are copied before the task starts.
-- `authorized()` is true only when verification succeeded; with `rejectUnauthorized: false` the socket connects with `authorized() === false`. `null` means the handshake has not completed.
+- `authorized()` is true only when verification succeeded; with `rejectUnauthorized: false` a failed verification permits the connection and leaves `authorized() === false`. `null` means the handshake has not completed.
 - `getPeerCertificate()` returns a copy of the certificate strings, or `null` before the handshake or when the peer sent none. No native X.509 handle is exposed. `getCipherName`, `getProtocol`, `getAlpnProtocol` and `getServername` return copies or `null`.
-- `read`/`readText`/`write`/`write`/`end`/`close`, backpressure, pending-task failure and half-close follow `node:net`. `close()` destroys the TLS session immediately and fails pending tasks once. `end()`/`end(text)`/`end(bytes)` flush, then send close-notify.
+- `read`/`readText`/`write`/`end`/`close`, backpressure, pending-task failure and half-close follow `node:net`. `close()` destroys the TLS session immediately and fails pending tasks once. `end()`/`end(text)`/`end(bytes)` flush, then send close-notify.
 - `SecureContext` wraps the private handle type from `src/internal/tls-handles.ts`; only `createSecureContext` and the SNI callback glue create instances. `createServer` creates its initial context from `key`/`cert` or `pfx`, `ca`, `passphrase`, the version limits, `ciphers`, `sigalgs`, `ecdhCurve`, `secureProtocol`, `alpnProtocols` and `ticketKeys`. The no-argument `ServerOptions` constructor initializes every field with `null` defaults and requires a credential such as `pfx` to be set. The `(key, cert)` constructor initializes every field and sets both credentials. Each constructor initializes the whole object. `pfx` and `ticketKeys` bytes are copied at the call. A malformed credential or option throws at the call. `createServer` does not listen until `listen`. A bind failure rejects `listen` and reaches `onError`; if the task is not awaited there is no unhandled rejection. TLS handshake failures reach `onSecureConnection` only after success; failed handshakes are reported to `onError` and the connection is closed.
 - `setTicketKeys` accepts exactly 48 copied bytes and `getTicketKeys` returns a copy of the current 48 bytes; `setSecureContext` follows the context replacement rule below. `alpnCallback` runs synchronously during the handshake with the SNI name and offered protocols and returns the selected protocol or `null` (no selection); a thrown error aborts the handshake and is reported as a TLS error.
 - Handler tasks passed to `createServer`, `onSecureConnection` and `onSecureConnect` are started and observed by the wrapper. A failure reaches `onError` and closes the socket; it never escapes the event loop or becomes an unobserved rejection. With no `onError` subscriber the wrapper still observes the failure and closes the socket.
@@ -201,8 +207,8 @@ Use Promises for native waits and observe every asynchronous handler per design 
 
 `src/tls.mjs` with `src/tls.rules.json`:
 - `createServer(key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion, ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, sniResolver, alpnResolver): native tls.Server`, `connect(host, port, servername, ca, cert, key, pfx, passphrase, ciphers, sigalgs, ecdhCurve, secureProtocol, rejectUnauthorized, minVersion, maxVersion, alpnProtocols): native TLSSocket`, and `createSecureContext(key, cert, pfx, ca, passphrase, ciphers, sigalgs, ecdhCurve, secureProtocol, minVersion, maxVersion): SecureContext` build Node's plain options objects and call `tls.createServer`, `tls.connect` and `tls.createSecureContext`; the returned native context is wrapped in a public `SecureContext` whose handle type comes from `src/internal/tls-handles.ts`. `setSecureContext(server, nativeContext)` calls the server method. `setTicketKeys(server, keys)` copies the lent bytes and calls the server method; `getTicketKeys(server)` copies the returned bytes into `uint8[]` and exposes no native buffer.
-- `setSniResolver(nativeServer, resolver)` adapts Node's SNI callback protocol to the synchronous `(servername) => SecureContext | null` contract; it calls the wrapper resolver, returns the native context or no override, and keeps no wrapper value after the call. `setAlpnResolver(nativeServer, resolver)` adapts Node's ALPN callback to the synchronous `(servername, protocols) => string | null` contract; it copies the offered protocol texts, returns the selected text or no selection, and keeps no wrapper value after the call. `sniResolver` and `alpnResolver` in `createServer` are the same glue.
-- `peerCertSubject(socket): string | null`, `peerCertIssuer(socket)`, `peerCertSubjectAltName(socket)`, `peerCertValidFrom(socket)`, `peerCertValidTo(socket)`, `peerCertFingerprint256(socket)`, each `string | null`, read fields directly from Node's dynamic peer-certificate object; no native certificate object leaves the helper.
+- Node's server options receive the SNI resolver and ALPN selector at creation. SNI maps a null result to the default context and a thrown error to the Node callback error. A rejected ALPN negotiation fails the handshake.
+- `peerCertificate(socket)` copies the six certificate fields in one platform read. A missing certificate gives null. The native adapter uses the platform subject record for identity checks.
 - `socketCipherName(socket): string | null`, `socketAlpnProtocol(socket): string | null` convert Node's cipher object and `false`/`null` ALPN value to text or `null`.
 - `checkServerIdentity(hostname, subject, issuer, subjectAltName, validFrom, validTo, fingerprint256): string | null` builds Node's certificate record from the copied strings, calls `tls.checkServerIdentity`, and returns a code-prefixed error text or `null`; the wrapper turns the text into `Error`.
 - Typed event helpers taking the native object and a void-returning sink, returning a remover `() => void`: `onSecureConnection`, `onServerListening`, `onServerError`, `onServerClose`, `onSecureConnect`, `onSocketTimeout`, `onSocketDrain`, `onSocketError`, `onSocketClose`. Node's event arguments are one `Unknown[]`; each helper fixes the event name and argument shape. The wrapper starts and observes the returned `Task`; the sink returns `void`.

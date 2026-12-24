@@ -21,6 +21,7 @@
         "internal/net-handles",
         "internal/stream",
         "internal/timers-handles",
+        "internal/tls-handles",
         "internal/transport",
         "internal/wake",
         "net/addresses",
@@ -50,6 +51,8 @@
         "stream/values",
         "stream/writable",
         "stream/writable-core",
+        "tls/options",
+        "tls/support",
         "url/parts"
     ]
 }
