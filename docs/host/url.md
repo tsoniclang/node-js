@@ -4,9 +4,10 @@ Product tree:
 
     src/url.ts              public node:url
     src/url/params.ts       internal: converts URL/URLSearchParams values to and from the described Node URL classes
+    src/url.mjs, src/url.rules.json    calls missing from descriptions
     docs/host/url.md
 
-`src/url/params.ts` is listed in `tsonic.json` `internal`. No native file; all operations are described Node calls over the bare `"url"` module and the Node `URL`/`URLSearchParams` classes are held privately inside the wrapper classes. `URL` and `URLSearchParams` are Tsonic handles, not Node classes; no platform URL type appears in a public signature.
+`src/url/params.ts` is listed in `tsonic.json` `internal`. The Node `URL`/`URLSearchParams` classes are held privately inside the wrapper classes. `URL` and `URLSearchParams` are Tsonic handles, not Node classes; no platform URL type appears in a public signature.
 
 ```ts
 export class QueryEntry {

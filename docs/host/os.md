@@ -3,9 +3,10 @@
 Product tree:
 
     src/os.ts        public node:os (existing exports plus the surface below)
+    src/os.mjs, src/os.rules.json    calls missing from descriptions
     docs/host/os.md
 
-No native file and no internal file; every operation is a described Node call over the bare `"os"` module. Existing exports keep their names and signatures.
+Use the described module for exact calls. A native call is needed for dynamic result keys. Existing exports keep their names and signatures.
 
 ```ts
 export class CpuInfo {
@@ -30,7 +31,7 @@ export class NetworkAddress {
 }
 
 export class NetworkInterface {
-    constructor(name: string, addresses: NetworkAddress[]);
+    constructor(name: string, addresses: owned<NetworkAddress[]>);
     readonly name: string;
     readonly addresses: NetworkAddress[];
 }
@@ -45,7 +46,7 @@ export class UserInfo {
 }
 
 export class OsConstants {
-    constructor(signals: Map<string, int32>, errno: Map<string, int32>, priority: Map<string, int32>);
+    constructor(signals: owned<Map<string, int32>>, errno: owned<Map<string, int32>>, priority: owned<Map<string, int32>>);
     readonly signals: Map<string, int32>;
     readonly errno: Map<string, int32>;
     readonly priority: Map<string, int32>;

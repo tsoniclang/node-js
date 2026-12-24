@@ -3,16 +3,13 @@
 Product tree:
 
     src/querystring.ts       public node:querystring
+    src/querystring.mjs, src/querystring.rules.json    calls missing from descriptions
     docs/host/querystring.md
 
-No native file and no internal file; all operations are described Node calls over the bare `"querystring"` module. Values are copied into value classes; no platform object is public.
+Use the described module for exact calls. A native call is needed for dynamic result keys. Values are copied into value classes; no platform object is public.
 
 ```ts
-export class QueryEntry {
-    constructor(name: string, value: string);
-    readonly name: string;
-    readonly value: string;
-}
+export { QueryEntry } from "./url/parts";
 
 export class QueryString {
     constructor(entries: Slice<QueryEntry>);

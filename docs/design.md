@@ -35,7 +35,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
 ## 2. Directories
 
     node-js/
-        tsonic.json                 { "name": "node:", "targets": ["js"], "internal": ["fs/stats"] }
+        tsonic.json                 name node:, target js, private modules listed in internal
         package.json                @tsonic/node-js
         docs/
             design.md               this file
@@ -51,7 +51,9 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
             process.rules.json      what the compiler has to know about it
             fs.ts                   node:fs, the functions that end in Sync, Stats and the options
             fs/promises.ts          node:fs/promises
-            fs/stats.ts             the one conversion of what stat gives, for both
+            fs/stats.ts             Stats and Dirent, without a host import
+            fs/options.ts           portable option classes
+            fs/from-node.ts         one conversion for both stat operations
             crypto.ts
             timers/promises.ts
         contract/                   what every library has to fulfil
@@ -130,9 +132,7 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 
 ## 5. Example: the class `Stats`
 
-    // src/fs.ts
-    import { statSync as nodeStatSync } from "fs";
-    import { toStats } from "./fs/stats";
+    // src/fs/stats.ts
 
     export class Stats {
         readonly size: int64;
@@ -154,11 +154,16 @@ Every other text is that of the platform, for example for `rm` of a directory wi
         isSymbolicLink(): boolean { return this.link; }
     }
 
+    // src/fs.ts
+    import { statSync as nodeStatSync } from "fs";
+    import { toStats } from "./fs/from-node";
+    import { Stats } from "./fs/stats";
+    export { Stats } from "./fs/stats";
     export function statSync(path: string): Stats { return toStats(nodeStatSync(path)); }
 
-    // src/fs/stats.ts
+    // src/fs/from-node.ts
     import { Stats as NodeStats } from "fs";
-    import { Stats } from "../fs";
+    import { Stats } from "./stats";
 
     export function toStats(found: NodeStats): Stats {
         // Node has rounded a larger size already.
@@ -237,3 +242,23 @@ infer the layout of a wrapper or retain a loan. Only exact described calls
 use bare imports. For a missing form, declare a small typed native operation
 with its rules. Keep the library's decisions in Tsonic. Each group verifies
 the required compiler features against the build that implements them.
+
+## 9. Portable sources
+
+Where the declarations have bodies independent of Node, the library owns
+one source file for those types. Other platforms can compare that file
+byte for byte. The public module re-exports the type from its private file.
+No host import, native declaration or host-only field belongs there.
+
+| Source | Contents |
+| --- | --- |
+| src/fs/stats.ts | Stats and Dirent |
+| src/fs/options.ts | File, directory, stream and watch options |
+| src/os/values.ts | CPU, network, user and constant snapshots |
+| src/path/parts.ts | The single ParsedPath used by all three path modules |
+| src/url/parts.ts | QueryEntry, LegacyUrl and HttpUrlOptions |
+| src/querystring/options.ts | ParseOptions and StringifyOptions |
+
+An implementation helper is private as well. The list in tsonic.json
+is the exact inventory of the private files that have landed. The scope
+test follows named re-exports and compares public members in both directions.

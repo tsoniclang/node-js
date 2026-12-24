@@ -140,7 +140,8 @@ export function watch(path: string, options: WatchOptions, listener: owned<(even
 ```
 src/fs.ts
 src/fs/promises.ts
-src/fs/stats.ts        (internal, listed in tsonic.json)
+src/fs/stats.ts, src/fs/options.ts   (portable classes)
+src/fs/from-node.ts                  (private host conversion)
 src/fs.mjs
 src/fs.rules.json
 ```
