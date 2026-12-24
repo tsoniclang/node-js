@@ -128,7 +128,9 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 
 ## 5. Example: the class `Stats`
 
-    import { statSync as stat } from "fs";
+    // src/fs.ts
+    import { statSync as nodeStatSync } from "fs";
+    import { toStats } from "./fs/stats";
 
     export class Stats {
         readonly size: int64;
@@ -150,15 +152,28 @@ Every other text is that of the platform, for example for `rm` of a directory wi
         isSymbolicLink(): boolean { return this.link; }
     }
 
-    export function statSync(path: string): Stats {
-        const found = stat(path);
+    export function statSync(path: string): Stats { return toStats(nodeStatSync(path)); }
+
+    // src/fs/stats.ts
+    import { Stats as NodeStats } from "fs";
+    import { Stats } from "../fs";
+
+    export function toStats(found: NodeStats): Stats {
         // Node has rounded a larger size already.
         const size = found.size();
         if (size > 9007199254740991) {
             throw new Error("ERR_OUT_OF_RANGE: The size of the file must be at most 9007199254740991");
         }
-        return new Stats(int64(size), found.mtimeMs(), found.isFile(), found.isDirectory(), found.isSymbolicLink());
+        return new Stats(
+            int64(size),
+            found.mtimeMs(),
+            found.isFile(),
+            found.isDirectory(),
+            found.isSymbolicLink()
+        );
     }
+
+`lstatSync` and the functions of `node:fs/promises` use `toStats` too. The module is in `internal`, because a program must not see the class of Node.
 
 `found.size()` is written with parentheses, because a field of a class of Node is described as a function that reads it. `int64(…)` cannot find a rounding that happened before, so the size is compared first.
 
