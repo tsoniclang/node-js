@@ -406,6 +406,15 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
     export function crc32(data: Slice<uint8>): uint32;
     export function crc32(data: Slice<uint8>, value: uint32): uint32;
 
+## node:buffer
+
+    export class Buffer { static alloc(size: uint32, fill: uint8): uint8[]; static alloc(size: uint32): uint8[]; static from(text: string, encoding: string): uint8[]; static from(text: string): uint8[]; static from(data: Slice<uint8>): uint8[]; static byteLength(text: string, encoding: string): uint32; static byteLength(text: string): uint32; static concat(chunks: Slice<uint8[]>): uint8[]; static compare(a: Slice<uint8>, b: Slice<uint8>): int32; static equals(a: Slice<uint8>, b: Slice<uint8>): boolean }
+    export function isAscii(data: Slice<uint8>): boolean;
+    export function isUtf8(data: Slice<uint8>): boolean;
+    export function transcode(source: Slice<uint8>, from: string, to: string): uint8[];
+    export function maxLength(): uint64;
+    export function stringMaxLength(): uint32;
+
 ## node:process
 
     export class WriteStream { constructor(error: boolean); write(text: string): void }

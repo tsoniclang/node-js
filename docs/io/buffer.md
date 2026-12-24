@@ -38,9 +38,10 @@ memory and the host Buffer prototype have no Tsonic value-level contract.
 
 ### JavaScript implementation
 
-Use `src/buffer.ts` and the bare buffer module. `src/buffer.mjs` and
-`src/buffer.rules.json` cover overloaded static methods left out by the
-reader. Return a fresh view and never reuse its bytes.
+The Tsonic module owns allocation, comparison, copying, concatenation and
+encoding validation. The native file adapts the platform codecs, predicates
+and constants. The same encoding names cover all supported operations.
+The caller owns every returned byte array.
 
 ### Cases
 
