@@ -2,6 +2,7 @@
 //   node test/scope.mjs
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { isBuiltin } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,17 +38,21 @@ function signatures(line) {
     return type === null ? [text] : ["class " + type[1], ...type[2].split(";").map(member => `${type[1]}: ${plain(member)}`)];
 }
 
-const page = readFileSync(join(root, "docs/scope.md"), "utf8"), inner = [...page.matchAll(/^- `src\/(\S+)`$/gm)].map(found => found[1]);
+const page = readFileSync(join(root, "docs/scope.md"), "utf8");
 const listed = new Map(page.split(/^## /m).filter(part => part.startsWith("node:")).map(part => {
     const [title, ...lines] = part.split("\n");
     return [title.slice("node:".length), lines.filter(line => line.startsWith("    ")).flatMap(line => signatures(line.trim()))];
 }));
 const files = readdirSync(join(root, "src"), { recursive: true }).filter(file => file.endsWith(".ts"));
 const names = files.map(file => file.replaceAll("\\", "/"));
-assert.deepEqual(inner.filter(file => !names.includes(file)), [], "Files of docs/scope.md that are not in src");
-const exported = new Map(names.filter(file => !inner.includes(file)).map(file => [file.slice(0, -3), exportsOf(readFileSync(join(root, "src", file), "utf8"), file)]));
+assert.deepEqual(names.filter(file => !isBuiltin("node:" + file.slice(0, -3))), [], "Files in src that are no module of Node");
+const exported = new Map(names.map(file => [file.slice(0, -3), exportsOf(readFileSync(join(root, "src", file), "utf8"), file)]));
 
 assert.deepEqual([...listed.keys()].sort(), [...exported.keys()].sort(), "The modules of docs/scope.md and src");
+// The conversion of what stat gives stands twice.
+const conversion = file => readFileSync(join(root, "src", file), "utf8").match(/^function toStats[^]*?^}/m)?.[0] ?? assert.fail(file + " has no toStats");
+assert.equal(conversion("fs/promises.ts"), conversion("fs.ts"), "toStats in src/fs/promises.ts and in src/fs.ts");
+
 const differences = [...exported].flatMap(([module, own]) => {
     const wanted = listed.get(module);
     return [...own.filter(item => !wanted.includes(item)).map(item => `node:${module}: only in src: ${item}`), ...wanted.filter(item => !own.includes(item)).map(item => `node:${module}: only in docs/scope.md: ${item}`)];

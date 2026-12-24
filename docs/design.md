@@ -49,7 +49,6 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
             process.rules.json      what the compiler has to know about it
             fs.ts                   node:fs, the functions that end in Sync, Stats and the options
             fs/promises.ts          node:fs/promises
-            fs/stats.ts             the one conversion of what stat gives, for both; no module of Node
             crypto.ts
             timers/promises.ts
         contract/                   what every library has to fulfil
@@ -68,6 +67,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
         src/path.ts, src/fs.ts, …
         test/                       runs contract/ of the version of node-js that it fulfils
 
+- The conversion of what `stat` gives stands in `fs.ts` and in `fs/promises.ts` with the same text, because a file that both import would be a module that a program can import too.
 - A type belongs to the module where Node declares it. Another module imports it from there with `./`.
 - A native file needs a reason. `process.env` of Node is an object with any keys, and a description has no form for that. `stdout` has a type that is computed. So `process.mjs` has three small functions: read a variable, write to the output, write to the error output. There is no other native file.
 
