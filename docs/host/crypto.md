@@ -35,7 +35,6 @@ export class Cipher {
     final(this: mut<Cipher>): uint8[];
     final(this: mut<Cipher>, outputEncoding: string): string;
     setAAD(this: mut<Cipher>, data: Slice<uint8>): void;
-    setAuthTag(this: mut<Cipher>, tag: Slice<uint8>): void;
     getAuthTag(this: mut<Cipher>): uint8[];
     setAutoPadding(this: mut<Cipher>, enabled: boolean): Cipher;
 }
@@ -58,7 +57,7 @@ export class Sign {
     update(this: mut<Sign>, data: Slice<uint8>): Sign;
     update(this: mut<Sign>, data: string, encoding: string): Sign;
     sign(this: mut<Sign>, privateKey: string | uint8[]): uint8[];
-    signHex(privateKey: string | uint8[]): string;
+    sign(this: mut<Sign>, privateKey: string | uint8[], encoding: string): string;
 }
 
 export class Verify {
@@ -67,7 +66,7 @@ export class Verify {
     update(this: mut<Verify>, data: Slice<uint8>): Verify;
     update(this: mut<Verify>, data: string, encoding: string): Verify;
     verify(this: mut<Verify>, publicKey: string | uint8[], signature: Slice<uint8>): boolean;
-    verifyHex(publicKey: string | uint8[], signature: string): boolean;
+    verify(this: mut<Verify>, publicKey: string | uint8[], signature: string, encoding: string): boolean;
 }
 
 export class ScryptOptions {
@@ -118,6 +117,7 @@ export class KeyObject {
     readonly type: string;
     readonly asymmetricKeyType: string | null;
     readonly symmetricKeySize: uint32 | null;
+    supply(target: mut<KeyInput>): void;
 }
 export function createPrivateKey(pem: string): KeyObject;
 export function createPublicKey(pem: string): KeyObject;
@@ -141,7 +141,8 @@ lowercase hex. Accept the existing algorithms and SHA-3 variants supported
 by the provider. Unsupported names fail with ERR_INVALID_ARG_VALUE.
 Hash and cipher state changes through the mutable receiver. Update consumes
 the current input during the call. A final result closes that state. A
-second finalization reports the native invalid-state failure. Never copy a
+second hash digest fails with ERR_CRYPTO_HASH_FINALIZED. A second HMAC
+digest is empty as in Node. Never copy a
 cipher or HMAC state through an operation the provider lacks.
 
 Key generation accepts rsa, ec, ed25519 and x25519, with modulusLength for
@@ -154,7 +155,10 @@ Validate lengths before allocation. A synchronous input is never retained.
 Async inputs are owned through completion. A native callback failure
 rejects its Promise. Closing the waiter never reuses the input storage.
 
-The handle declarations are in private src/internal/crypto-handles.ts.
+The handle declarations and KeyInput are in private src/internal/crypto-handles.ts.
+Only the module can supply a KeyInput destination to the library method
+supply. No operation returns the platform key handle to the caller.
+Buffer and crypto share the encoding names in src/internal/encoding.ts.
 No raw pointer, OpenSSL engine configuration or process-wide provider
 mutation belongs in a portable key interface. Byte and text encodings use
 typed overloads. Only Hash offers a state copy when the provider supports it.
