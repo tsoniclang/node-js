@@ -1,0 +1,24 @@
+{
+  "name": "@tsonic/node-js",
+  "version": "0.1.0",
+  "description": "The modules node:fs, node:path, node:os and others for programs in Tsonic.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsoniclang/node-js.git"
+  },
+  "files": [
+    "src",
+    "tsonic.json"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node test/scope.mjs && node test/run.mjs"
+  },
+  "dependencies": {
+    "@types/node": "25.9.1"
+  }
+}

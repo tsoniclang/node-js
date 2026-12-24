@@ -1,0 +1,5 @@
+{
+    "readEnvironment": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "writeOut": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "writeError": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] }
+}
