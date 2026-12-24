@@ -1,8 +1,7 @@
 {
     "NodeAnyRecord": {
         "category": "handle",
-        "identity": true,
-        "contains": [["nothing"]]
+        "identity": true
     },
     "lookupOneNative": {
         "fails": true,
