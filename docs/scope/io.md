@@ -1,0 +1,134 @@
+# File and terminal I/O
+
+## node:fs
+
+    export class MakeDirectoryOptions { constructor(); recursive: boolean | null }
+    export class RmOptions { constructor(); force: boolean | null; recursive: boolean | null }
+    export class Stats { constructor(size: int64, mtimeMs: float64, file: boolean, folder: boolean, link: boolean); readonly size: int64; readonly mtimeMs: float64; isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }
+    export function appendFileSync(path: string, data: string): void;
+    export function copyFileSync(from: string, to: string): void;
+    export function existsSync(path: string): boolean;
+    export function lstatSync(path: string): Stats;
+    export function mkdirSync(path: string): void;
+    export function mkdtempSync(prefix: string): string;
+    export function readFileSync(path: string): uint8[];
+    export function readFileSync(path: string, encoding: string): string;
+    export function readdirSync(path: string): string[];          // in no fixed order
+    export function realpathSync(path: string): string;
+    export function renameSync(from: string, to: string): void;
+    export function rmSync(path: string): void;
+    export function rmSync(path: string, options: RmOptions): void;
+    export function statSync(path: string): Stats;
+    export function symlinkSync(target: string, path: string): void;
+    export function unlinkSync(path: string): void;
+    export function writeFileSync(path: string, data: string): void;
+    export function writeFileSync(path: string, data: Slice<uint8>): void;
+    export class Dirent { constructor(name: string, parentPath: string, file: boolean, folder: boolean, link: boolean, fifo: boolean, socket: boolean, blockDevice: boolean, characterDevice: boolean); readonly name: string; readonly parentPath: string; isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean; isFIFO(): boolean; isSocket(): boolean; isBlockDevice(): boolean; isCharacterDevice(): boolean }
+    export class ReadDirectoryOptions { constructor(); recursive: boolean | null }
+    export class ReadDirectoryEntriesOptions { constructor(); recursive: boolean | null }
+    export class OpenOptions { constructor(flags: string); flags: string; mode: uint32 | null }
+    export class CopyOptions { constructor(); recursive: boolean | null; dereference: boolean | null; force: boolean | null; errorOnExist: boolean | null; preserveTimestamps: boolean | null; verbatimSymlinks: boolean | null }
+    export class GlobOptions { constructor(); cwd: string | null; exclude: string[] | null }
+    export class StatFs { constructor(type: int64, bsize: int64, blocks: int64, bfree: int64, bavail: int64, files: int64, ffree: int64); readonly type: int64; readonly bsize: int64; readonly blocks: int64; readonly bfree: int64; readonly bavail: int64; readonly files: int64; readonly ffree: int64 }
+    export class StatOptions { constructor(); throwIfNoEntry: boolean | null }
+    export class constants { static readonly F_OK: uint32 = 0; static readonly R_OK: uint32 = 4; static readonly W_OK: uint32 = 2; static readonly X_OK: uint32 = 1 }
+    export class WatchEvent { constructor(eventType: string, filename: string | null); readonly eventType: string; readonly filename: string | null }
+    export class WatchOptions { constructor(); persistent: boolean | null; recursive: boolean | null }
+    export class StreamOptions { constructor(); flags: string | null; encoding: string | null; start: int64 | null; end: int64 | null; highWaterMark: uint32 | null; autoClose: boolean | null }
+    export class WriteStreamOptions { constructor(); flags: string | null; encoding: string | null; mode: uint32 | null; highWaterMark: uint32 | null; autoClose: boolean | null; start: int64 | null }
+    export class FileHandle { constructor(handle: owned<FileHandleHandle>); readSync(buffer: mut<Slice<uint8>>, position: int64 | null): uint32; writeSync(data: Slice<uint8>, position: int64 | null): uint32; writeSync(data: string, position: int64 | null): uint32; closeSync(): void; release(this: mut<FileHandle>): void; read(position: int64 | null, length: uint32): Task<uint8[]>; write(data: owned<uint8[]>, position: int64 | null): Task<uint32>; write(data: string, position: int64 | null): Task<uint32>; stat(): Task<Stats>; truncate(length: int64): Task<void>; sync(): Task<void>; close(): Task<void>; isClosed(): boolean }
+    export class FSWatcher { constructor(handle: owned<FSWatcherHandle>, listener: owned<(event: WatchEvent) => void>); onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onChange(listener: owned<(event: WatchEvent) => void>): origins<EventSubscription, listener>; close(): void; isClosed(): boolean }
+    export function readdirSync(path: string, options: ReadDirectoryOptions): string[];
+    export function mkdirSync(path: string, options: MakeDirectoryOptions): string | null;
+    export function symlinkSync(target: string, path: string, type: string): void;
+    export function readSync(file: FileHandle, buffer: mut<Slice<uint8>>, position: int64 | null): uint32;
+    export function writeSync(file: FileHandle, data: Slice<uint8>, position: int64 | null): uint32;
+    export function writeSync(file: FileHandle, data: string, position: int64 | null): uint32;
+    export function closeSync(file: FileHandle): void;
+    export function statSync(path: string, options: StatOptions): Stats | null;
+    export function cpSync(from: string, to: string): void;
+    export function cpSync(from: string, to: string, options: CopyOptions): void;
+    export function rmdirSync(path: string): void;
+    export function linkSync(existing: string, path: string): void;
+    export function chownSync(path: string, uid: int32, gid: int32): void;
+    export function lchownSync(path: string, uid: int32, gid: int32): void;
+    export function lutimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void;
+    export function statfsSync(path: string): StatFs;
+    export function opendirSync(path: string): Sequence<Dirent>;
+    export function globSync(pattern: string): string[];
+    export function globSync(pattern: string, options: GlobOptions): string[];
+    export function accessSync(path: string): void;
+    export function accessSync(path: string, mode: uint32): void;
+    export function appendFileSync(path: string, data: Slice<uint8>): void;
+    export function chmodSync(path: string, mode: uint32): void;
+    export function createReadStream(path: string): Readable;
+    export function createReadStream(path: string, options: StreamOptions): Readable;
+    export function createWriteStream(path: string): Writable;
+    export function createWriteStream(path: string, options: WriteStreamOptions): Writable;
+    export function lstatSync(path: string, options: StatOptions): Stats | null;
+    export function openSync(path: string): FileHandle;
+    export function openSync(path: string, options: OpenOptions): FileHandle;
+    export function readdirEntriesSync(path: string): Dirent[];
+    export function readdirEntriesSync(path: string, options: ReadDirectoryEntriesOptions): Dirent[];
+    export function readlinkSync(path: string): string;
+    export function truncateSync(path: string, length: int64): void;
+    export function utimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void;
+    export function watch(path: string, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>;
+    export function watch(path: string, options: WatchOptions, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>;
+
+## node:crypto
+
+    export function hash(algorithm: string, data: string): string;          // hex in small letters
+    export function hash(algorithm: string, data: Slice<uint8>): string;
+    export function randomBytes(count: uint32): uint8[];
+    export function randomUUID(): string;
+
+`algorithm` is `md5`, `sha1`, `sha256`, `sha384` or `sha512`. Any other text is an error with `ERR_INVALID_ARG_VALUE`.
+
+## node:fs/promises
+
+    export function copyFile(from: string, to: string): Task<void>;
+    export function mkdir(path: string): Task<void>;
+    export function mkdtemp(prefix: string): Task<string>;
+    export function readFile(path: string): Task<uint8[]>;
+    export function readFile(path: string, encoding: string): Task<string>;
+    export function readdir(path: string): Task<string[]>;         // in no fixed order
+    export function rename(from: string, to: string): Task<void>;
+    export function rm(path: string): Task<void>;
+    export function rm(path: string, options: RmOptions): Task<void>;
+    export function stat(path: string): Task<Stats>;
+    export function unlink(path: string): Task<void>;
+    export function writeFile(path: string, data: string): Task<void>;
+    export function writeFile(path: string, data: owned<uint8[]>): Task<void>;
+These are the functions of `node:fs` with `Sync`, with the result as a `Task`. The classes `MakeDirectoryOptions`, `RmOptions` and `Stats` are those of `node:fs`.
+    export function cp(from: string, to: string): Task<void>;
+    export function cp(from: string, to: string, options: CopyOptions): Task<void>;
+    export function rmdir(path: string): Task<void>;
+    export function link(existing: string, path: string): Task<void>;
+    export function chown(path: string, uid: int32, gid: int32): Task<void>;
+    export function lchown(path: string, uid: int32, gid: int32): Task<void>;
+    export function lutimes(path: string, atimeSeconds: float64, mtimeSeconds: float64): Task<void>;
+    export function statfs(path: string): Task<StatFs>;
+    export function opendir(path: string): AsyncSequence<Dirent>;
+    export function glob(pattern: string): AsyncSequence<string>;
+    export function glob(pattern: string, options: owned<GlobOptions>): AsyncSequence<string>;
+    export function readdir(path: string, options: ReadDirectoryOptions): Task<string[]>;
+    export function mkdir(path: string, options: MakeDirectoryOptions): Task<string | null>;
+    export function symlink(target: string, path: string): Task<void>;
+    export function symlink(target: string, path: string, type: string): Task<void>;
+    export function access(path: string): Task<void>;
+    export function access(path: string, mode: uint32): Task<void>;
+    export function appendFile(path: string, data: string): Task<void>;
+    export function appendFile(path: string, data: owned<uint8[]>): Task<void>;
+    export function chmod(path: string, mode: uint32): Task<void>;
+    export function lstat(path: string): Task<Stats>;
+    export function lstat(path: string, options: StatOptions): Task<Stats | null>;
+    export function open(path: string): Task<FileHandle>;
+    export function open(path: string, options: OpenOptions): Task<FileHandle>;
+    export function readdirEntries(path: string): Task<Dirent[]>;
+    export function readdirEntries(path: string, options: ReadDirectoryEntriesOptions): Task<Dirent[]>;
+    export function readlink(path: string): Task<string>;
+    export function truncate(path: string, length: int64): Task<void>;
+    export function utimes(path: string, atimeSeconds: float64, mtimeSeconds: float64): Task<void>;
+    export function watch(path: string): AsyncSequence<WatchEvent>;
+    export function watch(path: string, options: WatchOptions): AsyncSequence<WatchEvent>;

@@ -1,77 +1,282 @@
+import { toDirents } from "./fs/from-node";
+import { validateLength, validatePosition, validateTime } from "./fs/options";
 import {
+    accessSync as nodeAccessSync,
     appendFileSync as nodeAppendFileSync,
+    chownSync as nodeChownSync,
     copyFileSync as nodeCopyFileSync,
+    cpSync as nodeCpSync,
     existsSync as nodeExistsSync,
+    globSync as nodeGlobSync,
+    lchownSync as nodeLchownSync,
+    linkSync as nodeLinkSync,
     lstatSync as nodeLstatSync,
     mkdirSync as nodeMkdirSync,
     mkdtempSync as nodeMkdtempSync,
+    opendirSync as nodeOpendirSync,
     readFileSync as nodeReadFileSync,
     readdirSync as nodeReaddirSync,
+    readlinkSync as nodeReadlinkSync,
     realpathSync as nodeRealpathSync,
     renameSync as nodeRenameSync,
     rmSync as nodeRmSync,
+    rmdirSync as nodeRmdirSync,
     statSync as nodeStatSync,
     symlinkSync as nodeSymlinkSync,
+    truncateSync as nodeTruncateSync,
     unlinkSync as nodeUnlinkSync,
     writeFileSync as nodeWriteFileSync,
-    MakeDirectoryOptions as NodeMakeDirectoryOptions,
     RmOptions as NodeRmOptions
 } from "fs";
-import { toStats } from "./fs/stats";
+import {
+    toDirent,
+    toStatFs,
+    toStats,
+    toStatsRecord,
+    type EntryRecord,
+    type StatFsRecord,
+    type StatRecord
+} from "./fs/from-node";
+import { FileHandleHandle } from "./internal/fs-handles";
+import {
+    CopyOptions,
+    GlobOptions,
+    MakeDirectoryOptions,
+    OpenOptions,
+    ReadDirectoryEntriesOptions,
+    ReadDirectoryOptions,
+    RmOptions,
+    StatOptions,
+    StreamOptions,
+    WatchOptions,
+    WriteStreamOptions
+} from "./fs/options";
+import { Dirent, StatFs, Stats, WatchEvent } from "./fs/stats";
 
-export class MakeDirectoryOptions {
-    recursive: boolean | null;
+export {
+    CopyOptions,
+    GlobOptions,
+    MakeDirectoryOptions,
+    OpenOptions,
+    ReadDirectoryEntriesOptions,
+    ReadDirectoryOptions,
+    RmOptions,
+    StatOptions,
+    StreamOptions,
+    WatchOptions,
+    WriteStreamOptions
+} from "./fs/options";
+export { Dirent, StatFs, Stats, WatchEvent } from "./fs/stats";
+export { createReadStream, createWriteStream } from "./fs/streams";
+export { FSWatcher, watch } from "./fs/watch";
 
-    constructor() { this.recursive = null; }
+declare function statNative(path: string, follow: boolean, throwIfNoEntry: boolean): StatRecord | null;
+declare function readdirNamesNative(path: string, recursive: boolean): string[];
+declare function readdirEntriesNative(path: string, recursive: boolean): EntryRecord[];
+declare function statfsNative(path: string): StatFsRecord;
+declare function globOptionsNative(pattern: string, cwd: string | null, exclude: string[] | null): string[];
+declare function chmodNative(path: string, mode: uint32): void;
+declare function utimesNative(path: string, follow: boolean, atimeSeconds: float64, mtimeSeconds: float64): void;
+declare function cpNative(
+    from: string,
+    to: string,
+    recursive: boolean,
+    dereference: boolean,
+    force: boolean,
+    errorOnExist: boolean,
+    preserveTimestamps: boolean,
+    verbatimSymlinks: boolean
+): void;
+declare function mkdirNative(path: string, recursive: boolean): string | null;
+
+export class constants {
+    private constructor() {}
+    static readonly F_OK: uint32 = 0;
+    static readonly R_OK: uint32 = 4;
+    static readonly W_OK: uint32 = 2;
+    static readonly X_OK: uint32 = 1;
 }
 
-export class RmOptions {
-    force: boolean | null;
-    recursive: boolean | null;
+export class FileHandle {
+    private readonly handle: FileHandleHandle;
 
-    constructor() {
-        this.force = null;
-        this.recursive = null;
+    constructor(handle: owned<FileHandleHandle>) {
+        this.handle = move(handle);
+    }
+
+    async read(position: int64 | null, length: uint32): Task<uint8[]> {
+        validatePosition(position);
+        return await this.handle.readAsync(position, length);
+    }
+
+    async write(data: owned<uint8[]>, position: int64 | null): Task<uint32> {
+        validatePosition(position);
+        return await this.handle.writeAsync(move(data), position);
+    }
+
+    async write(data: string, position: int64 | null): Task<uint32> {
+        validatePosition(position);
+        return await this.handle.writeTextAsync(data, position);
+    }
+
+    async stat(): Task<Stats> {
+        const found = await this.handle.statAsync();
+        return toStatsRecord(found);
+    }
+
+    async truncate(length: int64): Task<void> {
+        validateLength(length);
+        await this.handle.truncateAsync(length);
+    }
+
+    sync(): Task<void> {
+        return this.handle.syncAsync();
+    }
+
+    close(): Task<void> {
+        return this.handle.closeAsync();
+    }
+
+    readSync(buffer: mut<Slice<uint8>>, position: int64 | null): uint32 {
+        validatePosition(position);
+        return this.handle.read(position, buffer);
+    }
+
+    writeSync(data: Slice<uint8>, position: int64 | null): uint32 {
+        validatePosition(position);
+        return this.handle.write(data, position);
+    }
+
+    writeSync(data: string, position: int64 | null): uint32 {
+        validatePosition(position);
+        return this.handle.writeText(data, position);
+    }
+
+    closeSync(): void {
+        this.handle.closeSync();
+    }
+
+    isClosed(): boolean {
+        return this.handle.isClosed();
+    }
+
+    @drop
+    release(this: mut<FileHandle>): void {
+        this.handle.closeQuietly();
     }
 }
 
-export class Stats {
-    readonly size: int64;
-    readonly mtimeMs: float64;
-    private readonly file: boolean;
-    private readonly folder: boolean;
-    private readonly link: boolean;
+export function accessSync(path: string): void { nodeAccessSync(path); }
 
-    constructor(size: int64, mtimeMs: float64, file: boolean, folder: boolean, link: boolean) {
-        this.size = size;
-        this.mtimeMs = mtimeMs;
-        this.file = file;
-        this.folder = folder;
-        this.link = link;
-    }
-
-    isFile(): boolean { return this.file; }
-    isDirectory(): boolean { return this.folder; }
-    isSymbolicLink(): boolean { return this.link; }
+export function accessSync(path: string, mode: uint32): void {
+    nodeAccessSync(path, float64(mode));
 }
 
 export function appendFileSync(path: string, data: string): void { nodeAppendFileSync(path, data); }
 
+export function appendFileSync(path: string, data: Slice<uint8>): void { nodeAppendFileSync(path, data); }
+
+export function chmodSync(path: string, mode: uint32): void {
+    if (mode > 4095) {
+        throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
+    }
+    chmodNative(path, mode);
+}
+
+export function chownSync(path: string, uid: int32, gid: int32): void {
+    nodeChownSync(path, float64(uid), float64(gid));
+}
+
+export function closeSync(file: FileHandle): void {
+    file.closeSync();
+}
+
 export function copyFileSync(from: string, to: string): void { nodeCopyFileSync(from, to); }
+
+export function cpSync(from: string, to: string): void { nodeCpSync(from, to); }
+
+export function cpSync(from: string, to: string, options: CopyOptions): void {
+    const recursive = options.recursive ?? false;
+    const dereference = options.dereference ?? false;
+    const force = options.force ?? true;
+    const errorOnExist = options.errorOnExist ?? false;
+    const preserveTimestamps = options.preserveTimestamps ?? false;
+    const verbatimSymlinks = options.verbatimSymlinks ?? false;
+    if (dereference && verbatimSymlinks) {
+        throw new Error("ERR_INVALID_ARG_VALUE: dereference and verbatimSymlinks cannot both be true");
+    }
+    cpNative(
+        from,
+        to,
+        recursive,
+        dereference,
+        force,
+        errorOnExist,
+        preserveTimestamps,
+        verbatimSymlinks
+    );
+}
 
 export function existsSync(path: string): boolean { return nodeExistsSync(path); }
 
+export function globSync(pattern: string): string[] { return nodeGlobSync(pattern); }
+
+export function globSync(pattern: string, options: GlobOptions): string[] {
+    return globOptionsNative(pattern, options.cwd, options.exclude);
+}
+
+export function lchownSync(path: string, uid: int32, gid: int32): void {
+    nodeLchownSync(path, float64(uid), float64(gid));
+}
+
+export function linkSync(existing: string, path: string): void {
+    nodeLinkSync(existing, path);
+}
+
 export function lstatSync(path: string): Stats { return toStats(nodeLstatSync(path)); }
+
+export function lstatSync(path: string, options: StatOptions): Stats | null {
+    const throwIfNoEntry = options.throwIfNoEntry ?? true;
+    const snapshot = statNative(path, false, throwIfNoEntry);
+    if (snapshot === null) {
+        return null;
+    }
+    return toStatsRecord(snapshot);
+}
+
+export function lutimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void {
+    validateTime(atimeSeconds);
+    validateTime(mtimeSeconds);
+    utimesNative(path, false, atimeSeconds, mtimeSeconds);
+}
 
 export function mkdirSync(path: string): void { nodeMkdirSync(path); }
 
-export function mkdirSync(path: string, options: MakeDirectoryOptions): void {
-    let native = new NodeMakeDirectoryOptions();
-    native.recursive = options.recursive;
-    nodeMkdirSync(path, native);
+export function mkdirSync(path: string, options: MakeDirectoryOptions): string | null {
+    const recursive = options.recursive ?? false;
+    return mkdirNative(path, recursive);
 }
 
 export function mkdtempSync(prefix: string): string { return nodeMkdtempSync(prefix); }
+
+export function openSync(path: string): FileHandle {
+    return openWithFlags(path, "r", false, 0);
+}
+
+export function openSync(path: string, options: OpenOptions): FileHandle {
+    const mode = options.mode;
+    if (mode !== null) {
+        if (mode > 4095) {
+            throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
+        }
+        return openWithFlags(path, options.flags, true, mode);
+    }
+    return openWithFlags(path, options.flags, false, 0);
+}
+
+export function opendirSync(path: string): Sequence<Dirent> {
+    return direntSequence(copy(path));
+}
 
 export function readFileSync(path: string): uint8[] { return nodeReadFileSync(path); }
 
@@ -82,7 +287,33 @@ export function readFileSync(path: string, encoding: string): string {
     return nodeReadFileSync(path, "utf8");
 }
 
+export function readSync(
+    file: FileHandle,
+    buffer: mut<Slice<uint8>>,
+    position: int64 | null
+): uint32 {
+    return file.readSync(buffer, position);
+}
+
+export function readdirEntriesSync(path: string): Dirent[] {
+    return toDirents(readdirEntriesNative(path, false));
+}
+
+export function readdirEntriesSync(path: string, options: ReadDirectoryEntriesOptions): Dirent[] {
+    return toDirents(readdirEntriesNative(path, options.recursive ?? false));
+}
+
 export function readdirSync(path: string): string[] { return nodeReaddirSync(path); }
+
+export function readdirSync(path: string, options: ReadDirectoryOptions): string[] {
+    const recursive = options.recursive ?? false;
+    if (recursive) {
+        return readdirNamesNative(path, true);
+    }
+    return nodeReaddirSync(path);
+}
+
+export function readlinkSync(path: string): string { return nodeReadlinkSync(path); }
 
 export function realpathSync(path: string): string { return nodeRealpathSync(path); }
 
@@ -92,17 +323,98 @@ export function rmSync(path: string): void { nodeRmSync(path); }
 
 export function rmSync(path: string, options: RmOptions): void {
     let native = new NodeRmOptions();
-    native.force = options.force;
-    native.recursive = options.recursive;
+    native.force = options.force ?? false;
+    native.recursive = options.recursive ?? false;
     nodeRmSync(path, native);
 }
 
+export function rmdirSync(path: string): void { nodeRmdirSync(path); }
+
 export function statSync(path: string): Stats { return toStats(nodeStatSync(path)); }
+
+export function statSync(path: string, options: StatOptions): Stats | null {
+    const throwIfNoEntry = options.throwIfNoEntry ?? true;
+    const snapshot = statNative(path, true, throwIfNoEntry);
+    if (snapshot === null) {
+        return null;
+    }
+    return toStatsRecord(snapshot);
+}
+
+export function statfsSync(path: string): StatFs {
+    return toStatFs(statfsNative(path));
+}
 
 export function symlinkSync(target: string, path: string): void { nodeSymlinkSync(target, path); }
 
+export function symlinkSync(target: string, path: string, type: string): void {
+    if (type === "file") {
+        nodeSymlinkSync(target, path, "file");
+        return;
+    }
+    if (type === "dir") {
+        nodeSymlinkSync(target, path, "dir");
+        return;
+    }
+    if (type === "junction") {
+        nodeSymlinkSync(target, path, "junction");
+        return;
+    }
+    throw new Error("ERR_INVALID_ARG_VALUE: The symlink type must be file, dir or junction");
+}
+
+export function truncateSync(path: string, length: int64): void {
+    validateLength(length);
+    nodeTruncateSync(path, float64(length));
+}
+
 export function unlinkSync(path: string): void { nodeUnlinkSync(path); }
+
+export function utimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void {
+    validateTime(atimeSeconds);
+    validateTime(mtimeSeconds);
+    utimesNative(path, true, atimeSeconds, mtimeSeconds);
+}
 
 export function writeFileSync(path: string, data: string): void { nodeWriteFileSync(path, data); }
 
 export function writeFileSync(path: string, data: Slice<uint8>): void { nodeWriteFileSync(path, data); }
+
+export function writeSync(
+    file: FileHandle,
+    data: Slice<uint8>,
+    position: int64 | null
+): uint32 {
+    return file.writeSync(data, position);
+}
+
+export function writeSync(
+    file: FileHandle,
+    data: string,
+    position: int64 | null
+): uint32 {
+    return file.writeSync(data, position);
+}
+
+function* direntSequence(path: owned<string>): Sequence<Dirent> {
+    const directory = nodeOpendirSync(path);
+    try {
+        while (true) {
+            const entry = directory.readSync();
+            if (entry === null) break;
+            const name = entry.name();
+            if (!is<string>(name)) throw new Error("ERR_INVALID_ARG_TYPE: A UTF-8 directory entry must have a text name");
+            yield new Dirent(
+                name, entry.parentPath(), entry.isFile(), entry.isDirectory(),
+                entry.isSymbolicLink(), entry.isFIFO(), entry.isSocket(),
+                entry.isBlockDevice(), entry.isCharacterDevice()
+            );
+        }
+    } finally {
+        directory.closeSync();
+    }
+}
+
+function openWithFlags(path: string, flags: string, hasMode: boolean, mode: uint32): FileHandle {
+    return new FileHandle(FileHandleHandle.open(path, flags, hasMode, mode));
+}
