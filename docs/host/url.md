@@ -10,7 +10,7 @@ Product tree:
 `src/url/params.ts` is listed in `tsonic.json` `internal`. The Node `URL`/`URLSearchParams` classes are held privately inside the wrapper classes. `URL` and `URLSearchParams` are Tsonic handles, not Node classes; no platform URL type appears in a public signature.
 
 ```ts
-export class QueryEntry {
+export class QueryEntry implements Copyable {
     constructor(name: string, value: string);
     readonly name: string;
     readonly value: string;
