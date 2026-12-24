@@ -29,8 +29,10 @@ export interface StreamStage {
     close(): void;
 }
 
-export class Readable implements ReadableSource, StreamCompletion {
+export class Readable implements ReadableSource, StreamCompletion, Copyable {
     constructor(source: owned<AsyncSequence<uint8[]>>);
+    constructor(source: owned<ReadableSource>);
+    isDisturbed(): boolean;
     static from(source: owned<AsyncSequence<uint8[]>>): Readable;
     static from(source: owned<Sequence<uint8[]>>): Readable;
     static from(data: owned<uint8[]>): Readable;
@@ -42,7 +44,7 @@ export class Readable implements ReadableSource, StreamCompletion {
     close(): void;
     isClosed(): boolean;
 }
-export class Writable implements WritableSink, StreamCompletion {
+export class Writable implements WritableSink, StreamCompletion, Copyable {
     constructor(sink: owned<WritableSink>);
     write(data: owned<uint8[]>): Task<void>;
     write(data: string): Task<void>;
@@ -51,7 +53,7 @@ export class Writable implements WritableSink, StreamCompletion {
     close(): void;
     isClosed(): boolean;
 }
-export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
+export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
     constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>);
     read(): Task<uint8[] | null>;
     values(): AsyncSequence<uint8[]>;
@@ -62,7 +64,8 @@ export class Duplex implements ReadableSource, WritableSink, StreamStage, Stream
     close(): void;
     isClosed(): boolean;
 }
-export class Transform implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
+export class Transform implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
+    constructor(duplex: owned<Duplex>);
     constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>);
     constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>, flush: owned<() => Task<uint8[]>>);
     read(): Task<uint8[] | null>;
@@ -74,7 +77,7 @@ export class Transform implements ReadableSource, WritableSink, StreamStage, Str
     close(): void;
     isClosed(): boolean;
 }
-export class PassThrough implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
+export class PassThrough implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
     constructor();
     read(): Task<uint8[] | null>;
     values(): AsyncSequence<uint8[]>;
@@ -102,7 +105,17 @@ remains available. A duplex supplies both roles and can also sit in the
 middle. The separate completion requirement prevents overload ambiguity for
 duplex streams. It observes completion without reading or discarding bytes.
 
-The reader owns its iterator and requests one item at a time. A read returns
+A copy of a Readable, Writable, Duplex, Transform or PassThrough shares the
+same position, buffers and completion. Closing any handle closes that endpoint
+once. Otherwise the last owner releases it. The method `Readable.isDisturbed()`
+is a Tsonic addition and supplies the result of Node's free function.
+An owned source may supply a reader directly. A duplex may supply a transform
+for platform codecs such as zlib. Raw platform ports stay private.
+
+The reader owns its iterator and requests one item at a time.
+A pending platform read watches readiness only. Cancelling the task detaches
+the watch before another reader can take the bytes. The same rule covers
+sockets and all other stream adapters. A read returns
 independent bytes, including an empty chunk, or null only at EOF. A second
 concurrent read fails with ERR_STREAM_BUSY. A write owns its bytes through
 completion. It settles when the sink accepts them under backpressure. End
