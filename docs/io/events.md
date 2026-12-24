@@ -11,12 +11,15 @@ export class EventSubscription {
 
 export class EventEmitter<T extends Copyable> {
     constructor();
-    on(event: string, listener: owned<(value: T) => void>): EventSubscription;
-    addListener(event: string, listener: owned<(value: T) => void>): EventSubscription;
-    once(event: string, listener: owned<(value: T) => void>): EventSubscription;
-    onError(listener: owned<(error: Error) => void>): EventSubscription;
+    on(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
+    addListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
+    once(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
+    prependListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
+    prependOnceListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
+    onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>;
     emit(event: string, value: T): boolean;
     emitError(error: Error): boolean;
+    removeAllListeners(): void;
     removeAllListeners(event: string | null): void;
     listenerCount(event: string): uint32;
     eventNames(): string[];
@@ -37,7 +40,7 @@ export function defaultMaxListeners(): uint32;
 
 ### Ownership and dispatch
 
-This is a portable Tsonic module in `src/events.ts`. It has no native file.
+The portable implementation in `src/events.ts` uses the described process warning operation. Only the private wait primitive needs a native file.
 EventSubscription owns one removal callback and calls it at most once. Its
 closed state is observable even after an error. A registration holds a
 strong reference to its listener and returns the removable subscription.
@@ -45,19 +48,21 @@ Removal must not create a strong ownership cycle. No lock may be held
 when calling user code. Snapshot the listeners before dispatch. Remove a
 one-shot listener before invoking it so a nested emit cannot call it twice.
 Changes to registrations affect the next emission. Dispatch is synchronous
-in registration order. A thrown error stops it and propagates. With no
+in list order. A prepend puts its listener first. A thrown error stops it and propagates. With no
 error listener, `emitError` throws its input. Return false for an ordinary
 event with no listeners.
 
 The default listener warning threshold is ten. Each emitter owns its
-threshold, zero disables it. No mutable module state exists in Tsonic.
+threshold. Zero disables the warning. The first registration beyond the
+threshold emits `MaxListenersExceededWarning` once per list. Removing the last
+listener resets the warning. No mutable module state exists in Tsonic.
 The module-level setter with no emitter is excluded for that reason.
 The asynchronous helpers subscribe once per waiter or sequence, use a
 single pending task per consumer, and unsubscribe on failure, return or
 early close. A private Wake supplies the pending wait. No timer polling is needed.
 
 ### Omissions
-- `off`, `removeListener`, `prependListener`, `prependOnceListener`: listener identity comparison is not available for owned function values and would require sharing a function handle; use the returned `EventSubscription.close()`.
+- `off`, `removeListener`: listener identity comparison is not available for owned function values and would require sharing a function handle; use the returned `EventSubscription.close()`.
 - `rawListeners`, `getEventListeners`, `listeners`: handing out stored owned listeners would duplicate a function handle; listeners stay owned by the emitter.
 - `EventEmitter.captureRejections`, `captureRejectionSymbol`, `errorMonitor`, `EventEmitterAsyncResource`: symbols and promise-rejection hooks are not part of the form (design section 4, no `Symbol`/subclass/prototype); no program need.
 - `EventEmitter` target as a base class and custom event maps: no subclassing; heterogeneous event payloads on one emitter would need a typed event-map language feature (compiler request: generic classes over a map of event names to payload types).
@@ -71,10 +76,10 @@ early close. A private Wake supplies the pending wait. No timer polling is neede
 - `listener-throw.ts/.out`: emit propagates the thrown error and later listeners do not run.
 - `remove-during-emit.ts/.out`: a listener closed during the current emit still runs in that call and not in the next.
 - `remove-all-and-count.ts/.out`: removeAllListeners with a name and with `null`; listenerCount and eventNames.
-- `max-listeners.ts/.out`: set/get max, zero unlimited, default setter.
+- `max-listeners.ts/.out`: set/get max, zero unlimited, default value and warning count.
 - `error-unhandled-throws.ts/.out`: `emitError` with no listener throws the same error; with listener returns true.
 - `once-await.ts/.out`: `await once(emitter, "ready")`; dropping an awaited task removes the temporary listener.
-- `on-sequence.ts/.out`: `for await` over payloads, early break removes listener, emitter end ends loop.
+- `on-sequence.ts/.out`: `for await` over payloads, early break removes listener, queued payloads keep their order.
 
 ### Waking a task
 
