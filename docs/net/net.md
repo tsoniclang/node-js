@@ -67,10 +67,10 @@ export class Server {
     getConnections(): Task<uint32>;
     maxConnections(): int32;
     setMaxConnections(value: int32): void;
-    onConnection(handler: owned<(socket: owned<Socket>) => Task<void>>): EventSubscription;
-    onListening(handler: owned<() => void>): EventSubscription;
-    onError(handler: owned<(error: Error) => void>): EventSubscription;
-    onClose(handler: owned<() => void>): EventSubscription;
+    onConnection(handler: owned<(socket: owned<Socket>) => Task<void>>): origins<EventSubscription, handler>;
+    onListening(handler: owned<() => void>): origins<EventSubscription, handler>;
+    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>;
+    onClose(handler: owned<() => void>): origins<EventSubscription, handler>;
 }
 
 export class Socket implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
@@ -100,11 +100,11 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
     bytesWritten(): int64;
     ref(): void;
     unref(): void;
-    onConnect(handler: owned<() => Task<void>>): EventSubscription;
-    onTimeout(handler: owned<() => Task<void>>): EventSubscription;
-    onDrain(handler: owned<() => Task<void>>): EventSubscription;
-    onError(handler: owned<(error: Error) => void>): EventSubscription;
-    onClose(handler: owned<(hadError: boolean) => void>): EventSubscription;
+    onConnect(handler: owned<() => Task<void>>): origins<EventSubscription, handler>;
+    onTimeout(handler: owned<() => Task<void>>): origins<EventSubscription, handler>;
+    onDrain(handler: owned<() => Task<void>>): origins<EventSubscription, handler>;
+    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>;
+    onClose(handler: owned<(hadError: boolean) => void>): origins<EventSubscription, handler>;
     values(): AsyncSequence<uint8[]>;
     finished(): Task<void>;
 }
@@ -143,6 +143,7 @@ All timeout and delay fields and arguments in this module are milliseconds.
 - `ConnectOptions.autoSelectFamily` and `autoSelectFamilyAttemptTimeout` control the family selection attempt; `null` uses the current defaults. `getDefaultAutoSelectFamily`/`setDefaultAutoSelectFamily` and `getDefaultAutoSelectFamilyAttemptTimeout`/`setDefaultAutoSelectFamilyAttemptTimeout` read and change the process defaults; the attempt timeout is a positive millisecond value passed to Node for validation. `BlockList` is an independent mutable value. It validates `type` as `ipv4` or `ipv6`, validates addresses and ranges, `check` tests an address or a `SocketAddress` copy, and `rules()` returns an independent copy of the textual rule list in insertion order. `SocketAddress` is an immutable copied value; each constructor initializes all four fields, and the no-argument constructor initializes address and family to empty text, port to 0 and flowlabel to 0.
 - `write` resolves when Node accepts the chunk into its send buffer; awaiting it is the backpressure contract. `write` encodes UTF-8. `end()` flushes and half-closes the write side; `end(text)` and `end(bytes)` write then half-close, and their task settles when the write side is finished. A failed or closed socket fails pending tasks and rejects later ones; nothing throws at the call for a runtime socket failure.
 - `resetAndDestroy()` closes with a transport reset where the platform supports it and destroys the socket. It fails pending tasks once with `ERR_STREAM_PREMATURE_CLOSE` or the socket error, rejects later operations, and is safe after `close()`. On a transport without a reset distinction it has the same effect as `close()`.
+- A pending read uses the same readiness watch as the other byte streams. Cancelling the task detaches the watch. Concurrent reads fail with `ERR_STREAM_BUSY`.
 - `read()` returns chunks in arrival order; `readText()` decodes incrementally across chunk boundaries and flushes at EOF; `null` means EOF. The whole body is obtained by repeating until `null`. `close()` destroys immediately: pending `read`/`write`/`end` tasks fail once with `ERR_STREAM_PREMATURE_CLOSE` or the socket error, and later operations fail. A close during a pending read is explicit cancellation.
 - Handler tasks for `createServer`, `onConnection`, `onConnect`, `onTimeout` and `onDrain` are started and observed by the wrapper. A failure is reported to the socket's or server's `onError` (creating a socket error report for a connection handler), closes that socket, and never escapes the event loop or becomes an unobserved rejection. If no `onError` subscriber exists, the wrapper still observes the failure and closes the socket.
 - `Server` hands each accepted `Socket` to `onConnection` handlers and stops owning it; the handler must close it. With no handler, the socket is closed immediately. `Socket` from `connect` is owned by the caller.

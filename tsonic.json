@@ -6,11 +6,32 @@
     "internal": [
         "dns/records",
         "fs/stats",
+        "internal/stream",
         "internal/wake",
         "os/values",
         "path/parsed",
         "path/parts",
         "querystring/options",
-        "url/parts"
+        "stream/completion",
+        "stream/contracts",
+        "stream/duplex",
+        "stream/endpoint",
+        "stream/pass-through",
+        "stream/pipeline",
+        "stream/readable",
+        "stream/readable-core",
+        "stream/sequence-source",
+        "stream/state",
+        "stream/transform",
+        "stream/transform-core",
+        "stream/transform-support",
+        "stream/values",
+        "stream/writable",
+        "stream/writable-core",
+        "url/parts",
+        "internal/net-handles",
+        "net/addresses",
+        "net/blocklist",
+        "net/ip"
     ]
 }

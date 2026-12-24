@@ -273,6 +273,65 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
     export function setMaxListeners<T extends Copyable>(emitter: EventEmitter<T>, count: uint32): void;
     export function defaultMaxListeners(): uint32;
 
+## node:stream
+
+    export interface ReadableSource { read(): Task<uint8[] | null>; close(): void }
+    export interface WritableSink { write(data: owned<uint8[]>): Task<void>; end(): Task<void>; close(): void }
+    export interface StreamCompletion { finished(): Task<void> }
+    export interface StreamStage { read(): Task<uint8[] | null>; write(data: owned<uint8[]>): Task<void>; end(): Task<void>; close(): void }
+    export class Readable implements ReadableSource, StreamCompletion, Copyable { constructor(source: owned<AsyncSequence<uint8[]>>); constructor(source: owned<ReadableSource>); isDisturbed(): boolean; static from(source: owned<AsyncSequence<uint8[]>>): Readable; static from(source: owned<Sequence<uint8[]>>): Readable; static from(data: owned<uint8[]>): Readable; static from(text: string): Readable; read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; pipe(destination: owned<WritableSink>): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
+    export class Writable implements WritableSink, StreamCompletion, Copyable { constructor(sink: owned<WritableSink>); write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
+    export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable { constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>); read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
+    export class Transform implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable { constructor(duplex: owned<Duplex>); constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>); constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>, flush: owned<() => Task<uint8[]>>); read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
+    export class PassThrough implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable { constructor(); read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
+    export function pipeline(source: owned<ReadableSource>, destination: owned<WritableSink>): Task<void>;
+    export function pipeline(source: owned<ReadableSource>, stage: owned<StreamStage>, destination: owned<WritableSink>): Task<void>;
+    export function pipeline(source: owned<ReadableSource>, stages: owned<StreamStage[]>, destination: owned<WritableSink>): Task<void>;
+    export function finished(stream: owned<StreamCompletion>): Task<void>;
+    export function getDefaultHighWaterMark(objectMode: boolean): uint32;
+    export function setDefaultHighWaterMark(objectMode: boolean, value: uint32): void;
+    export function isDisturbed(stream: Readable): boolean;
+
+## node:stream/promises
+
+    export function pipeline(source: owned<ReadableSource>, destination: owned<WritableSink>): Task<void>;
+    export function pipeline(source: owned<ReadableSource>, stage: owned<StreamStage>, destination: owned<WritableSink>): Task<void>;
+    export function pipeline(source: owned<ReadableSource>, stages: owned<StreamStage[]>, destination: owned<WritableSink>): Task<void>;
+    export function finished(stream: owned<StreamCompletion>): Task<void>;
+
+## node:stream/consumers
+
+    export function bytes(source: owned<ReadableSource>): Task<uint8[]>;
+    export function text(source: owned<ReadableSource>): Task<string>;
+    export function text(source: owned<ReadableSource>, encoding: string): Task<string>;
+
+## node:net
+
+    export class AddressInfo { constructor(address: string, family: string, port: uint32); readonly address: string; readonly family: string; readonly port: uint32 }
+    export class SocketAddress { constructor(); constructor(address: string, family: string, port: uint32, flowlabel: uint32); readonly address: string; readonly family: string; readonly port: uint32; readonly flowlabel: uint32 }
+    export class ConnectOptions { constructor(host: string, port: uint32); host: string; port: uint32; localAddress: string | null; localPort: uint32 | null; family: int32 | null; autoSelectFamily: boolean | null; autoSelectFamilyAttemptTimeout: uint32 | null }
+    export class BlockList { constructor(); addAddress(this: mut<BlockList>, address: string, type: string): void; addAddress(this: mut<BlockList>, address: string): void; addSubnet(this: mut<BlockList>, network: string, prefixLength: int32, type: string): void; addSubnet(this: mut<BlockList>, network: string, prefixLength: int32): void; addRange(this: mut<BlockList>, start: string, end: string, type: string): void; addRange(this: mut<BlockList>, start: string, end: string): void; check(address: string, type: string): boolean; check(address: string): boolean; check(address: SocketAddress, type: string): boolean; check(address: SocketAddress): boolean; rules(): string[] }
+    export class ServerOptions { constructor(); allowHalfOpen: boolean | null; pauseOnConnect: boolean | null; keepAlive: boolean | null; keepAliveInitialDelay: uint32 | null }
+    export class Server { constructor(handle: owned<ServerHandle>); listen(port: uint32, host: string): Task<AddressInfo>; listen(port: uint32): Task<AddressInfo>; listenPath(path: string): Task<void>; address(): AddressInfo | null; close(): Task<void>; getConnections(): Task<uint32>; maxConnections(): int32; setMaxConnections(value: int32): void; onConnection(handler: owned<(socket: owned<Socket>) => Task<void>>): origins<EventSubscription, handler>; onListening(handler: owned<() => void>): origins<EventSubscription, handler>; onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>; onClose(handler: owned<() => void>): origins<EventSubscription, handler> }
+    export class Socket implements ReadableSource, WritableSink, StreamStage, StreamCompletion { constructor(handle: owned<SocketHandle>); connect(options: ConnectOptions): Task<void>; connect(port: uint32, host: string): Task<void>; connectPath(path: string): Task<void>; read(): Task<uint8[] | null>; readText(): Task<string | null>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; end(data: string): Task<void>; end(data: owned<uint8[]>): Task<void>; close(): void; resetAndDestroy(): void; pause(): void; resume(): void; setNoDelay(noDelay: boolean): void; setKeepAlive(enable: boolean, initialDelay: uint32): void; setTimeout(milliseconds: uint32): void; isConnected(): boolean; isDestroyed(): boolean; remoteAddress(): AddressInfo | null; localAddress(): AddressInfo | null; bytesRead(): int64; bytesWritten(): int64; ref(): void; unref(): void; onConnect(handler: owned<() => Task<void>>): origins<EventSubscription, handler>; onTimeout(handler: owned<() => Task<void>>): origins<EventSubscription, handler>; onDrain(handler: owned<() => Task<void>>): origins<EventSubscription, handler>; onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>; onClose(handler: owned<(hadError: boolean) => void>): origins<EventSubscription, handler>; values(): AsyncSequence<uint8[]>; finished(): Task<void> }
+    export function createServer(options: ServerOptions, connectionListener: owned<(socket: owned<Socket>) => Task<void>>): Server;
+    export function createServer(options: ServerOptions): Server;
+    export function createServer(connectionListener: owned<(socket: owned<Socket>) => Task<void>>): Server;
+    export function createServer(): Server;
+    export function connect(options: ConnectOptions): Task<Socket>;
+    export function connect(port: uint32, host: string): Task<Socket>;
+    export function connectPath(path: string): Task<Socket>;
+    export function createConnection(options: ConnectOptions): Task<Socket>;
+    export function createConnection(port: uint32, host: string): Task<Socket>;
+    export function createConnection(path: string): Task<Socket>;
+    export function getDefaultAutoSelectFamily(): boolean;
+    export function setDefaultAutoSelectFamily(value: boolean): void;
+    export function getDefaultAutoSelectFamilyAttemptTimeout(): uint32;
+    export function setDefaultAutoSelectFamilyAttemptTimeout(milliseconds: uint32): void;
+    export function isIP(input: string): int32;
+    export function isIPv4(input: string): boolean;
+    export function isIPv6(input: string): boolean;
+
 ## node:process
 
     export class WriteStream { constructor(error: boolean); write(text: string): void }

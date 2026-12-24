@@ -22,7 +22,7 @@ function exportsOf(path, parents = []) {
     }
     for (const { index } of text.matchAll(/^export\s/gm)) {
         const source = text.slice(index + 7);
-        const reexport = source.match(/^\{([^}]+)\}\s+from "([.][^"]+)";/);
+        const reexport = source.match(/^(?:type )?\{([^}]+)\}\s+from "([.][^"]+)";/);
         if (reexport) {
             const origin = exportsOf(posix.join(posix.dirname(path), reexport[2]), [...parents, path]);
             for (const name of reexport[1].split(",").map(item => item.trim()).filter(Boolean)) {
@@ -59,8 +59,8 @@ function signatures(line) {
         const [, first, last] = comment.match(/^(\d) to (\d) inputs$/) ?? assert.fail("docs/scope.md has no number of inputs: " + line);
         return Array.from({ length: last - first + 1 }, (_, more) => `${several[1]}(${[..."abcdefghi"].slice(0, Number(first) + more).map(name => `${name}: ${several[2]}`).join(", ")})${several[3]}`);
     }
-    const type = text.match(/^class (\w+)((?:<[^{}]+>)?(?: implements [\w, ]+)?) \{ (.*) \}$/);
-    return type === null ? [text] : ["class " + type[1] + type[2], ...type[3].split(";").map(member => `${type[1]}: ${plain(member)}`)];
+    const type = text.match(/^(class|interface) (\w+)((?:<[^{}]+>)?(?: implements [\w, ]+)?) \{ (.*) \}$/);
+    return type === null ? [text] : [type[1] + " " + type[2] + type[3], ...type[4].split(";").map(member => `${type[2]}: ${plain(member)}`)];
 }
 
 const page = readFileSync(join(root, "docs/scope.md"), "utf8");
