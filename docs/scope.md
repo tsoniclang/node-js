@@ -228,7 +228,7 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
     export interface StreamCompletion { finished(): Task<void> }
     export interface StreamStage { read(): Task<uint8[] | null>; write(data: owned<uint8[]>): Task<void>; end(): Task<void>; close(): void }
     export class Readable implements ReadableSource, StreamCompletion, Copyable { constructor(source: owned<AsyncSequence<uint8[]>>); constructor(source: owned<ReadableSource>); isDisturbed(): boolean; static from(source: owned<AsyncSequence<uint8[]>>): Readable; static from(source: owned<Sequence<uint8[]>>): Readable; static from(data: owned<uint8[]>): Readable; static from(text: string): Readable; read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; pipe(destination: owned<WritableSink>): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
-    export class Writable implements WritableSink, StreamCompletion, Copyable { constructor(sink: owned<WritableSink>); write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
+    export class Writable implements WritableSink, StreamCompletion, Copyable { constructor(sink: owned<WritableSink>); write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; writableEnded(): boolean; isClosed(): boolean }
     export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable { constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>); read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
     export class Transform implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable { constructor(duplex: owned<Duplex>); constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>); constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>, flush: owned<() => Task<uint8[]>>); read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
     export class PassThrough implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable { constructor(); read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
@@ -338,15 +338,80 @@ These are the implemented declarations. [The design](HLD.md) records proposed ad
 
 ## node:process
 
-    export class WriteStream { constructor(error: boolean); write(text: string): void }
+    export class WriteStream implements WritableSink, StreamCompletion { constructor(error: boolean); write(text: string): void; write(data: owned<uint8[]>): Task<void>; end(): Task<void>; close(): void; isClosed(): boolean; destroyed(): boolean; writableEnded(): boolean; isTTY(): boolean; columns(): uint32 | null; rows(): uint32 | null; writable(): Writable; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onDrain(listener: owned<() => void>): origins<EventSubscription, listener>; onResize(listener: owned<() => void>): origins<EventSubscription, listener>; finished(): Task<void> }
+    export class ReadStream implements ReadableSource, StreamCompletion { constructor(handle: owned<ReadStreamHandle>); read(): Task<uint8[] | null>; readText(): Task<string | null>; close(): void; isClosed(): boolean; destroyed(): boolean; isTTY(): boolean; isRaw(): boolean; setRawMode(enabled: boolean): void; readable(): Readable; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; values(): AsyncSequence<uint8[]>; finished(): Task<void> }
+    export class WarningOptions { constructor(); type: string | null; code: string | null; detail: string | null }
+    export class ResourceUsage { constructor(userCPUTime: int64, systemCPUTime: int64, maxRSS: int64, sharedMemorySize: int64, unsharedDataSize: int64, unsharedStackSize: int64, minorPageFault: int64, majorPageFault: int64, swappedOut: int64, fsRead: int64, fsWrite: int64, ipcSent: int64, ipcReceived: int64, signalsCount: int64, voluntaryContextSwitches: int64, involuntaryContextSwitches: int64); readonly userCPUTime: int64; readonly systemCPUTime: int64; readonly maxRSS: int64; readonly sharedMemorySize: int64; readonly unsharedDataSize: int64; readonly unsharedStackSize: int64; readonly minorPageFault: int64; readonly majorPageFault: int64; readonly swappedOut: int64; readonly fsRead: int64; readonly fsWrite: int64; readonly ipcSent: int64; readonly ipcReceived: int64; readonly signalsCount: int64; readonly voluntaryContextSwitches: int64; readonly involuntaryContextSwitches: int64 }
+    export class MemoryUsage { constructor(rss: int64, heapTotal: int64, heapUsed: int64, external: int64, arrayBuffers: int64); readonly rss: int64; readonly heapTotal: int64; readonly heapUsed: int64; readonly external: int64; readonly arrayBuffers: int64 }
+    export class CpuUsage { constructor(user: int64, system: int64); readonly user: int64; readonly system: int64 }
+    export class ProcessEnv { constructor(handle: owned<ProcessEnvHandle>); get(name: string): string | null; has(name: string): boolean; set(name: string, value: string): void; unset(name: string): void; names(): string[] }
     export function argv(): string[];
+    export function execArgv(): string[];
+    export function execPath(): string;
     export function cwd(): string;
+    export function chdir(directory: string): void;
     export function env(name: string): string | null;
+    export function environment(): ProcessEnv;
     export function exit(code: int32): never;
+    export function exitCode(): int32 | null;
+    export function setExitCode(code: int32 | null): void;
     export function pid(): int32;
+    export function ppid(): int32;
     export function platform(): string;
-    export function stderr(): WriteStream;
+    export function arch(): string;
+    export function version(): string;
+    export function versions(): Map<string, string>;
+    export function release(): string;
+    export function title(): string;
+    export function setTitle(title: string): void;
+    export function uptime(): float64;
+    export function hrtime(): int64;
+    export function memoryUsage(): MemoryUsage;
+    export function cpuUsage(): CpuUsage;
+    export function cpuUsage(previous: CpuUsage): CpuUsage;
+    export function threadCpuUsage(): CpuUsage;
+    export function threadCpuUsage(previous: CpuUsage): CpuUsage;
+    export function resourceUsage(): ResourceUsage;
+    export function availableMemory(): int64;
+    export function constrainedMemory(): int64;
     export function stdout(): WriteStream;
+    export function stderr(): WriteStream;
+    export function stdin(): ReadStream;
+    export function emitWarning(warning: string): void;
+    export function emitWarning(warning: string, type: string): void;
+    export function emitWarning(warning: string, type: string, code: string): void;
+    export function emitWarning(warning: string, options: WarningOptions): void;
+    export function emitWarning(warning: Error): void;
+    export function emitWarning(warning: Error, options: WarningOptions): void;
+    export function onWarning(listener: owned<(warning: Error, type: string, code: string | null, detail: string | null) => void>): origins<EventSubscription, listener>;
+    export function abort(): never;
+    export function getuid(): uint32;
+    export function geteuid(): uint32;
+    export function getgid(): uint32;
+    export function getegid(): uint32;
+    export function getgroups(): uint32[];
+    export function setuid(id: uint32): void;
+    export function setuid(user: string): void;
+    export function seteuid(id: uint32): void;
+    export function seteuid(user: string): void;
+    export function setgid(id: uint32): void;
+    export function setgid(group: string): void;
+    export function setegid(id: uint32): void;
+    export function setegid(group: string): void;
+    export function setgroups(groups: uint32[]): void;
+    export function setgroups(groups: string[]): void;
+    export function initgroups(user: string, extraGroup: uint32): void;
+    export function initgroups(user: string, extraGroup: string): void;
+    export function initgroups(user: uint32, extraGroup: uint32): void;
+    export function initgroups(user: uint32, extraGroup: string): void;
+    export function kill(pid: int32, signal: string): boolean;
+    export function onExit(listener: owned<(code: int32) => void>): origins<EventSubscription, listener>;
+    export function onBeforeExit(listener: owned<(code: int32) => void>): origins<EventSubscription, listener>;
+    export function onUncaughtException(listener: owned<(message: string, code: string) => void>): origins<EventSubscription, listener>;
+    export function onUnhandledRejection(listener: owned<(message: string) => void>): origins<EventSubscription, listener>;
+    export function onSignal(signal: string, listener: owned<() => void>): origins<EventSubscription, listener>;
+    export function umask(): uint32;
+    export function umask(mask: uint32): uint32;
 
 ## node:fs
 

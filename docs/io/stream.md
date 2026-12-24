@@ -51,6 +51,7 @@ export class Writable implements WritableSink, StreamCompletion, Copyable {
     end(): Task<void>;
     finished(): Task<void>;
     close(): void;
+    writableEnded(): boolean;
     isClosed(): boolean;
 }
 export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
@@ -98,6 +99,9 @@ export function getDefaultHighWaterMark(objectMode: boolean): uint32;
 export function setDefaultHighWaterMark(objectMode: boolean, value: uint32): void;
 export function isDisturbed(stream: Readable): boolean;
 ```
+
+`Writable.writableEnded()` reports whether end was requested, including
+when writes are still pending. All copies observe the same request flag.
 
 The write requirement is the byte operation. Text overloads on concrete
 classes use UTF-8. The established synchronous text write on process stdout

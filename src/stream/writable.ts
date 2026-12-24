@@ -31,6 +31,10 @@ export class Writable implements WritableSink, StreamCompletion, Copyable {
         this.core.close();
     }
 
+    writableEnded(): boolean {
+        return this.core.writableEnded();
+    }
+
     isClosed(): boolean {
         return this.core.isClosed();
     }

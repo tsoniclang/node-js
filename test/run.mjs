@@ -32,6 +32,9 @@ async function check(name, folder) {
     if (!built.ok) return built.output + built.errors;
     const { ok, output, errors } = await run([process.execPath, "out/js/start.mjs"], folder), wanted = readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
     if (!ok) return output + errors;
+    if (name === "process/handles.ts" && errors !== "independent diagnostic\n") {
+        return "Expected diagnostic after ending a stderr wrapper, received " + JSON.stringify(errors);
+    }
     const warning = join(cases, name.replace(/ts$/, "warnings"));
     if (existsSync(warning)) {
         const actual = [...errors.matchAll(/\b(\w+Warning):/g)].map(match => match[1]).join("\n") + "\n";

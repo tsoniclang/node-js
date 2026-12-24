@@ -5,12 +5,15 @@ Product tree:
     src/process.ts               public node:process
     src/process/streams.ts       internal: shared stream wrappers for process stdio
     src/process/events.ts        internal: typed process listeners and EventSubscription wiring
-    src/process/native.ts        internal declarations for the existing native bridge
+    src/process/native.ts        internal platform declarations
+    src/process/native.mjs       stream handles and platform records
+    src/process/native.rules.json   contracts for the internal operations
+    src/process/values.ts        snapshot values and validation
     src/process.mjs              existing native bridge: environment reads and stdio writes; additions below
     src/process.rules.json       facts for every native declaration
     docs/host/process.md
 
-`src/process/streams.ts`, `events.ts` and `native.ts` are listed in `tsonic.json` `internal`. `node:stream` supplies `Readable`/`Writable` and `node:events` supplies `EventSubscription` (external lane dependency; no local stream or subscription classes). Task/Promise conversion at the native boundary follows the common JavaScript backend design; no runtime is added here and native waits return Promises. Existing exports keep their names and signatures.
+`src/process/streams.ts`, `events.ts`, `values.ts` and `native.ts` are listed in `tsonic.json` `internal`. `node:stream` supplies `Readable`/`Writable` and `node:events` supplies `EventSubscription`. Task/Promise conversion at the native boundary follows the common JavaScript backend design; no runtime is added here and native waits return Promises. Existing exports keep their names and signatures.
 
 ```ts
 export class WriteStream implements WritableSink, StreamCompletion {
@@ -26,9 +29,9 @@ export class WriteStream implements WritableSink, StreamCompletion {
     columns(): uint32 | null;
     rows(): uint32 | null;
     writable(): Writable;
-    onError(listener: owned<(error: Error) => void>): EventSubscription;
-    onDrain(listener: owned<() => void>): EventSubscription;
-    onResize(listener: owned<() => void>): EventSubscription;
+    onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>;
+    onDrain(listener: owned<() => void>): origins<EventSubscription, listener>;
+    onResize(listener: owned<() => void>): origins<EventSubscription, listener>;
     finished(): Task<void>;
 }
 
@@ -43,7 +46,7 @@ export class ReadStream implements ReadableSource, StreamCompletion {
     isRaw(): boolean;
     setRawMode(enabled: boolean): void;
     readable(): Readable;
-    onError(listener: owned<(error: Error) => void>): EventSubscription;
+    onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>;
     values(): AsyncSequence<uint8[]>;
     finished(): Task<void>;
 }
@@ -137,7 +140,7 @@ export function emitWarning(warning: string, type: string, code: string): void;
 export function emitWarning(warning: string, options: WarningOptions): void;
 export function emitWarning(warning: Error): void;
 export function emitWarning(warning: Error, options: WarningOptions): void;
-export function onWarning(listener: owned<(warning: Error, type: string, code: string | null, detail: string | null) => void>): EventSubscription;
+export function onWarning(listener: owned<(warning: Error, type: string, code: string | null, detail: string | null) => void>): origins<EventSubscription, listener>;
 export function abort(): never;
 export function getuid(): uint32;
 export function geteuid(): uint32;
@@ -159,11 +162,11 @@ export function initgroups(user: string, extraGroup: string): void;
 export function initgroups(user: uint32, extraGroup: uint32): void;
 export function initgroups(user: uint32, extraGroup: string): void;
 export function kill(pid: int32, signal: string): boolean;
-export function onExit(listener: owned<(code: int32) => void>): EventSubscription;
-export function onBeforeExit(listener: owned<(code: int32) => void>): EventSubscription;
-export function onUncaughtException(listener: owned<(message: string, code: string) => void>): EventSubscription;
-export function onUnhandledRejection(listener: owned<(message: string) => void>): EventSubscription;
-export function onSignal(signal: string, listener: owned<() => void>): EventSubscription;
+export function onExit(listener: owned<(code: int32) => void>): origins<EventSubscription, listener>;
+export function onBeforeExit(listener: owned<(code: int32) => void>): origins<EventSubscription, listener>;
+export function onUncaughtException(listener: owned<(message: string, code: string) => void>): origins<EventSubscription, listener>;
+export function onUnhandledRejection(listener: owned<(message: string) => void>): origins<EventSubscription, listener>;
+export function onSignal(signal: string, listener: owned<() => void>): origins<EventSubscription, listener>;
 export function umask(): uint32;
 export function umask(mask: uint32): uint32;
 ```
@@ -178,20 +181,28 @@ export function umask(mask: uint32): uint32;
 | `writeOut(text)` / `writeError(text)` (existing) | Synchronous text to process stdout/stderr; preserves `WriteStream.write(text): void` | `fails: true`, `reenters: false`, `thread: "program"` |
 | `environmentNames()` | Returns a copied key list; the environment object is not in the public form | `fails: false`, `reenters: false`, `thread: "program"` |
 | `setEnvironment(name, value)` / `removeEnvironment(name)` | Assigns/deletes arbitrary text keys in the live environment; descriptions have no dynamic keyed mutation form | `fails: true`, `reenters: false`, `thread: "program"`, `writes` contents on success |
-| `writeOutBytes(data, done)` / `writeErrorBytes(data, done)` | Copies the byte input into a fresh platform buffer, writes to the process stream and invokes `done` once when flushed; no Promise is returned | `fails: true`, `reenters: false`, `thread: "program"`, `calls` later once, `accepts: no` |
-| `onExitNative` / `onBeforeExitNative` / `onUncaughtNative` / `onUnhandledNative` / `onSignalNative(signal, listener)` | Node event argument arrays are `Unknown[]`; bridge extracts typed code/message and returns an unsubscribe closure | `fails: false`, `reenters: false`, `thread: "program"`, `calls` later, `accepts: no` |
+| `onExitNative` / `onBeforeExitNative` / `onUncaughtNative` / `onUnhandledNative` / `onSignalNative(signal, listener)` | Node event argument arrays are `Unknown[]`; bridge extracts typed code/message and returns an unsubscribe closure | `fails: true` for signal registration, false otherwise, `reenters: false`, `thread: "program"`, `calls` later, `accepts: native` |
 | `stdoutIsTTY()` / `stderrIsTTY()`, `stdoutColumns()` / `stdoutRows()`, `stderrColumns()` / `stderrRows()` | Reads live platform terminal flags and dimensions; absence maps to `null` | `fails: false`, `reenters: false`, `thread: "program"` |
 | `stdinIsTTY()` | Reads the platform input terminal flag | `fails: false`, `reenters: false`, `thread: "program"` |
-| `onOutputResize(isError, listener)` | Attaches the fixed `resize` event to the selected process output stream and returns an unsubscribe closure | `fails: false`, `reenters: false`, `thread: "program"`, `calls` later, `accepts: no` |
-| `emitWarningNative(warning, isError, type, code, detail)` / `onWarningNative(listener)` | Builds Node's warning options record and extracts the Error fields and type/code/detail from warning event arguments | `fails: true` for emit and `false` for subscription, `reenters: false`, `thread: "program"`, `calls` later on listener, `accepts: no` |
+| `onOutputResize(isError, listener)` | Attaches the fixed `resize` event to the selected process output stream and returns an unsubscribe closure | `fails: false`, `reenters: false`, `thread: "program"`, `calls` later, `accepts: native` |
+| `emitWarningNative(warning, isError, type, code, detail)` / `onWarningNative(listener)` | Builds Node's warning options record and extracts the Error fields and type/code/detail from warning event arguments | `fails: true` for emit and `false` for subscription, `reenters: false`, `thread: "program"`, `calls` later on listener, `accepts: native` |
 
-No bridge creates files or state at import. `pid`, `cwd`, `argv`, `chdir`, `exit`, `kill`, `umask`, `hrtime`, `memoryUsage`, `cpuUsage`, `threadCpuUsage`, `resourceUsage`, `availableMemory`, `constrainedMemory`, `versions`, `uptime`, `abort`, the user and group functions and the accessor functions use existing described `process` calls or typed branches over them; no native export is added for them. `ReadStream` raw-mode and `isRaw` state use the same `node:tty` typed operations over the shared `Readable` handle from `src/internal/stream.ts`; no duplicate raw-mode state is kept. Native subscription unsubscribe closures are wrapped by `src/process/events.ts` into `node:events` `EventSubscription` through the events lane's internal subscription factory; host code defines no subscription class.
+The program imports the simple `process` operations from their platform
+descriptions, including pid, argv, cwd, chdir, uptime and exit. The internal
+adapter projects platform records into typed snapshots, handles optional
+host functions and exposes the live standard streams. It keeps no duplicate
+terminal state. The standard output sink borrows the descriptor. Its close
+and end operations detach the wrapper. Both views share the same Writable
+and `writableEnded()` reads the stream's end request flag. A callback
+subscription uses the existing EventSubscription and its native remover.
+An existing signal can still reject listener registration. The adapter
+preserves the platform error code, including EINVAL. Nothing runs at import.
 
 ### Behavior and contract
 
-- `env`, `environment`, `argv`, `cwd`, `pid`, `platform`, `stdout` and `stderr` keep their existing names. `WriteStream.write(text): void` remains for existing programs; asynchronous writers use `write`/`write` with `Task<void>` and `writable()` returns the shared `node:stream` `Writable` over the same process output. `write` takes `owned<uint8[]>` because the platform may keep the buffer until flush; the bridge copies the bytes before writing so no borrowed `Slice` crosses a callback.
+- `env`, `environment`, `argv`, `cwd`, `pid`, `platform`, `stdout` and `stderr` keep their existing names. `WriteStream.write(text): void` remains for existing programs; asynchronous writers use the byte overload with `Task<void>` and `writable()` returns the shared `node:stream` `Writable` over the same process output. `write` takes `owned<uint8[]>` because the platform may keep the buffer until flush; the shared stream adapter retains the owned bytes until completion.
 - **No process-wide close on stdio.** `WriteStream.close()` and `end()` affect only that wrapper: they stop new writes after pending work, `isClosed()`/`writableEnded()` report the wrapper state, and the process's own stdout/stderr descriptors stay open for the rest of the program. A shared `Writable` obtained from `writable()` follows the same rule; closing it does not close process stdout/stderr. `stdin()` returns a `ReadStream` wrapper over the shared `Readable`; closing that wrapper does not close process stdin. Writing after close fails with `ERR_STREAM_DESTROYED`. `close()` is synchronous and idempotent.
-- `stdin()` is lazy and creates no handle at import. `ReadStream`'s constructor accepts only the internal handle type from `src/internal/process-handles.ts`. `ReadStream.read(): Task<uint8[] | null>` returns `null` only at EOF; `readText()` decodes UTF-8 incrementally across chunks. `stdout()`/`stderr()` return `WriteStream` wrappers; `writable()` yields the shared stream type and `readable()` yields the shared readable.
+- `stdin()` is lazy and creates no handle at import. `ReadStream`'s constructor accepts only the internal handle type from `src/process/native.ts`. `ReadStream.read(): Task<uint8[] | null>` returns `null` only at EOF; `readText()` decodes UTF-8 incrementally across chunks. `stdout()`/`stderr()` return `WriteStream` wrappers; `writable()` yields the shared stream type and `readable()` yields the shared readable.
 - `WriteStream.isTTY()` is true when the underlying output is a terminal. `columns()` and `rows()` return the live terminal width and height in cells as `uint32`, or `null` when the output is not a TTY or reports no size. `onResize` subscribes to the output stream's `resize` event and returns `EventSubscription`; closing the subscription stops future calls. Non-TTY outputs emit no resize.
 - `ReadStream.isTTY()` reports terminal input. `readable()` returns the shared `Readable` handle accepted by `node:tty` functions. `ReadStream.setRawMode(enabled)` calls the same `node:tty` raw-mode operation on that handle, and `isRaw()` reads the same native state, so changes made through either surface are visible to the other. `setRawMode` on a closed or non-TTY stream fails with the `node:tty` error code (`ERR_INVALID_STATE`, `ERR_TTY_INIT_FAILED` or `ENOTTY` as Node reports). Closing the wrapper leaves the process input descriptor and raw-mode state owned by the process.
 - `WarningOptions` fields default to `null`: `type` null uses Node's default warning type, `code` and `detail` null mean absent. `emitWarning` delivers each warning to registered `onWarning` listeners on the program thread as an `Error` message plus the resolved type, code or `null`, and detail or `null`; without a listener Node's default warning output remains. Wrong option types fail with `ERR_INVALID_ARG_TYPE`, invalid text fails with `ERR_INVALID_ARG_VALUE`, and a listener failure is observed without becoming an unobserved rejection.
@@ -225,5 +236,5 @@ No bridge creates files or state at import. `pid`, `cwd`, `argv`, `chdir`, `exit
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/internal/process-handles.ts`. Only this package can name them. The constructor
+`src/process/native.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.

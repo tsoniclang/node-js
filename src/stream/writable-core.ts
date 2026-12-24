@@ -356,6 +356,11 @@ export class WritableCore implements WritableSink, StreamCompletion, Copyable {
         return completion.finished();
     }
 
+    writableEnded(): boolean {
+        using guard = this.state.value.lock();
+        return guard.value.endRequested;
+    }
+
     isClosed(): boolean {
         const state = copy(this.state);
         using guard = state.value.lock();
