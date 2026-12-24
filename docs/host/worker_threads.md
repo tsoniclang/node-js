@@ -12,7 +12,7 @@ Product tree:
     src/worker_threads.rules.json       facts for the native declarations
     docs/host/worker_threads.md
 
-`src/worker_threads/options.ts`, `messages.ts`, `streams.ts`, `events.ts` and `native.ts` are listed in `tsonic.json` `internal`. `node:stream` supplies `Readable`/`Writable` and `node:events` supplies `EventSubscription` (external lane dependency; no local stream or subscription classes). Task/Promise conversion at the native boundary follows the common JavaScript backend design; no runtime is added here and no native function is assumed to return a `Task` from a `Promise`.
+`src/worker_threads/options.ts`, `messages.ts`, `streams.ts`, `events.ts` and `native.ts` are listed in `tsonic.json` `internal`. `node:stream` supplies `Readable`/`Writable` and `node:events` supplies `EventSubscription` (external lane dependency; no local stream or subscription classes). Task/Promise conversion at the native boundary follows the common JavaScript backend design; no runtime is added here and native waits return Promises.
 
 ```ts
 export class ResourceLimits {
@@ -25,68 +25,66 @@ export class ResourceLimits {
 
 export class WorkerOptions {
     constructor();
-    execArgv: owned<string[]> | null;
+    execArgv: string[] | null;
     env: Map<string, string> | null;
-    argv: owned<string[]> | null;
+    argv: string[] | null;
     resourceLimits: ResourceLimits | null;
     stdin: boolean | null;
     stdout: boolean | null;
     stderr: boolean | null;
-    workerDataText: string | null;
-    workerDataBytes: owned<uint8[]> | null;
+    workerData: string | uint8[] | null;
     name: string | null;
 }
 
 export class Worker {
-    private constructor();
-    postMessageText(data: string): void;
-    postMessageBytes(data: owned<uint8[]>): void;
+    constructor(filename: string);
+    constructor(filename: string, options: WorkerOptions);
+    postMessage(data: string): void;
+    postMessage(data: owned<uint8[]>): void;
     terminate(): Task<int32>;
     ref(): void;
     unref(): void;
     threadId(): int32;
-    stdin(): Writable | null;
-    stdout(): Readable;
-    stderr(): Readable;
+    readonly stdin: Writable | null;
+    readonly stdout: Readable;
+    readonly stderr: Readable;
     onMessageText(listener: owned<(message: string) => void>): EventSubscription;
     onMessageBytes(listener: owned<(message: uint8[]) => void>): EventSubscription;
-    onMessageError(listener: owned<(message: string) => void>): EventSubscription;
-    onError(listener: owned<(message: string, code: string) => void>): EventSubscription;
+    onMessageError(listener: owned<(error: Error) => void>): EventSubscription;
+    onError(listener: owned<(error: Error) => void>): EventSubscription;
     onExit(listener: owned<(code: int32) => void>): EventSubscription;
     onOnline(listener: owned<() => void>): EventSubscription;
 }
 
 export class MessagePort {
-    private constructor();
-    postMessageText(data: string): void;
-    postMessageBytes(data: owned<uint8[]>): void;
+    constructor(handle: owned<MessagePortHandle>);
+    postMessage(data: string): void;
+    postMessage(data: owned<uint8[]>): void;
     close(): void;
     isClosed(): boolean;
     start(): void;
     onMessageText(listener: owned<(message: string) => void>): EventSubscription;
     onMessageBytes(listener: owned<(message: uint8[]) => void>): EventSubscription;
-    onMessageError(listener: owned<(message: string) => void>): EventSubscription;
+    onMessageError(listener: owned<(error: Error) => void>): EventSubscription;
     onClose(listener: owned<() => void>): EventSubscription;
 }
 
 export class BroadcastChannel {
     constructor(name: string);
     name(): string;
-    postMessageText(data: string): void;
-    postMessageBytes(data: owned<uint8[]>): void;
+    postMessage(data: string): void;
+    postMessage(data: owned<uint8[]>): void;
     close(): void;
     isClosed(): boolean;
     onMessageText(listener: owned<(message: string) => void>): EventSubscription;
     onMessageBytes(listener: owned<(message: uint8[]) => void>): EventSubscription;
-    onMessageError(listener: owned<(message: string) => void>): EventSubscription;
+    onMessageError(listener: owned<(error: Error) => void>): EventSubscription;
 }
 
 export function isMainThread(): boolean;
 export function threadId(): int32;
 export function parentPort(): MessagePort | null;
-export function workerDataText(): string | null;
-export function workerDataBytes(): uint8[] | null;
-export function spawnWorker(filename: string, options: WorkerOptions | null): Worker;
+export function workerData(): string | uint8[] | null;
 ```
 
 ### JavaScript implementation
@@ -104,17 +102,17 @@ The supplied evidence in `.analysis/what-programs-need.md` records that the read
 | `mainThread/currentThreadId/parentPortHandle/workerDataKind/workerDataBytes` | Module-level worker runtime values are read as functions; bytes are copied into a Tsonic array | `fails: false`, `reenters: false`, `thread: "program"` |
 | `createBroadcastChannel(name)`, `channelPost/Close/OnMessage` | Channel event arguments are `any`; bridge sends/receives text or byte copies only | `fails: true` for post/close, `false` for reads; `reenters: false`, `thread: "program"`, `calls` later on listeners |
 
-No bridge returns a `Promise` to Tsonic. Task completion uses the owned callback and the common conversion design.
+Native async operations return a Promise. The target handles conversion to and from Task.
 
 ### Behavior and contract
 
-- A worker entry is a JavaScript module file path passed to `spawnWorker(filename, options)`. It is not a built-in Tsonic thread and not an `eval` code string. The language's own threads do not replace worker JS entry files; this module loads a real JS entry file, as Node does. `filename` is absolute or relative to the current working directory; a missing or unreadable file is reported through `onError` with `ENOENT`/`EACCES` (and then the exit event), not thrown from `spawnWorker`. `spawnWorker` creates the worker only when called. `options.eval` is omitted, not simulated.
+- A worker entry is a JavaScript module file path passed to `new Worker(filename, options)`. It is not a built-in Tsonic thread and not an `eval` code string. The language's own threads do not replace worker JS entry files; this module loads a real JS entry file, as Node does. `filename` is absolute or relative to the current working directory; a missing or unreadable file is reported through `onError` with `ENOENT`/`EACCES` (and then the exit event), not thrown from `new Worker`. `new Worker` creates the worker only when called. `options.eval` is omitted, not simulated.
 - `isMainThread()` and `threadId()` are functions because their values exist only at run time; `isMainThread()` is true on the first thread and false in a worker. `parentPort()` is the worker's message port and `null` on the first thread. `workerDataText()`/`workerDataBytes()` read the typed data given to this worker. Nothing runs at import.
-- `WorkerOptions` arrays and bytes retained by the worker are `owned` (`execArgv`, `argv`, `workerDataBytes`); `env` is a text map copied at call time, `null` inherits the current environment. `argv` entries are text. `resourceLimits` fields are optional (`uint32 | null`, null means Node's default). Node flag text in `execArgv` is validated by Node and its code is preserved. `stdin`/`stdout`/`stderr` are `boolean | null`; null uses Node's default.
-- `workerDataText` and `workerDataBytes` carry one value of one kind. If both are non-null, `spawnWorker` fails with `ERR_INVALID_ARG_VALUE`. No arbitrary structured-clone tree is exposed. On the worker side, requesting the wrong kind returns `null`; requesting bytes returns a copy owned by the caller.
-- Messages are text or bytes only. `postMessageBytes` copies the bytes before returning; the sender may reuse its input. A receiving byte listener gets an owned `uint8[]`. A text listener receives only text and a byte listener only byte messages; an unsupported structured-clone value sent by a plain JS entry is never exposed as an `Unknown` value. Listeners return `EventSubscription`; closing a subscription removes only that listener. After `terminate()` completes, no message listener is called. `MessagePort` must be started with `start()` when required by Node; `parentPort()` is already active.
+- `WorkerOptions` arrays and bytes retained by the worker are `owned` (`execArgv`, `argv`, `workerData`); `env` is a text map copied at call time, `null` inherits the current environment. `argv` entries are text. `resourceLimits` fields are optional (`uint32 | null`, null means Node's default). Node flag text in `execArgv` is validated by Node and its code is preserved. `stdin`/`stdout`/`stderr` are `boolean | null`; null uses Node's default.
+- The value in workerData is either text, independent bytes or null. Both non-null forms are delivered by value.
+- Messages are text or bytes only. `postMessage` copies the bytes before returning; the sender may reuse its input. A receiving byte listener gets an owned `uint8[]`. A text listener receives only text and a byte listener only byte messages; an unsupported structured-clone value sent by a plain JS entry is never exposed as an `Unknown` value. Listeners return `EventSubscription`; closing a subscription removes only that listener. After `terminate()` completes, no message listener is called. `MessagePort` must be started with `start()` when required by Node; `parentPort()` is already active.
 - `terminate()` returns `Task<int32>` resolving to the worker exit code. A second call fails with `ERR_WORKER_ALREADY_TERMINATED`. Waiting for `onExit` is not required for termination to finish. `exitCode` is available through the `onExit` event; no platform worker object is exposed.
-- Streams: `stdin()` is a shared `Writable` when `stdin` is true and `null` otherwise. `stdout()` and `stderr()` are shared `Readable` streams as Node exposes them; with the option off Node forwards their data to the parent process output. The shared contract applies: `Readable.read(): Task<uint8[] | null>` returns `null` only at EOF; `Writable.write(data: owned<uint8[]>)`, `writeText(data: string)` and `end()` return `Task<void>`; `close(): void` and `isClosed(): boolean` are explicit. Writes after close fail with `ERR_STREAM_DESTROYED`. Closing a wrapper never closes process-wide stdio. `src/worker_threads/streams.ts` only calls the internal stream-lane adapter; it defines no stream class.
+- Streams: `stdin()` is a shared `Writable` when `stdin` is true and `null` otherwise. `stdout()` and `stderr()` are shared `Readable` streams as Node exposes them; with the option off Node forwards their data to the parent process output. The shared contract applies: `Readable.read(): Task<uint8[] | null>` returns `null` only at EOF; `Writable.write(data: owned<uint8[]>)`, `write(data: string)` and `end()` return `Task<void>`; `close(): void` and `isClosed(): boolean` are explicit. Writes after close fail with `ERR_STREAM_DESTROYED`. Closing a wrapper never closes process-wide stdio. `src/worker_threads/streams.ts` only calls the internal stream-lane adapter; it defines no stream class.
 - `MessagePort` is supplied by `parentPort()` (private constructor). `close()` is idempotent and makes later posts fail with `ERR_CLOSED_MESSAGE_PORT`; `isClosed()` reports it. `BroadcastChannel` is constructed by the caller with a text name, exposes that name through `name()` because a handle has no visible fields, delivers only within the same process, and has the same close/isClosed rules. No raw port or channel handle is public.
 - Errors are `Error` values whose message starts with the Node or platform code. Listeners run on the program thread; their arguments are typed values, never `Unknown` or raw platform objects.
 
@@ -132,3 +130,21 @@ No bridge returns a `Promise` to Tsonic. Task completion uses the owned callback
 ### Tests
 
 `worker-is-main-thread`, `worker-thread-id-meaning`, `worker-spawn-text-message`, `worker-spawn-bytes-message`, `worker-message-copy-safety`, `worker-message-kind-separation`, `worker-data-text`, `worker-data-bytes`, `worker-data-both-error`, `worker-options-env`, `worker-options-argv`, `worker-options-exec-argv`, `worker-options-resource-limits-null-defaults`, `worker-options-stdin-null`, `worker-terminate-code`, `worker-terminate-twice-error`, `worker-exit-event`, `worker-error-event-missing-file`, `worker-stdin-write`, `worker-stdout-read`, `worker-stderr-read`, `worker-stdio-close-not-process-wide`, `worker-broadcast-text`, `worker-broadcast-bytes`, `worker-broadcast-name`, `worker-broadcast-close-error`, `worker-broadcast-is-closed`, `worker-parent-port-null-main`, `worker-parent-port-close-idempotent`, `worker-event-subscription-close`, `worker-no-import-side-effect`.
+
+
+### Entry points
+
+The caller names an independently built program by its platform path. A
+project can supply that path at launch or obtain it relative to its installed
+files. On JavaScript this is the emitted entry module. No compilation,
+evaluation of supplied source text or resolution of Tsonic module names occurs
+inside Worker. An in-program function that should run in parallel uses the
+language thread facility. Check a built entry, missing file, failure before
+the first message and normal termination.
+
+
+### Construction boundary
+
+The handle inputs of factory-created classes belong to the private module
+`src/internal/worker_threads-handles.ts`. Only this package can name them. The constructor
+transfers ownership without exposing a platform object.

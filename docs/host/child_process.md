@@ -11,7 +11,7 @@ Product tree:
     src/child_process.rules.json     facts for the native declarations
     docs/host/child_process.md
 
-`src/child_process/options.ts`, `streams.ts`, `events.ts` and `native.ts` are listed in `tsonic.json` `internal`. The public wrapper supplies `ExecFileOptions`, `SpawnOptions`, `SpawnSyncOptions`, result classes, `ChildProcess` and functions. `node:stream` supplies `Readable`/`Writable` and `node:events` supplies `EventSubscription` (external lane dependency; no local stream or subscription classes). Task/Promise conversion at the native boundary follows the common JavaScript backend design; no runtime is added here and no native file is assumed to return a `Task` from a `Promise`.
+`src/child_process/options.ts`, `streams.ts`, `events.ts` and `native.ts` are listed in `tsonic.json` `internal`. The public wrapper supplies `ExecFileOptions`, `SpawnOptions`, `SpawnSyncOptions`, result classes, `ChildProcess` and functions. `node:stream` supplies `Readable`/`Writable` and `node:events` supplies `EventSubscription` (external lane dependency; no local stream or subscription classes). Task/Promise conversion at the native boundary follows the common JavaScript backend design; no runtime is added here and native waits return Promises.
 
 ```ts
 export class ExecFileOptions {
@@ -71,14 +71,6 @@ export class ExecResult {
     readonly signal: string | null;
 }
 
-export class ExecFileResult {
-    constructor(stdout: string, stderr: string, exitCode: int32 | null, signal: string | null);
-    readonly stdout: string;
-    readonly stderr: string;
-    readonly exitCode: int32 | null;
-    readonly signal: string | null;
-}
-
 export class ExecFileBytesResult {
     constructor(stdout: uint8[], stderr: uint8[], exitCode: int32 | null, signal: string | null);
     readonly stdout: uint8[];
@@ -104,11 +96,11 @@ export class ChildExit {
 }
 
 export class ChildProcess {
-    private constructor();
-    stdin(): Writable | null;
-    stdout(): Readable | null;
-    stderr(): Readable | null;
-    pid(): int32 | null;
+    constructor(handle: owned<ChildProcessHandle>);
+    readonly stdin: Writable | null;
+    readonly stdout: Readable | null;
+    readonly stderr: Readable | null;
+    readonly pid: int32 | null;
     killed(): boolean;
     exitCode(): int32 | null;
     signalCode(): string | null;
@@ -118,13 +110,13 @@ export class ChildProcess {
     unref(): void;
     onExit(listener: owned<(code: int32 | null, signal: string | null) => void>): EventSubscription;
     onClose(listener: owned<(code: int32 | null, signal: string | null) => void>): EventSubscription;
-    onError(listener: owned<(message: string, code: string) => void>): EventSubscription;
+    onError(listener: owned<(error: Error) => void>): EventSubscription;
     onSpawn(listener: owned<() => void>): EventSubscription;
 }
 
-export function execFile(file: string, args: owned<string[]>, options: ExecFileOptions | null): Task<ExecFileResult>;
+export function execFile(file: string, args: owned<string[]>, options: ExecFileOptions | null): Task<ExecResult>;
 export function execFileBytes(file: string, args: owned<string[]>, options: ExecFileOptions | null): Task<ExecFileBytesResult>;
-export function execFileSync(file: string, args: Slice<string>, options: ExecFileSyncOptions | null): ExecFileResult;
+export function execFileSync(file: string, args: Slice<string>, options: ExecFileSyncOptions | null): ExecResult;
 export function execFileSyncBytes(file: string, args: Slice<string>, options: ExecFileSyncOptions | null): ExecFileBytesResult;
 export function exec(command: string, options: ExecFileOptions | null): Task<ExecResult>;
 export function execSync(command: string, options: ExecFileSyncOptions | null): ExecResult;
@@ -148,17 +140,17 @@ The supplied evidence in `.analysis/what-programs-need.md` records child-process
 | `childStdio(handle, which)` | Returns the selected Node pipe to `src/child_process/streams.ts`; null when the pipe is not a pipe | `fails: false`, `reenters: false`, `thread: "program"` |
 | `childPid/killed/exitCode/signalCode(handle)` | Typed reads over the internal handle; no platform child object is public | `fails: false`, `reenters: false`, `thread: "program"` |
 
-No bridge returns a `Promise` to Tsonic. Async completion is delivered through the owned callback and converted to `Task<T>` by the common design.
+Native async operations return a Promise. The target handles conversion to and from Task.
 
 ### Behavior and contract
 
-- `execFile` and `exec` return a `Task` and never throw at the call. A child that starts and exits with a non-zero code completes the task normally with `stdout`, `stderr`, `exitCode` and `signal`. A child that cannot start fails inside the task with the platform code (`ENOENT`, `EACCES`, `ERR_INVALID_ARG_VALUE`). `maxBuffer` exceeded fails with `ERR_CHILD_PROCESS_STDIO_MAXBUFFER`. Both `ExecResult` and `ExecFileResult` include `exitCode` and `signal`; `execSync` returns `ExecResult` with the same fields. `ExecFileBytesResult` is the byte-output form; there is no `encoding` option and text output is always decoded as UTF-8 with replacement characters, as Node's default text mode does.
+- `execFile` and `exec` return a `Task` and never throw at the call. A child that starts and exits with a non-zero code completes the task normally with `stdout`, `stderr`, `exitCode` and `signal`. A child that cannot start fails inside the task with the platform code (`ENOENT`, `EACCES`, `ERR_INVALID_ARG_VALUE`). `maxBuffer` exceeded fails with `ERR_CHILD_PROCESS_STDIO_MAXBUFFER`. Both `ExecResult` and `ExecResult` include `exitCode` and `signal`; `execSync` returns `ExecResult` with the same fields. `ExecFileBytesResult` is the byte-output form; there is no `encoding` option and text output is always decoded as UTF-8 with replacement characters, as Node's default text mode does.
 - `exec` runs the command through the platform shell. `execFile` uses no shell unless `options.shell` is `true`; then the shell receives the command and args as Node does. The shell path is the platform default; no raw shell path text is accepted.
 - `execFileSync` and `execSync` return the result for a non-zero exit (`exitCode` set, `signal` null); they fail with the platform code when the process cannot start or `maxBuffer` is exceeded. `spawnSync` returns `SpawnSyncResult` in all cases after validation: a non-zero exit has `status` set and `errorCode: null`; a start failure has `status: null`, `signal: null`, empty arrays and `errorCode` set; maxBuffer failure sets `errorCode` to `ERR_CHILD_PROCESS_STDIO_MAXBUFFER`. `spawnSync` returns owned `uint8[]` output and reads `options.input` synchronously; the input array is not retained after return and no `Slice` is stored in the options class.
 - `env` maps text keys to text values; `null` inherits the current process environment. The map is copied at call time. A NUL in a key or value fails with `ERR_INVALID_ARG_VALUE`. `cwd` must be a directory; missing gives `ENOENT`, a file gives `ENOTDIR`.
 - `timeoutMs` sends `killSignal` after the given milliseconds; the result reports the signal and partial output. `killSignal` is validated against the fixed list in `docs/host/process.md`; any other text fails with `ERR_INVALID_ARG_VALUE`. `maxBuffer` defaults to Node's value when `null`; values above `2147483647` fail with `ERR_OUT_OF_RANGE`.
 - `stdio` is exactly `"pipe"`, `"ignore"` or `"inherit"`; other text fails with `ERR_INVALID_ARG_VALUE`. For `spawn`, a `pipe` is exposed through the shared streams: `stdin()` is `Writable`, `stdout()`/`stderr()` are `Readable`. With `"ignore"` or `"inherit"`, the corresponding method returns `null`; no invalid stream is created and no method fails. Inherited stdio shares the process's own handles and never closes them when a wrapper is closed. All nullable pipe methods are checked by the caller before reading or writing.
-- Shared stream contract: `Readable.read(): Task<uint8[] | null>` returns `null` only at EOF; `Writable.write(data: owned<uint8[]>)`, `writeText(data: string)` and `end()` return `Task<void>`; `close(): void` is explicit and `isClosed(): boolean` reports it. Writes after close fail with `ERR_STREAM_DESTROYED`. Closing a wrapper never closes process-wide stdio. `src/child_process/streams.ts` only calls the internal stream-lane adapter for a native stream and does not define another stream class.
+- Shared stream contract: `Readable.read(): Task<uint8[] | null>` returns `null` only at EOF; `Writable.write(data: owned<uint8[]>)`, `write(data: string)` and `end()` return `Task<void>`; `close(): void` is explicit and `isClosed(): boolean` reports it. Writes after close fail with `ERR_STREAM_DESTROYED`. Closing a wrapper never closes process-wide stdio. `src/child_process/streams.ts` only calls the internal stream-lane adapter for a native stream and does not define another stream class.
 - Child processes are created only when `spawn`/`exec*` is called; nothing runs at import. `spawn` creates the child synchronously and returns the handle. Listener methods return `node:events` `EventSubscription`; closing the subscription removes only that listener. Callbacks run on the program thread and are not called after their subscription is closed. `wait()` resolves to `ChildExit` on exit and fails with the platform code if the process cannot start; a non-zero exit is a normal result, not a failure.
 - `kill` validates the signal from the fixed list and returns `false` when the process has already exited. `pid()` is `null` before start or after start failure. `exitCode()`/`signalCode()` read the final values after exit and `null` before.
 - Paths, arguments, environment and shell choice are text. Bytes are only pipe I/O and raw sync output/input; ownership follows `Slice` for the synchronous `spawn`/`spawnSync`/`execFileSync` arguments and `owned<uint8[]>` for bytes retained by an asynchronous call. Errors are `Error` with the platform or Node code at the start.
@@ -176,3 +168,10 @@ No bridge returns a `Promise` to Tsonic. Async completion is delivered through t
 ### Tests
 
 `child-exec-file-text`, `child-exec-file-bytes-output`, `child-exec-file-args-quoting`, `child-exec-file-nonzero-exit-code`, `child-exec-file-nonzero-result`, `child-exec-file-missing-error`, `child-exec-file-cwd-missing`, `child-exec-file-env-map`, `child-exec-file-env-inherit`, `child-exec-file-env-nul-error`, `child-exec-file-timeout-signal`, `child-exec-file-maxbuffer-error`, `child-exec-shell-command`, `child-exec-file-no-shell`, `child-exec-file-sync-text`, `child-exec-file-sync-bytes`, `child-exec-file-sync-nonzero-exit-code`, `child-exec-sync-exit-code`, `child-spawn-pipes-stream-read`, `child-spawn-stdin-write-bytes`, `child-spawn-stdin-write-text`, `child-spawn-stdin-end`, `child-spawn-stderr-read`, `child-spawn-nonzero-wait-exit`, `child-spawn-wait-exit`, `child-spawn-wait-start-error`, `child-spawn-exit-event`, `child-spawn-close-event`, `child-spawn-error-event`, `child-spawn-event-subscription-close`, `child-spawn-kill-signal`, `child-spawn-kill-invalid`, `child-spawn-stdio-ignore-null-pipe`, `child-spawn-stdio-inherit-null-pipe`, `child-spawn-sync-input-bytes`, `child-spawn-sync-status`, `child-spawn-sync-spawn-error`, `child-spawn-sync-maxbuffer-error`, `child-stdio-close-not-process-wide`, `child-no-import-side-effect`.
+
+
+### Construction boundary
+
+The handle inputs of factory-created classes belong to the private module
+`src/internal/child_process-handles.ts`. Only this package can name them. The constructor
+transfers ownership without exposing a platform object.

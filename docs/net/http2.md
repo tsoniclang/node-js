@@ -58,7 +58,7 @@ export class ClientSessionRequestOptions {
 }
 
 export class Server {
-    private constructor();
+    constructor(handle: owned<ServerHandle>);
     listen(port: uint32, host: string): Task<AddressInfo>;
     listen(port: uint32): Task<AddressInfo>;
     address(): AddressInfo | null;
@@ -74,7 +74,7 @@ export class Server {
 }
 
 export class SecureServer {
-    private constructor();
+    constructor(handle: owned<SecureServerHandle>);
     listen(port: uint32, host: string): Task<AddressInfo>;
     listen(port: uint32): Task<AddressInfo>;
     address(): AddressInfo | null;
@@ -90,7 +90,7 @@ export class SecureServer {
 }
 
 export class ClientHttp2Session {
-    private constructor();
+    constructor(handle: owned<ClientHttp2SessionHandle>);
     request(headers: Headers, options: ClientSessionRequestOptions): ClientHttp2Stream;
     request(headers: Headers): ClientHttp2Stream;
     ping(): Task<void>;
@@ -108,7 +108,7 @@ export class ClientHttp2Session {
 }
 
 export class ServerHttp2Session {
-    private constructor();
+    constructor(handle: owned<ServerHttp2SessionHandle>);
     ping(): Task<void>;
     ping(data: owned<uint8[]>): Task<void>;
     settings(): Settings;
@@ -123,8 +123,8 @@ export class ServerHttp2Session {
     onClose(handler: owned<() => void>): EventSubscription;
 }
 
-export class ServerHttp2Stream {
-    private constructor();
+export class ServerHttp2Stream implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
+    constructor(handle: owned<ServerHttp2StreamHandle>);
     respond(headers: Headers, endStream: boolean, waitForTrailers: boolean): void;
     respond(headers: Headers, endStream: boolean): void;
     respond(headers: Headers): void;
@@ -134,7 +134,7 @@ export class ServerHttp2Stream {
     read(): Task<uint8[] | null>;
     readText(): Task<string | null>;
     write(data: owned<uint8[]>): Task<void>;
-    writeText(data: string): Task<void>;
+    write(data: string): Task<void>;
     end(): Task<void>;
     end(data: string): Task<void>;
     end(data: owned<uint8[]>): Task<void>;
@@ -148,17 +148,19 @@ export class ServerHttp2Stream {
     onTimeout(handler: owned<() => void>): EventSubscription;
     onError(handler: owned<(error: Error) => void>): EventSubscription;
     onClose(handler: owned<() => void>): EventSubscription;
+    values(): AsyncSequence<uint8[]>;
+    finished(): Task<void>;
 }
 
-export class ClientHttp2Stream {
-    private constructor();
+export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
+    constructor(handle: owned<ClientHttp2StreamHandle>);
     responseHeaders(): Task<Headers>;
     sendTrailers(headers: Headers): void;
     onWantTrailers(handler: owned<() => void>): EventSubscription;
     read(): Task<uint8[] | null>;
     readText(): Task<string | null>;
     write(data: owned<uint8[]>): Task<void>;
-    writeText(data: string): Task<void>;
+    write(data: string): Task<void>;
     end(): Task<void>;
     end(data: string): Task<void>;
     end(data: owned<uint8[]>): Task<void>;
@@ -172,6 +174,8 @@ export class ClientHttp2Stream {
     onTimeout(handler: owned<() => void>): EventSubscription;
     onError(handler: owned<(error: Error) => void>): EventSubscription;
     onClose(handler: owned<() => void>): EventSubscription;
+    values(): AsyncSequence<uint8[]>;
+    finished(): Task<void>;
 }
 
 export function createServer(options: ServerOptions, onSession: owned<(session: owned<ServerHttp2Session>) => Task<void>>): Server;
@@ -194,8 +198,8 @@ export function connect(authority: string): Task<ClientHttp2Session>;
 - A server delivers connections through `onSession` and new streams through `onStream` with the request `Headers` (including `:method`, `:path`, `:scheme` and `:authority`). Handler tasks for sessions, streams and stream/session events are started and observed by the wrapper; a failure reaches the owning `onError`, closes the stream/session as described, and never escapes the event loop or becomes an unobserved rejection. A secure-server TLS handshake failure is reported on `onError` and the connection is dropped.
 - `Settings` values are copied at the call. `settings()` returns local effective values; `remoteSettings()` returns the last peer values; `onSettings` receives a copy of each peer change. `null` means the setting was not supplied or reported; protocol defaults apply.
 - `ClientHttp2Session.request(headers)` opens a stream and returns it immediately. Request headers include `:method`, `:path` and `:scheme`; a header whose name begins with `:` is a pseudo-header. `responseHeaders()` resolves with a copy once response headers arrive, rejects if the stream or session closes first. The body is read with `read()`/`readText()` until `null`; response trailers arrive through `onTrailers`.
-- `ServerHttp2Stream.respond(headers)` sends response headers without ending; `respond(headers, true)` ends the stream. `additionalHeaders` sends an informational response before the final headers. `write`/`writeText` await HTTP/2 flow-control window availability; awaiting is backpressure. `end()`/`end(text)`/`end(bytes)` flush and send END_STREAM. A stream ends or closes once; later writes fail in the task.
-- For both directions choose `waitForTrailers` when starting the request or response. After the last data frame the sender receives `onWantTrailers` and calls `sendTrailers` once. Calling it too early fails with `ERR_HTTP2_TRAILERS_NOT_READY`. `read`/`readText`/`write`/`writeText`/`end`/`close` follow the same flow-control and pending-task rules on both stream classes.
+- `ServerHttp2Stream.respond(headers)` sends response headers without ending; `respond(headers, true)` ends the stream. `additionalHeaders` sends an informational response before the final headers. `write`/`write` await HTTP/2 flow-control window availability; awaiting is backpressure. `end()`/`end(text)`/`end(bytes)` flush and send END_STREAM. A stream ends or closes once; later writes fail in the task.
+- For both directions choose `waitForTrailers` when starting the request or response. After the last data frame the sender receives `onWantTrailers` and calls `sendTrailers` once. Calling it too early fails with `ERR_HTTP2_TRAILERS_NOT_READY`. `read`/`readText`/`write`/`write`/`end`/`close` follow the same flow-control and pending-task rules on both stream classes.
 - Session `close()` is graceful: sends GOAWAY, refuses new streams, waits for active streams and resolves; `destroy()` is immediate and fails pending tasks once. Stream `close()` destroys the stream and fails pending tasks; `closeWithCode(code)` sends RST_STREAM and closes the stream. A session `destroy()` fails streams, `responseHeaders()` and pending `ping()` tasks with `ERR_HTTP2_STREAM_ERROR`/`ERR_STREAM_PREMATURE_CLOSE` or the session error.
 - `ping()` resolves on PING ACK; with `ping(data)` the payload is copied before sending. It rejects with `ERR_HTTP2_PING_CANCEL` or the session error if the session closes first. `onGoaway` receives a copy of the error code, last stream id and opaque payload bytes.
 - `onStream` receives streams already associated with the server's session; a stream that no `onStream` handler claims is closed with RST_STREAM. `ServerHttp2Stream` and `ClientHttp2Stream` are owned by the handler that receives them; each must be answered/ended/closed. `Server.close()` waits for open sessions and streams; `destroy()` and stream `close()` are the explicit cancellation.
@@ -244,8 +248,15 @@ Use Promises for native waits and observe every asynchronous handler per design 
 - `requestStream(session, names: string[], values: string[][], endStream, exclusive, timeoutMs): native ClientHttp2Stream`, `respond(stream, names: string[], values: string[][], endStream: boolean): void`, `additionalHeaders(stream, names: string[], values: string[][]): void` build Node's dynamic header record and request options object, then call `session.request`, `stream.respond` or `stream.additionalHeaders`. Forward waitForTrailers on the first two and use the same field translation for `stream.sendTrailers`.
 - `responseHeaders(stream): native headers` is not returned to public code: `onStreamResponse(stream, sink)` delivers the fixed `response` event; the wrapper reads the native headers through `headersNames(nativeHeaders): string[]`, `headersFirst(nativeHeaders, name): string | null`, `headersValues(nativeHeaders, name): string[]` into a `Headers` copy. The same three header readers serve `onStream` and `onTrailers` payloads.
 - `localSettingHeaderTableSize(session)`, `localSettingEnablePush`, `localSettingMaxConcurrentStreams`, `localSettingInitialWindowSize`, `localSettingMaxFrameSize`, `localSettingMaxHeaderListSize`, and the same six with `remoteSetting...`, each return the typed value or `null`, reading Node's dynamic settings record into a `Settings` copy.
-- `ping(session, sink): void` and `pingWithPayload(session, payload: owned<uint8[]>, sink): void` attach Node's `session.ping` callback protocol; the sink receives an error or `null`. The wrapper settles the returned `Task`; the native helper returns no `Promise`.
+- `ping(session, sink): void` and `pingWithPayload(session, payload: owned<uint8[]>, sink): void` attach Node's `session.ping` callback protocol; the sink receives an error or `null`. The wrapper settles the returned `Task`; the native wait returns a Promise.
 - Typed event helpers taking the native object and a void-returning sink, returning a remover `() => void`: `onSession`, `onServerStream`, `onServerSessionError`, `onServerError`, `onServerTimeout`, `onServerListening`, `onServerClose`, `onSessionSettings`, `onSessionGoaway`, `onSessionTimeout`, `onSessionError`, `onSessionClose`, `onStreamResponse`, `onStreamTrailers`, `onStreamTimeout`, `onStreamError`, `onStreamClose`. Node's event arguments are one `Unknown[]`; each helper fixes the event name and argument shape; `onGoaway` payload bytes and trailer headers are copied by the wrapper.
 - Each entry in `http2.rules.json` fixes inputs, `thread: "program"`, `requires: "nothing"`, whether the synchronous Node call can throw and reentry according to actual listener invocation. No state, cache or second HTTP/2 implementation.
 
 [Node HTTP/2 stream operations](https://nodejs.org/api/http2.html#http2streamadditionalheadersheaders) distinguish informational headers and trailers.
+
+
+### Construction boundary
+
+The handle inputs of factory-created classes belong to the private module
+`src/internal/http2-handles.ts`. Only this package can name them. The constructor
+transfers ownership without exposing a platform object.

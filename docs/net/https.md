@@ -4,6 +4,8 @@ HTTP/1.1 over TLS. `Headers`, `IncomingMessage`, `ServerResponse`, `ClientReques
 
 ## node:https
 
+Agent and AgentOptions use the node:http contract with a TLS connection pool.
+
 ```ts
 export class ServerOptions {
     constructor(key: string, cert: string);
@@ -25,6 +27,7 @@ export class ServerOptions {
 }
 
 export class RequestOptions {
+    agent: Agent | null;
     constructor(hostname: string, port: uint32);
     hostname: string;
     port: uint32;
@@ -45,7 +48,7 @@ export class RequestOptions {
 }
 
 export class Server {
-    private constructor();
+    constructor(handle: owned<ServerHandle>);
     listen(port: uint32, host: string): Task<AddressInfo>;
     listen(port: uint32): Task<AddressInfo>;
     address(): AddressInfo | null;
@@ -80,6 +83,10 @@ export function createServer(options: ServerOptions): Server;
 
 export function request(options: RequestOptions, callback: owned<(response: owned<IncomingMessage>) => Task<void>>): ClientRequest;
 export function request(options: RequestOptions): ClientRequest;
+export function get(url: string): ClientRequest;
+export function get(url: string, callback: owned<(response: owned<IncomingMessage>) => Task<void>>): ClientRequest;
+export function request(url: string): ClientRequest;
+export function request(url: string, callback: owned<(response: owned<IncomingMessage>) => Task<void>>): ClientRequest;
 export function get(options: RequestOptions, callback: owned<(response: owned<IncomingMessage>) => Task<void>>): ClientRequest;
 export function get(options: RequestOptions): ClientRequest;
 ```
@@ -135,3 +142,10 @@ Use Promises for native waits and observe every asynchronous handler per design 
 - Shared header, event and outgoing operations use the typed helpers in `src/http.mjs` (`setOutgoingHeader`, `writeHead`, header readers, `onRequest`, `onUpgrade`, `onConnect`, `onRequestResponse`, `onRequestError`, server error/listening/close, message/response events) because the native objects and event names are the same HTTP/1 objects.
 - `sniResolver` is native glue for Node's SNI callback shape: it calls the wrapper's synchronous resolver and translates the returned `SecureContext` or `null` to Node's native context or no override, without retaining wrapper objects beyond that call.
 - Rules entries fix inputs, `thread: "program"`, `requires: "nothing"`, synchronous failure of the underlying Node call and reentry according to actual listener invocation. Incoming headers are read as copies into `Headers`; no raw Node handle enters the public form.
+
+
+### Construction boundary
+
+The handle inputs of factory-created classes belong to the private module
+`src/internal/https-handles.ts`. Only this package can name them. The constructor
+transfers ownership without exposing a platform object.

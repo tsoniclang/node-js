@@ -23,7 +23,7 @@ export class SocketOptions {
 }
 
 export class Socket {
-    private constructor();
+    constructor(handle: owned<SocketHandle>);
     bind(port: uint32, address: string): Task<void>;
     bind(port: uint32): Task<void>;
     bindPath(path: string): Task<void>;
@@ -103,7 +103,14 @@ Use Promises for native waits and observe every asynchronous handler per design 
 
 `src/dgram.mjs` with `src/dgram.rules.json`:
 - `createSocket(family, reuseAddr, ipv6Only, recvBufferSize, sendBufferSize): native dgram.Socket` builds Node's plain options object and calls `dgram.createSocket`. `bind`, `bindPath`, `address` and the socket configuration methods use the typed descriptions directly.
-- `send(nativeSocket, message: uint8[], port, address, sink(err: Error | null, bytes: uint32): void): void` attaches Node's `send` callback protocol because Node reports the sent byte count and error through a callback; the sink returns `void`. The wrapper settles the returned `Task` and retains the owned byte array until it settles; no Promise is expected from native code.
+- `send(nativeSocket, message: uint8[], port, address, sink(err: Error | null, bytes: uint32): void): void` attaches Node's `send` callback protocol because Node reports the sent byte count and error through a callback; the sink returns `void`. The wrapper settles the returned `Task` and retains the owned byte array until it settles; native waits return Promises.
 - `addressText(nativeSocket): string`, `addressFamily(nativeSocket): string`, `addressPort(nativeSocket): uint32` read Node's dynamic address record into strings and a number; no native address object is returned. The wrapper builds the `node:net` `AddressInfo` copy.
 - `onMessage(nativeSocket, sink(message: native buffer, address: string, family: string, port: uint32, size: uint32): void): () => void` attaches the fixed `message` event and extracts the sender fields in native glue so no dynamic `RemoteInfo` record crosses the boundary. `onListening`, `onError` and `onClose` use the same fixed-shape sink pattern. Each returns a remover `() => void`; the wrapper copies `message` into `uint8[]` and starts/observes the handler `Task`.
 - Each entry in `dgram.rules.json` fixes inputs, `thread: "program"`, `requires: "nothing"`, whether the synchronous Node call can throw and reentry according to actual listener invocation. No caching, state, timers or second socket implementation.
+
+
+### Construction boundary
+
+The handle inputs of factory-created classes belong to the private module
+`src/internal/dgram-handles.ts`. Only this package can name them. The constructor
+transfers ownership without exposing a platform object.

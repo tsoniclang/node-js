@@ -10,22 +10,22 @@ Product tree:
     src/process.rules.json       facts for every native declaration
     docs/host/process.md
 
-`src/process/streams.ts`, `events.ts` and `native.ts` are listed in `tsonic.json` `internal`. `node:stream` supplies `Readable`/`Writable` and `node:events` supplies `EventSubscription` (external lane dependency; no local stream or subscription classes). Task/Promise conversion at the native boundary follows the common JavaScript backend design; no runtime is added here and no native function is assumed to return a `Task` from a `Promise`. Existing exports keep their names and signatures.
+`src/process/streams.ts`, `events.ts` and `native.ts` are listed in `tsonic.json` `internal`. `node:stream` supplies `Readable`/`Writable` and `node:events` supplies `EventSubscription` (external lane dependency; no local stream or subscription classes). Task/Promise conversion at the native boundary follows the common JavaScript backend design; no runtime is added here and native waits return Promises. Existing exports keep their names and signatures.
 
 ```ts
-export class WriteStream {
+export class WriteStream implements WritableSink, StreamCompletion {
     constructor(error: boolean);
     write(text: string): void;
-    writeText(data: string): Task<void>;
-    writeBytes(data: owned<uint8[]>): Task<void>;
+    write(data: owned<uint8[]>): Task<void>;
     end(): Task<void>;
     close(): void;
     isClosed(): boolean;
     destroyed(): boolean;
     writableEnded(): boolean;
     writable(): Writable;
-    onError(listener: owned<(message: string) => void>): EventSubscription;
+    onError(listener: owned<(error: Error) => void>): EventSubscription;
     onDrain(listener: owned<() => void>): EventSubscription;
+    finished(): Task<void>;
 }
 
 export class MemoryUsage {
@@ -44,7 +44,7 @@ export class CpuUsage {
 }
 
 export class ProcessEnv {
-    private constructor();
+    constructor(handle: owned<ProcessEnvHandle>);
     get(name: string): string | null;
     has(name: string): boolean;
     set(name: string, value: string): void;
@@ -106,7 +106,7 @@ No bridge creates files or state at import. `pid`, `cwd`, `argv`, `chdir`, `exit
 
 ### Behavior and contract
 
-- `env`, `environment`, `argv`, `cwd`, `pid`, `platform`, `stdout` and `stderr` keep their existing names. `WriteStream.write(text): void` remains for existing programs; asynchronous writers use `writeText`/`writeBytes` with `Task<void>` and `writable()` returns the shared `node:stream` `Writable` over the same process output. `writeBytes` takes `owned<uint8[]>` because the platform may keep the buffer until flush; the bridge copies the bytes before writing so no borrowed `Slice` crosses a callback.
+- `env`, `environment`, `argv`, `cwd`, `pid`, `platform`, `stdout` and `stderr` keep their existing names. `WriteStream.write(text): void` remains for existing programs; asynchronous writers use `write`/`write` with `Task<void>` and `writable()` returns the shared `node:stream` `Writable` over the same process output. `write` takes `owned<uint8[]>` because the platform may keep the buffer until flush; the bridge copies the bytes before writing so no borrowed `Slice` crosses a callback.
 - **No process-wide close on stdio.** `WriteStream.close()` and `end()` affect only that wrapper: they stop new writes after pending work, `isClosed()`/`writableEnded()` report the wrapper state, and the process's own stdout/stderr descriptors stay open for the rest of the program. A shared `Writable` obtained from `writable()` follows the same rule; closing it does not close process stdout/stderr. `stdin()` returns a shared `Readable` over process input; closing that wrapper does not close process stdin. Writing after close fails with `ERR_STREAM_DESTROYED`. `close()` is synchronous and idempotent.
 - `stdin()` is lazy and creates no handle at import. `Readable.read(): Task<uint8[] | null>` returns `null` only at EOF. `stdout()`/`stderr()` return `WriteStream` wrappers; `writable()` yields the shared stream type.
 - Signalling uses text names from the fixed list (`SIGINT`, `SIGTERM`, `SIGKILL`, `SIGHUP`, `SIGQUIT`, `SIGUSR1`, `SIGUSR2`, `SIGBREAK`, `SIGWINCH`, `SIGSTOP`, `SIGCONT`). Any other text fails with `ERR_INVALID_ARG_VALUE`. A platform that does not support the named signal fails with `ERR_UNKNOWN_SIGNAL`.
@@ -132,3 +132,10 @@ No bridge creates files or state at import. `pid`, `cwd`, `argv`, `chdir`, `exit
 ### Tests
 
 `process-argv` (shape and text entries), `process-cwd-chdir` (round trip and `ENOENT`), `process-env-get` (present, absent, empty value), `process-env-set-unset` (visible in child), `process-env-names-copy`, `process-env-invalid-nul`, `process-exit-code` (`setExitCode` visible to a child), `process-exit-worker-error`, `process-stdout-text`, `process-stdout-bytes`, `process-stdout-write-after-close-error`, `process-stdout-close-not-process-wide`, `process-stderr-text`, `process-stderr-close-not-process-wide`, `process-stdin-read-eof`, `process-stdin-close-not-process-wide`, `process-pid-ppid-platform`, `process-version-map-copy`, `process-hrtime-monotonic`, `process-memory-usage-shape`, `process-cpu-usage-shape`, `process-cpu-usage-previous`, `process-signal-invalid`, `process-signal-self-ignored`, `process-exit-event-subscription`, `process-event-subscription-close`, `process-uncaught-exception-listener`, `process-unhandled-rejection-listener`, `process-umask-roundtrip` (POSIX), `process-umask-windows-node-result` (Windows), `process-no-import-side-effect`.
+
+
+### Construction boundary
+
+The handle inputs of factory-created classes belong to the private module
+`src/internal/process-handles.ts`. Only this package can name them. The constructor
+transfers ownership without exposing a platform object.

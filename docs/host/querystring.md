@@ -3,10 +3,9 @@
 Product tree:
 
     src/querystring.ts       public node:querystring
-    src/querystring.mjs, src/querystring.rules.json    calls missing from descriptions
     docs/host/querystring.md
 
-Use the described module for exact calls. A native call is needed for dynamic result keys. Values are copied into value classes; no platform object is public.
+The parser, formatting and escaping operate on Tsonic text in this module. No platform import or native declaration is needed. Values are copied into value classes; no platform object is public.
 
 ```ts
 export { QueryEntry } from "./url/parts";

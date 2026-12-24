@@ -32,7 +32,7 @@ export class ServerOptions {
 }
 
 export class Server {
-    private constructor();
+    constructor(handle: owned<ServerHandle>);
     listen(port: uint32, host: string): Task<AddressInfo>;
     listen(port: uint32): Task<AddressInfo>;
     listenPath(path: string): Task<void>;
@@ -47,15 +47,15 @@ export class Server {
     onClose(handler: owned<() => void>): EventSubscription;
 }
 
-export class Socket {
-    private constructor();
+export class Socket implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
+    constructor(handle: owned<SocketHandle>);
     connect(options: ConnectOptions): Task<void>;
     connect(port: uint32, host: string): Task<void>;
     connectPath(path: string): Task<void>;
     read(): Task<uint8[] | null>;
     readText(): Task<string | null>;
     write(data: owned<uint8[]>): Task<void>;
-    writeText(data: string): Task<void>;
+    write(data: string): Task<void>;
     end(): Task<void>;
     end(data: string): Task<void>;
     end(data: owned<uint8[]>): Task<void>;
@@ -78,6 +78,8 @@ export class Socket {
     onDrain(handler: owned<() => Task<void>>): EventSubscription;
     onError(handler: owned<(error: Error) => void>): EventSubscription;
     onClose(handler: owned<(hadError: boolean) => void>): EventSubscription;
+    values(): AsyncSequence<uint8[]>;
+    finished(): Task<void>;
 }
 
 export function createServer(options: ServerOptions, connectionListener: owned<(socket: owned<Socket>) => Task<void>>): Server;
@@ -101,7 +103,7 @@ export function isIPv6(input: string): boolean;
 - `listen` resolves with the bound address once the listener is listening; port `0` returns the assigned port. A second active listen call rejects with `ERR_SERVER_ALREADY_LISTEN`. A bind failure rejects the returned task with the platform error (`EADDRINUSE`, `EADDRNOTAVAIL`, `EACCES`) and also reaches `onError`; when the caller does not await the task, `onError` still receives it and no unhandled rejection is produced.
 - `address()` returns `null` before listening and after `close()`; it is a copy. `close()` rejects with `ERR_SERVER_NOT_RUNNING` if the server never listened; otherwise it stops accepting, waits for open connections and resolves. It does not force sockets shut; a handler that never closes a socket prevents settlement. `close()` after a completed close is idempotent and resolves.
 - `connect` connects and resolves with the connected socket only after the connection is established. Connection failures reject the task with the platform error and close the internal socket; no `Socket` value is produced. `connectPath` is the local-stream form; on a system without local sockets it fails in the task with the platform error.
-- `write` resolves when Node accepts the chunk into its send buffer; awaiting it is the backpressure contract. `writeText` encodes UTF-8. `end()` flushes and half-closes the write side; `end(text)` and `end(bytes)` write then half-close, and their task settles when the write side is finished. A failed or closed socket fails pending tasks and rejects later ones; nothing throws at the call for a runtime socket failure.
+- `write` resolves when Node accepts the chunk into its send buffer; awaiting it is the backpressure contract. `write` encodes UTF-8. `end()` flushes and half-closes the write side; `end(text)` and `end(bytes)` write then half-close, and their task settles when the write side is finished. A failed or closed socket fails pending tasks and rejects later ones; nothing throws at the call for a runtime socket failure.
 - `read()` returns chunks in arrival order; `readText()` decodes incrementally across chunk boundaries and flushes at EOF; `null` means EOF. The whole body is obtained by repeating until `null`. `close()` destroys immediately: pending `read`/`write`/`end` tasks fail once with `ERR_STREAM_PREMATURE_CLOSE` or the socket error, and later operations fail. A close during a pending read is explicit cancellation.
 - Handler tasks for `createServer`, `onConnection`, `onConnect`, `onTimeout` and `onDrain` are started and observed by the wrapper. A failure is reported to the socket's or server's `onError` (creating a socket error report for a connection handler), closes that socket, and never escapes the event loop or becomes an unobserved rejection. If no `onError` subscriber exists, the wrapper still observes the failure and closes the socket.
 - `Server` hands each accepted `Socket` to `onConnection` handlers and stops owning it; the handler must close it. With no handler, the socket is closed immediately. `Socket` from `connect` is owned by the caller.
@@ -150,3 +152,10 @@ Use Promises for native waits and observe every asynchronous handler per design 
 - `serverAddressText(server): string | null`, `serverAddressFamily(server): string | null`, `serverAddressPort(server): uint32 | null`, and the same three for `socketRemote...` and `socketLocal...` read Node's dynamic address records into strings and numbers. `null` means no address. They never return a native address object.
 - Typed event helpers taking the native object and a void-returning sink, returning a remover `() => void`: `onConnection`, `onServerListening`, `onServerError`, `onServerClose`, `onSocketConnect`, `onSocketClose`, `onSocketError`, `onSocketTimeout`, `onSocketDrain`. Node's event arguments are one `Unknown[]`; each helper fixes the event name and argument shape. The wrapper starts and observes the returned `Task`; the sink returns `void`.
 - Each entry in `net.rules.json` fixes inputs, `thread: "program"`, `requires: "nothing"`, whether the synchronous Node call can throw and reentry according to actual listener invocation. No state, cache, timers or second socket implementation.
+
+
+### Construction boundary
+
+The handle inputs of factory-created classes belong to the private module
+`src/internal/net-handles.ts`. Only this package can name them. The constructor
+transfers ownership without exposing a platform object.

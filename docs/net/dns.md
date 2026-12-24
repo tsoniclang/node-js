@@ -1,10 +1,45 @@
 # node:dns
 
-DNS lookups and record resolution. Node's callback forms become `Task` results with the same meanings; no callback is retained. This module owns `LookupAddress`, `LookupOptions`, `MxRecord`, `SrvRecord` and `Resolver`; `node:dns/promises` imports these types from here and does not redeclare them. Every operation is asynchronous; no function blocks the program thread.
+DNS lookups and record resolution. Node's callback forms become `Task` results with the same meanings; no callback is retained. This module owns `LookupAddress`, `LookupOptions`, `MxRecord`, `SrvRecord` and `Resolver`; `node:dns/promises` imports these types from here and does not redeclare them. Lookup and resolution are asynchronous. Server and default-order accessors are synchronous. Only the module performs operating system lookup.
 
 ## node:dns
 
 ```ts
+export class CaaRecord {
+    constructor(critical: uint32, tag: string, value: string);
+    readonly critical: uint32;
+    readonly tag: string;
+    readonly value: string;
+}
+export class NaptrRecord {
+    constructor(flags: string, service: string, regexp: string, replacement: string, order: uint32, preference: uint32);
+    readonly flags: string;
+    readonly service: string;
+    readonly regexp: string;
+    readonly replacement: string;
+    readonly order: uint32;
+    readonly preference: uint32;
+}
+export class SoaRecord {
+    constructor(nsname: string, hostmaster: string, serial: uint32, refresh: uint32, retry: uint32, expire: uint32, minttl: uint32);
+    readonly nsname: string;
+    readonly hostmaster: string;
+    readonly serial: uint32;
+    readonly refresh: uint32;
+    readonly retry: uint32;
+    readonly expire: uint32;
+    readonly minttl: uint32;
+}
+export class LookupServiceResult {
+    constructor(hostname: string, service: string);
+    readonly hostname: string;
+    readonly service: string;
+}
+export class ResolverOptions {
+    constructor(timeout: int32, tries: uint32);
+    readonly timeout: int32;
+    readonly tries: uint32;
+}
 export class LookupAddress {
     constructor(address: string, family: int32);
     readonly address: string;
@@ -14,6 +49,8 @@ export class LookupAddress {
 export class LookupOptions {
     constructor();
     family: int32 | null;
+    hints: uint32 | null;
+    order: string | null;
     verbatim: boolean | null;
 }
 
@@ -32,14 +69,16 @@ export class SrvRecord {
 }
 
 export class Resolver {
+    constructor(options: ResolverOptions);
+    setLocalAddress(ipv4: string): void;
+    setLocalAddress(ipv4: string, ipv6: string): void;
     constructor();
     setServers(servers: string[]): void;
     getServers(): string[];
     cancel(): void;
-    lookup(hostname: string): Task<LookupAddress>;
-    lookup(hostname: string, options: LookupOptions): Task<LookupAddress>;
-    lookupAll(hostname: string): Task<LookupAddress[]>;
-    lookupAll(hostname: string, options: LookupOptions): Task<LookupAddress[]>;
+    resolveCaa(hostname: string): Task<CaaRecord[]>;
+    resolveNaptr(hostname: string): Task<NaptrRecord[]>;
+    resolveSoa(hostname: string): Task<SoaRecord>;
     resolve4(hostname: string): Task<string[]>;
     resolve6(hostname: string): Task<string[]>;
     resolveCname(hostname: string): Task<string[]>;
@@ -55,6 +94,10 @@ export function lookup(hostname: string): Task<LookupAddress>;
 export function lookup(hostname: string, options: LookupOptions): Task<LookupAddress>;
 export function lookupAll(hostname: string): Task<LookupAddress[]>;
 export function lookupAll(hostname: string, options: LookupOptions): Task<LookupAddress[]>;
+export function resolveCaa(hostname: string): Task<CaaRecord[]>;
+export function resolveNaptr(hostname: string): Task<NaptrRecord[]>;
+export function resolveSoa(hostname: string): Task<SoaRecord>;
+export function lookupService(address: string, port: uint32): Task<LookupServiceResult>;
 export function resolve4(hostname: string): Task<string[]>;
 export function resolve6(hostname: string): Task<string[]>;
 export function resolveCname(hostname: string): Task<string[]>;
@@ -77,6 +120,10 @@ export function lookup(hostname: string): Task<LookupAddress>;
 export function lookup(hostname: string, options: LookupOptions): Task<LookupAddress>;
 export function lookupAll(hostname: string): Task<LookupAddress[]>;
 export function lookupAll(hostname: string, options: LookupOptions): Task<LookupAddress[]>;
+export function resolveCaa(hostname: string): Task<CaaRecord[]>;
+export function resolveNaptr(hostname: string): Task<NaptrRecord[]>;
+export function resolveSoa(hostname: string): Task<SoaRecord>;
+export function lookupService(address: string, port: uint32): Task<LookupServiceResult>;
 export function resolve4(hostname: string): Task<string[]>;
 export function resolve6(hostname: string): Task<string[]>;
 export function resolveCname(hostname: string): Task<string[]>;
@@ -104,17 +151,14 @@ export function getDefaultResultOrder(): string;
 
 ## errors
 
-Call-time validation throws `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE` or `ERR_INVALID_IP_ADDRESS`. Task failures preserve the platform code at the start of the text: `ENOTFOUND`, `EAI_AGAIN`, `EAI_FAIL`, `ENODATA`, `ECONNREFUSED`, `ETIMEOUT`, `ECANCELLED`, `ESERVFAIL`, `EREFUSED`, `ERR_INVALID_IP_ADDRESS`.
+Validation fails through the task for async operations and directly for synchronous ones. Codes include `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE` or `ERR_INVALID_IP_ADDRESS`. Task failures preserve the platform code at the start of the text: `ENOTFOUND`, `EAI_AGAIN`, `EAI_FAIL`, `ENODATA`, `ECONNREFUSED`, `ETIMEOUT`, `ECANCELLED`, `ESERVFAIL`, `EREFUSED`, `ERR_INVALID_IP_ADDRESS`.
 
 ## omissions
 
 | Name | Reason |
 | --- | --- |
-| `resolveAny` | heterogeneous record list with different keys per record; a typed union is not in the language; use the specific `resolve*` functions. |
-| `resolveCaa`, `resolveNaptr`, `resolveSoa` | record-specific structures no measured ordinary program uses; additive later. |
+| `resolveAny` | heterogeneous record list with different keys per record; a query result with an unknown DNS record type cannot be represented by the closed set of known record classes. Specific resolve operations have a fixed result type. |
 | callback signatures on `node:dns` | replaced by `Task` results on every platform; two forms would duplicate semantics. |
-| `lookupService`, `getServers` hints constants (`ADDRCONFIG`, `V4MAPPED`, `ALL`), `hints` option | service lookup and hint bit flags are platform resolver diagnostics not used by measured programs; `family` and `verbatim` cover ordinary selection. |
-| `Resolver` per-lookup timeout options, `setLocalAddress` | timer and local-bind plumbing outside ordinary lookups. |
 
 ## files and tests
 
@@ -126,7 +170,7 @@ Product paths: `src/dns.ts`, `src/dns/promises.ts`; `src/dns.mjs` and `src/dns.r
 - `dns-not-found.ts` / `.out` (caught code): an invalid name rejects the task with `ENOTFOUND`.
 - `dns-invalid-ip.ts` / `.out` (caught code): `setServers` with bad text throws `ERR_INVALID_IP_ADDRESS`.
 - `dns-set-order.ts` / `.out`: both allowed order values round-trip; other text throws `ERR_INVALID_ARG_VALUE`.
-- `dns-resolver-cancel.ts` / `.out` (caught code): `cancel()` rejects outstanding lookups with `ECANCELLED`; a later lookup works.
+- `dns-resolver-cancel.ts` / `.out` (caught code): `cancel()` rejects outstanding DNS queries with `ECANCELLED`; a later lookup works.
 - `dns-reverse-invalid.ts` / `.out` (caught code): reverse of an invalid IP rejects in the task.
 - `dns-resolver-servers.ts` / `.out`: `setServers` then `getServers` round-trips normalized addresses; module-level pair also works.
 - `dns-txt-shape.ts` / `.out` (loopback fixture or skip when unavailable): grouping is `string[][]`, not flattened.
@@ -140,3 +184,13 @@ Both public modules call the same implementation. Use bare dns/promises for exac
 ## ownership and cancellation
 
 All inputs are text, booleans, integers or string arrays copied at the call. All results are owned arrays and value copies; no retained byte buffer and no handle to close. Module-level lookups have no owning handle and are not cancellable; `Resolver.cancel()` cancels the tasks owned by that resolver. Stopping to await a task on JavaScript does not cancel the work; use `Resolver.cancel()`.
+
+
+### Additional record types
+
+The resolver timeout and retry count apply to DNS queries. Local bind
+addresses use the selected IP family. Order is verbatim, ipv4first or
+ipv6first. Lookup hints are the host resolver mask. Preserve CAA tag names,
+NAPTR order and preference and all SOA integer fields. Cover invalid family,
+invalid order, a localhost service lookup, cancellation and synthetic records
+through a local DNS fixture. Shared data classes live in src/dns/values.ts.

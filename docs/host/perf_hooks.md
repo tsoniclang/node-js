@@ -61,7 +61,7 @@ export class EventLoopUtilization {
 }
 
 export class Performance {
-    private constructor();
+    constructor(handle: owned<PerformanceHandle>);
     now(): float64;
     timeOrigin(): float64;
     mark(name: string, options: MarkOptions | null): PerformanceEntry;
@@ -75,7 +75,7 @@ export class Performance {
 }
 
 export class EventLoopDelay {
-    private constructor();
+    constructor(handle: owned<EventLoopDelayHandle>);
     enabled(): boolean;
     enable(): void;
     disable(): void;
@@ -116,3 +116,10 @@ export function clearMeasures(name: string | null): void;
 ### Tests
 
 `perf-hooks-now-monotonic`, `perf-hooks-time-origin-epoch`, `perf-hooks-mark-entry`, `perf-hooks-measure-between-marks`, `perf-hooks-measure-direct-values`, `perf-hooks-measure-both-forms-error`, `perf-hooks-measure-unknown-mark`, `perf-hooks-measure-negative-duration`, `perf-hooks-measure-null-options`, `perf-hooks-get-entries-order`, `perf-hooks-get-entries-by-name-type`, `perf-hooks-clear-marks`, `perf-hooks-clear-measures`, `perf-hooks-entries-copy`, `perf-hooks-mark-detail-text`, `perf-hooks-observer-marks`, `perf-hooks-observer-take-records`, `perf-hooks-observer-disconnect`, `perf-hooks-observer-invalid-types`, `perf-hooks-event-loop-utilization`, `perf-hooks-event-loop-utilization-interval`, `perf-hooks-event-loop-delay-stats-live`, `perf-hooks-event-loop-delay-enable-disable`, `perf-hooks-event-loop-delay-reset`, `perf-hooks-event-loop-delay-percentile-range`, `perf-hooks-no-import-side-effect`.
+
+
+### Construction boundary
+
+The handle inputs of factory-created classes belong to the private module
+`src/internal/perf_hooks-handles.ts`. Only this package can name them. The constructor
+transfers ownership without exposing a platform object.
