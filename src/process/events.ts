@@ -1,3 +1,4 @@
+import { isKnownSignal } from "./values";
 import { EventSubscription } from "../events";
 import {
     onInputError,
@@ -13,20 +14,6 @@ export function validateSignal(signal: string): void {
     if (!signalSupported(signal)) {
         throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
     }
-}
-
-function isKnownSignal(signal: string): boolean {
-    return signal === "SIGINT"
-        || signal === "SIGTERM"
-        || signal === "SIGKILL"
-        || signal === "SIGHUP"
-        || signal === "SIGQUIT"
-        || signal === "SIGUSR1"
-        || signal === "SIGUSR2"
-        || signal === "SIGBREAK"
-        || signal === "SIGWINCH"
-        || signal === "SIGSTOP"
-        || signal === "SIGCONT";
 }
 
 export function subscribeOutputError(
