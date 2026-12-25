@@ -1,4 +1,4 @@
-import type { TimeoutHandle, ImmediateHandle } from "./timers/handles";
+import type { TimeoutHandle, ImmediateHandle } from "./timers/tokens";
 
 declare function setTimeoutNative(callback: owned<() => void>, delay: uint32, repeat: boolean): TimeoutHandle;
 declare function setImmediateNative(callback: owned<() => void>): ImmediateHandle;

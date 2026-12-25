@@ -1,4 +1,6 @@
 {
+    "CancelHandle": { "category": "handle", "identity": true },
+    "IntervalHandle": { "category": "handle", "identity": true },
     "createCancel": {
         "fails": false,
         "reenters": false,
