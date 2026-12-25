@@ -1,6 +1,7 @@
 // Builds each case of contract/ as a package that has this library installed, runs it, and compares the output.
 //   node test/run.mjs [PART…]
 // TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
+import { processCases } from "./process.mjs";
 import { osCase } from "./os.mjs";
 import { pathCase } from "./paths.mjs";
 import { withDns } from "./dns.mjs";
@@ -16,7 +17,7 @@ const inventory = readdirSync(cases, { recursive: true }).filter(name => name.en
 
 const generatedPaths = ["path/many.ts", "path/windows.ts"];
 const os = "os/platform.ts";
-inventory.push(...generatedPaths, os);
+inventory.push(...generatedPaths, os, ...processCases.keys());
 const names = inventory.filter(name => !parts.length || parts.some(part => name.includes(part)));
 const driver = process.env.TSONIC_DRIVER;
 if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) throw new Error("Specify TSONIC_DRIVER and TSONIC_PROVIDER together");
@@ -85,7 +86,7 @@ async function check(name, folder, endpoint) {
         return withDns(address => check(name, folder, address));
     }
     mkdirSync(join(folder, "src"), { recursive: true });
-    const generated = name === os ? osCase() : generatedPaths.includes(name) ? pathCase(name === generatedPaths[1], folder) : null;
+    const generated = name === os ? osCase() : generatedPaths.includes(name) ? pathCase(name === generatedPaths[1], folder) : processCases.get(name);
     if (generated) writeFileSync(join(folder, "src/main.ts"), generated.source);
     else if (endpoint) {
         const program = readFileSync(join(cases, name), "utf8").replace("127.0.0.1:0", endpoint);
@@ -106,7 +107,8 @@ async function check(name, folder, endpoint) {
         return output + errors + "exit " + code;
     }
     const wanted = generated?.expected ?? readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
-    if (code !== 0) return output + errors + "exit " + code;
+    if (code !== (generated?.code ?? 0)) return output + errors + "exit " + code;
+    if (generated?.error && !errors.includes(generated.error)) return "expected " + generated.error + ", received " + errors;
     if (name === "process/handles.ts" && errors !== "independent diagnostic\n") {
         return "Expected diagnostic after ending a stderr wrapper, received " + JSON.stringify(errors);
     }
