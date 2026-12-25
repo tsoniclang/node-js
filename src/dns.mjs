@@ -1,23 +1,4 @@
-import {
-    lookup as nodeLookup,
-    lookupService as nodeLookupService,
-    resolve4 as nodeResolve4,
-    resolve6 as nodeResolve6,
-    resolveAny as nodeResolveAny,
-    resolveCaa as nodeResolveCaa,
-    resolveCname as nodeResolveCname,
-    resolveMx as nodeResolveMx,
-    resolveNaptr as nodeResolveNaptr,
-    resolveNs as nodeResolveNs,
-    resolvePtr as nodeResolvePtr,
-    resolveSoa as nodeResolveSoa,
-    resolveSrv as nodeResolveSrv,
-    resolveTlsa as nodeResolveTlsa,
-    resolveTxt as nodeResolveTxt,
-    reverse as nodeReverse,
-    setServers as nodeSetServers,
-    Resolver as NodeResolver
-} from "dns/promises";
+import dns from "dns/promises";
 
 export class NodeAnyRecord {}
 
@@ -73,7 +54,7 @@ function lookupOptions(family, hints, verbatim, order, all) {
 }
 
 function lookupNative(hostname, family, hints, verbatim, order, all) {
-    return task(() => nodeLookup(hostname, lookupOptions(family, hints, verbatim, order, all)));
+    return task(() => dns.lookup(hostname, lookupOptions(family, hints, verbatim, order, all)));
 }
 
 export function lookupOneNative(hostname, family, hints, verbatim, order) {
@@ -85,73 +66,78 @@ export function lookupAllNative(hostname, family, hints, verbatim, order) {
 }
 
 export function lookupServiceNative(address, port) {
-    return task(() => nodeLookupService(address, port));
+    return task(() => dns.lookupService(address, port));
 }
 
 export function resolve4Native(hostname) {
-    return task(() => nodeResolve4(hostname));
+    return task(() => dns.resolve4(hostname));
 }
 
 export function resolve6Native(hostname) {
-    return task(() => nodeResolve6(hostname));
+    return task(() => dns.resolve6(hostname));
 }
 
 export function resolveCnameNative(hostname) {
-    return task(() => nodeResolveCname(hostname));
+    return task(() => dns.resolveCname(hostname));
 }
 
 export function resolveCaaNative(hostname) {
-    return task(() => nodeResolveCaa(hostname));
+    return task(() => dns.resolveCaa(hostname));
 }
 
 export function resolveMxNative(hostname) {
-    return task(() => nodeResolveMx(hostname));
+    return task(() => dns.resolveMx(hostname));
 }
 
 export function resolveNaptrNative(hostname) {
-    return task(() => nodeResolveNaptr(hostname));
+    return task(() => dns.resolveNaptr(hostname));
 }
 
 export function resolveNsNative(hostname) {
-    return task(() => nodeResolveNs(hostname));
+    return task(() => dns.resolveNs(hostname));
 }
 
 export function resolvePtrNative(hostname) {
-    return task(() => nodeResolvePtr(hostname));
+    return task(() => dns.resolvePtr(hostname));
 }
 
 export function resolveSoaNative(hostname) {
-    return task(() => nodeResolveSoa(hostname));
+    return task(() => dns.resolveSoa(hostname));
 }
 
 export function resolveSrvNative(hostname) {
-    return task(() => nodeResolveSrv(hostname));
+    return task(() => dns.resolveSrv(hostname));
 }
 
 export function resolveTlsaNative(hostname) {
-    return task(() => nodeResolveTlsa(hostname).then(tlsaFieldsList));
+    return task(() => dns.resolveTlsa(hostname).then(tlsaFieldsList));
 }
 
 export function resolveTxtNative(hostname) {
-    return task(() => nodeResolveTxt(hostname));
+    return task(() => dns.resolveTxt(hostname));
 }
 
 export function resolveAnyNative(hostname) {
-    return task(() => nodeResolveAny(hostname));
+    return task(() => dns.resolveAny(hostname).then(anyRecords));
 }
 
 export function reverseNative(ip) {
-    return task(() => nodeReverse(ip));
+    return task(() => dns.reverse(ip));
+}
+
+// Node replaces the bound methods of this object when the default servers change.
+export function getServersNative() {
+    return dns.getServers();
 }
 
 export function setServersNative(servers) {
-    return sync(() => nodeSetServers(servers));
+    return sync(() => dns.setServers(servers));
 }
 
 export function createResolverNative(timeout, tries) {
     return sync(() => {
         if (timeout === null && tries === null) {
-            return new NodeResolver();
+            return new dns.Resolver();
         }
         const options = {};
         if (timeout !== null) {
@@ -160,7 +146,7 @@ export function createResolverNative(timeout, tries) {
         if (tries !== null) {
             options.tries = tries;
         }
-        return new NodeResolver(options);
+        return new dns.Resolver(options);
     });
 }
 
@@ -227,14 +213,20 @@ export function resolverResolveTxtNative(resolver, hostname) {
 }
 
 export function resolverResolveAnyNative(resolver, hostname) {
-    return task(() => resolver.resolveAny(hostname));
+    return task(() => resolver.resolveAny(hostname).then(anyRecords));
 }
 
 export function resolverReverseNative(resolver, ip) {
     return task(() => resolver.reverse(ip));
 }
 
+// A mixed reply containing TLSA can have holes and no type tag on the TLSA record.
+function anyRecords(records) {
+    return records.filter(record => record !== undefined);
+}
+
 export function anyRecordType(record) {
+    if (record.type === undefined && record.certUsage !== undefined) return "TLSA";
     return record.type;
 }
 
@@ -291,56 +283,10 @@ export function readAnyTxtRecord(record) {
     return { entries: record.entries.slice() };
 }
 
-function caaTag(record) {
-    if (typeof record.tag === "string") {
-        return record.tag;
-    }
-    if (typeof record.issue === "string") {
-        return "issue";
-    }
-    if (typeof record.issuewild === "string") {
-        return "issuewild";
-    }
-    if (typeof record.iodef === "string") {
-        return "iodef";
-    }
-    if (typeof record.contactemail === "string") {
-        return "contactemail";
-    }
-    if (typeof record.contactphone === "string") {
-        return "contactphone";
-    }
-    return "";
-}
-
-function caaValue(record) {
-    if (typeof record.value === "string") {
-        return record.value;
-    }
-    if (typeof record.issue === "string") {
-        return record.issue;
-    }
-    if (typeof record.issuewild === "string") {
-        return record.issuewild;
-    }
-    if (typeof record.iodef === "string") {
-        return record.iodef;
-    }
-    if (typeof record.contactemail === "string") {
-        return record.contactemail;
-    }
-    if (typeof record.contactphone === "string") {
-        return record.contactphone;
-    }
-    return "";
-}
-
 function caaFields(record) {
-    return {
-        critical: record.critical,
-        tag: caaTag(record),
-        value: caaValue(record)
-    };
+    // Node returns the value under the CAA property tag, including extension tags.
+    const tag = Object.keys(record).find(key => key !== "critical" && key !== "type");
+    return { critical: record.critical, tag, value: record[tag] };
 }
 export const readCaaRecord = caaFields;
 export const readAnyCaaRecord = caaFields;

@@ -1,4 +1,4 @@
-import { Worker, WorkerOptions, isMainThread, workerData } from "node:worker_threads";
+import { Worker, WorkerOptions, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { stdout } from "node:process";
 import { EventEmitter, once } from "node:events";
 import { text } from "node:stream/consumers";
@@ -7,6 +7,12 @@ export async function main(): Task<void> {
     if (!isMainThread()) {
         const data = workerData();
         if (!is<string>(data)) throw new Error("missing data");
+        const first = parentPort();
+        const second = parentPort();
+        if (first === null || second === null) throw new Error("missing parent");
+        first.close();
+        if (!second.isClosed()) throw new Error("aliases disagree");
+        second.close();
         stdout().write(data);
         return;
     }
