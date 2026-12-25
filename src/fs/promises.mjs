@@ -1,3 +1,4 @@
+import { coded } from "../internal/transport.mjs";
 import { statRecord, entryRecord } from "./from-node.mjs";
 import {
     chmod as nodeChmod,
@@ -84,14 +85,11 @@ export async function cpNative(
     preserveTimestamps,
     verbatimSymlinks
 ) {
-    await nodeCp(from, to, {
-        recursive: recursive,
-        dereference: dereference,
-        force: force,
-        errorOnExist: errorOnExist,
-        preserveTimestamps: preserveTimestamps,
-        verbatimSymlinks: verbatimSymlinks
-    });
+    try {
+        await nodeCp(from, to, { recursive, dereference, force, errorOnExist, preserveTimestamps, verbatimSymlinks });
+    } catch (error) {
+        throw coded(error);
+    }
 }
 
 export async function* directoryEntries(path) {

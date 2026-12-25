@@ -1,3 +1,4 @@
+import { coded } from "./internal/transport.mjs";
 import { statRecord, entryRecord } from "./fs/from-node.mjs";
 import {
     chmodSync,
@@ -69,14 +70,11 @@ export function cpNative(
     preserveTimestamps,
     verbatimSymlinks
 ) {
-    cpSync(from, to, {
-        recursive: recursive,
-        dereference: dereference,
-        force: force,
-        errorOnExist: errorOnExist,
-        preserveTimestamps: preserveTimestamps,
-        verbatimSymlinks: verbatimSymlinks
-    });
+    try {
+        cpSync(from, to, { recursive, dereference, force, errorOnExist, preserveTimestamps, verbatimSymlinks });
+    } catch (error) {
+        throw coded(error);
+    }
 }
 
 export function mkdirNative(path, recursive) {

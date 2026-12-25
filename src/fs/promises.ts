@@ -6,7 +6,6 @@ import {
     appendFile as nodeAppendFile,
     chown as nodeChown,
     copyFile as nodeCopyFile,
-    cp as nodeCp,
     lchown as nodeLchown,
     link as nodeLink,
     lstat as nodeLstat,
@@ -127,7 +126,7 @@ export async function copyFile(from: string, to: string): Task<void> {
 }
 
 export async function cp(from: string, to: string): Task<void> {
-    await nodeCp(from, to);
+    await cp(from, to, new CopyOptions());
 }
 
 export async function cp(from: string, to: string, options: CopyOptions): Task<void> {

@@ -63,6 +63,15 @@ export async function main(): Task<void> {
         await asyncHandle.close();
         stdout().write("async close idempotent\n");
 
+        const busy = await open(path, new OpenOptions("r+"));
+        const pendingRead = busy.read(0, 4);
+        const closing = busy.close();
+        const finishing = busy.close();
+        if (!busy.isClosed()) throw new Error("pending close admission");
+        await move(finishing);
+        await move(closing);
+        const result = await move(pendingRead);
+        if (result.count !== 4 || result[0] !== 97 || result[3] !== 100) throw new Error("pending read");
         const droppedHandle = await open(path, new OpenOptions("r+"));
         abandonClose(droppedHandle);
         if (!droppedHandle.isClosed()) throw new Error("dropped close state");

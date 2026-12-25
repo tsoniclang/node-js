@@ -24,5 +24,19 @@ export function main(): void {
     if (domainToASCII("café.test") !== "xn--caf-dma.test" || domainToUnicode("xn--caf-dma.test") !== "café.test") {
         throw new Error("IDNA");
     }
+    if (domainToASCII("xn--a.com") !== "xn--a.com" || domainToUnicode("xn--a.com") !== "xn--a.com") throw new Error("invalid ACE label");
+    if (domainToASCII("xn--a.ß.de") !== "" || domainToUnicode("xn--a.ß.de") !== "") throw new Error("mixed host");
+    if (domainToASCII("faß.de") !== "xn--fa-hia.de" || domainToUnicode("xn--fa-hia.de") !== "faß.de") throw new Error("sharp s");
+    if (domainToASCII("💡.com") !== "xn--ds8h.com" || domainToUnicode("xn--ds8h.com") !== "💡.com") throw new Error("emoji");
+    if (domainToASCII("127.1") !== "127.0.0.1" || domainToASCII("Example.COM/path") !== "example.com") throw new Error("host end");
+    const hostless = new URL("non-spec:/.//p?#");
+    const alias = hostless;
+    const live = alias.searchParams();
+    alias.setHref("data:text/plain,abc?a=1#f");
+    if (hostless.href() !== "data:text/plain,abc?a=1#f" || !live.has("a")) throw new Error("opaque alias");
+    hostless.setHref("non-spec:/.//p?#");
+    if (alias.href() !== "non-spec:/.//p?#" || live.has("a")) throw new Error("hostless alias");
+    live.append("x", "a b");
+    if (hostless.href() !== "non-spec:/.//p?x=a+b#") throw new Error("encoded query");
     stdout().write("ok\n");
 }

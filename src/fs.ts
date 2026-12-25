@@ -5,7 +5,6 @@ import {
     appendFileSync as nodeAppendFileSync,
     chownSync as nodeChownSync,
     copyFileSync as nodeCopyFileSync,
-    cpSync as nodeCpSync,
     existsSync as nodeExistsSync,
     globSync as nodeGlobSync,
     lchownSync as nodeLchownSync,
@@ -193,7 +192,7 @@ export function closeSync(file: FileHandle): void {
 
 export function copyFileSync(from: string, to: string): void { nodeCopyFileSync(from, to); }
 
-export function cpSync(from: string, to: string): void { nodeCpSync(from, to); }
+export function cpSync(from: string, to: string): void { cpSync(from, to, new CopyOptions()); }
 
 export function cpSync(from: string, to: string, options: CopyOptions): void {
     const recursive = options.recursive ?? false;
