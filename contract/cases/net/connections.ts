@@ -125,6 +125,9 @@ async function localPath(): Task<void> {
     }
     const first = await connectPath("echo.sock");
     if (first.remoteAddress() !== null || first.localAddress() !== null) throw new Error("unexpected TCP fields");
+    try { first.resetAndDestroy(); throw new Error("socket path accepted reset"); }
+    catch (error) { if (!error.message.startsWith("ERR_INVALID_HANDLE_TYPE:")) throw move(error); }
+    check(!first.isDestroyed(), "reset destroyed local socket");
     await first.write("path");
     const text = await first.readText();
     check((text ?? "") === "path", "local path");

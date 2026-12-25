@@ -35,5 +35,6 @@
     "guardConnections": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "emitServerError": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] },
     "emitSocketError": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] },
+    "resetSocket": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "destroySocket": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] }
 }

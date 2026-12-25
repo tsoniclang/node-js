@@ -58,6 +58,7 @@ declare function guardConnections(server: NodeServer): void;
 declare function emitServerError(server: NodeServer, error: Error): void;
 declare function emitSocketError(socket: NodeSocket, error: Error): void;
 declare function destroySocket(socket: NodeSocket): void;
+declare function resetSocket(socket: NodeSocket): void;
 
 export class Server {
     private readonly handle: ServerHandle;
@@ -240,11 +241,7 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
         if (socketIsDestroyed(native)) {
             return;
         }
-        try {
-            native.resetAndDestroy();
-        } catch {
-            destroySocket(native);
-        }
+        resetSocket(native);
     }
 
     pause(): void { this.reader.pause(); }

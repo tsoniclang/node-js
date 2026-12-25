@@ -112,9 +112,10 @@ async function check(name, folder, endpoint) {
     if (name.startsWith("child_process/")) copyFileSync(join(root, "test/support/echo.mjs"), join(folder, "echo.mjs"));
     if (name.startsWith("tls/") || name.startsWith("https/") || name.startsWith("http2/secure")) {
         // Ephemeral identity confined to this case's temporary directory.
+        const extra = name === "tls/tail.ts" ? [] : ["-addext", "subjectAltName=DNS:localhost"];
         const identity = await run(["openssl", "req", "-x509", "-newkey", "ec",
             "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
-            "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
+            "-subj", "/CN=localhost", ...extra,
             "-keyout", "loopback.key", "-out", "loopback.crt"], folder);
         if (!identity.ok) return "Cannot create local TLS test identity. " + identity.errors;
     }

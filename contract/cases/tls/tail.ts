@@ -18,6 +18,8 @@ export async function main(): Task<void> {
     options.ca = cert;
     const socket = await connect(options);
     try {
+        const peer = socket.getPeerCertificate();
+        if (peer === null || !peer.subjectAltName.isEmpty) throw new Error("unexpected alternative name");
         let text = "";
         while (true) {
             const piece = await socket.readText();

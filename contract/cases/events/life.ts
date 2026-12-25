@@ -1,4 +1,5 @@
 import { EventEmitter, on, EventSubscription } from "node:events";
+import { setImmediate } from "node:timers/promises";
 import { stdout } from "node:process";
 
 function subscribe(): EventSubscription {
@@ -28,6 +29,7 @@ export async function main(): Task<void> {
     emitter.emit("row", "a");
     emitter.emit("row", "b");
     const pending = gather(move(items));
+    await setImmediate();
     emitter.emit("row", "c");
     const text = await move(pending);
     if (text !== "abc") throw new Error("wrong rows");

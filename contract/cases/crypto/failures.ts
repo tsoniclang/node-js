@@ -108,6 +108,10 @@ function invalidText(): void {
     const data: uint8[] = [1];
     let signer = createSign("sha256");
     let verifier = createVerify("sha256");
+    try { signer.update("0", "hex"); throw new Error("sign accepted odd hex"); }
+    catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error); }
+    try { verifier.update("0", "hex"); throw new Error("verify accepted odd hex"); }
+    catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error); }
     try { createPublicKey("invalid"); throw new Error("accepted createPublicKey"); }
     catch (error) { if (!error.message.startsWith("ERR_OSSL_UNSUPPORTED:")) throw move(error); }
     try { signer.sign("invalid"); throw new Error("accepted signer.sign"); }

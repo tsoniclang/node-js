@@ -12,7 +12,7 @@ import { remoteSettings, onSessionGoaway, sendPing } from "../../src/http2/sessi
 import {
     additionalHeaders, closeStreamWithCode, respond, streamId, onStreamResponse
 } from "../../src/http2/streams.mjs";
-import { bindNative as bindDatagram, disconnectNative, peerFields, boundFields,
+import { bindNative as bindDatagram, onMessageNative, disconnectNative, peerFields, boundFields,
     sendNative, connectNative, closeSocket } from "../../src/dgram.mjs";
 import { onServerSessionError, onServerTimeout, waitConnectSession } from "../../src/http2.mjs";
 import { closeSession, guardSession, onSessionTimeout, onSessionError } from "../../src/http2/sessions.mjs";
@@ -333,4 +333,21 @@ try {
         session.destroy();
         await closeServer(target);
     }
+}
+
+{
+    const emitter = createSocket("udp4");
+    const heard = [];
+    const first = onMessageNative(emitter, data => {
+        heard.push("first " + data[0]);
+        second();
+    });
+    const second = onMessageNative(emitter, data => heard.push("second " + data[0]));
+    const info = { address: "127.0.0.1", family: "IPv4", port: 1, size: 1 };
+    emitter.emit("message", Uint8Array.of(1), info);
+    emitter.emit("message", Uint8Array.of(2), info);
+    first();
+    assert.deepEqual(heard, ["first 1", "second 1", "first 2"]);
+    assert.equal(emitter.listenerCount("message"), 0);
+    emitter.close();
 }

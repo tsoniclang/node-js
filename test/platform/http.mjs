@@ -122,7 +122,10 @@ socket.destroy();
             reply.resume();
             reply.once("end", () => resolve(reply.statusCode));
         }));
-        client.prependOnceListener("finish", () => client.emit("close"));
+        client.prependOnceListener("finish", () => {
+            assert.equal(client.listenerCount("close"), 0);
+            client.emit("close");
+        });
         await sendText(client, "", true);
         assert(client.writableFinished);
         assert.equal(await done, 200);

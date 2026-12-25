@@ -335,3 +335,7 @@ export function emitSocketError(socket, error) { socket.emit("error", coded(erro
 export function destroySocket(socket) {
     if (!socket.destroyed) socket.destroy();
 }
+export function resetSocket(socket) {
+    try { socket.resetAndDestroy(); }
+    catch (error) { throw coded(error); }
+}

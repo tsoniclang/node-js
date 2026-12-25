@@ -210,7 +210,7 @@ export class Socket {
     onMessage(
         handler: owned<(message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>>
     ): origins<EventSubscription, handler> {
-        const sink = messageSink(copy(this.state), this.socket, move(handler));
+        const sink = messageSink(this.socket, move(handler));
         const remove = onMessageNative(this.socket, move(sink));
         return new EventSubscription(move(remove));
     }
@@ -348,22 +348,12 @@ export class Socket {
 }
 
 function messageSink(
-    state: Shared<Mutex<SocketStatus>>,
     native: NodeDgramSocket,
     handler: owned<(message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>>
 ): origins<(message: Slice<uint8>, address: string, family: string, port: uint32, size: uint32) => void, handler> {
-    const capturedState = copy(state);
     const capturedNative = native;
     const callback = move(handler);
     return move((message: Slice<uint8>, address: string, family: string, port: uint32, size: uint32): void => {
-        let closed = false;
-        {
-            using guard = capturedState.value.lock();
-            closed = guard.value.closed;
-        }
-        if (closed) {
-            return;
-        }
         let payload: uint8[] = [];
         payload.reserve(message.count);
         for (let i: uint32 = 0; i < message.count; i += 1) {
