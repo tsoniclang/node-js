@@ -1,5 +1,5 @@
 import { EventSubscription } from "../events";
-import { FSWatcherHandle } from "../internal/fs-watch-handles";
+import { FSWatcherHandle } from "./watch-handles";
 import { WatchOptions } from "./options";
 import { WatchEvent } from "./stats";
 

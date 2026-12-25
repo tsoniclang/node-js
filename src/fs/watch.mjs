@@ -1,7 +1,7 @@
 import { watch } from "fs";
 import { watch as watchFiles } from "fs/promises";
 import { errorMonitor } from "events";
-import { coded, subscribe } from "../internal/transport.mjs";
+import { coded, subscribe } from "../events/transport.mjs";
 
 export function startWatchNative(path, persistent, recursive) {
     try {

@@ -3,7 +3,7 @@ import { EventSubscription } from "./events";
 import type { Readable } from "./stream/readable";
 import type { Writable } from "./stream/writable";
 import { StringDecoder } from "./string_decoder";
-import { readableFromNative, writableFromNative } from "./internal/stream";
+import { readableFromNative, writableFromNative } from "./stream/platform";
 import {
     ExecFileOptions,
     SpawnOptions,

@@ -1,7 +1,7 @@
 import type { WritableSink } from "../stream/contracts";
 import { isPrematureClose, destroyedMessage } from "../stream/state";
-import { observeTask } from "./transport";
-import { reportUncaught } from "./readline-platform";
+import { observeTask } from "../events/transport";
+import { reportUncaught } from "./platform";
 
 export class Delivery implements Copyable {
     readonly line: string | null;

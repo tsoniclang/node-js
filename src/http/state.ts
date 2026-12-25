@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "../http";
-import type { IncomingMessageHandle } from "../internal/http-handles";
-import { Wake } from "../internal/wake";
+import type { IncomingMessageHandle } from "./handles";
+import { Wake } from "../events/wake";
 
 export class ResponseHandlerEntry {
     readonly id: uint64;

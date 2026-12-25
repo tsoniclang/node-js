@@ -1,9 +1,9 @@
 import type { ReadableSource, WritableSink } from "../stream/contracts";
-import { Editor } from "./readline-platform";
-import { Reader, Writer } from "./readline-engine";
-import { InterfaceHandle } from "./readline-core";
+import { Editor } from "./platform";
+import { Reader, Writer } from "./engine";
+import { InterfaceHandle } from "./core";
 
-export { InterfaceHandle } from "./readline-core";
+export { InterfaceHandle } from "./core";
 
 export class ReadLineOptions {
     input: ReadableSource;

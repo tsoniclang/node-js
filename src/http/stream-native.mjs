@@ -1,5 +1,5 @@
 import { finished } from "stream/promises";
-import { coded, premature, writeFailure } from "../internal/transport.mjs";
+import { coded, premature, writeFailure } from "../events/transport.mjs";
 import { abortError } from "./base-native.mjs";
 
 function send(stream, data, end) {

@@ -1,4 +1,4 @@
-import { validateEnvironmentName, validateEnvironmentValue } from "../process/values";
+import { validateEnvironmentName, validateEnvironmentValue } from "./values";
 
 export type EnvironmentEntry = { name: string, value: string };
 

@@ -1,5 +1,5 @@
-import { Wake } from "../internal/wake";
-import { TransformEndpoint } from "./endpoint";
+import { Wake } from "../../events/wake";
+import { TransformEndpoint } from "../endpoint";
 import {
     appendWakes,
     busyReadMessage,
@@ -9,7 +9,7 @@ import {
     wakeAll,
     WaitTicket,
     writeAfterEndMessage
-} from "./state";
+} from "../state";
 import {
     currentErrorText,
     failTransform,
@@ -18,7 +18,7 @@ import {
     waitForSpace,
     waitForTurn,
     waitWriteDone
-} from "./transform-support";
+} from "./state";
 
 export class TransformEngine implements TransformEndpoint {
     private readonly state: Shared<Mutex<TransformState>>;

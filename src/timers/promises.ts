@@ -1,5 +1,5 @@
-import { checkTimeoutRange } from "../internal/timers-handles";
-import type { CancelHandle, IntervalHandle } from "../internal/timers-handles";
+import { checkTimeoutRange } from "./handles";
+import type { CancelHandle, IntervalHandle } from "./handles";
 
 declare function createCancel(): CancelHandle;
 declare function cancel(handle: CancelHandle): void;

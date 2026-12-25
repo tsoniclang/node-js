@@ -1,6 +1,6 @@
 import { EventSubscription } from "../events";
 import { Headers } from "../http/headers";
-import { SessionPlatform, StreamPlatform, destroySession, setSessionTimeout } from "../internal/http2-handles";
+import { SessionPlatform, StreamPlatform, destroySession, setSessionTimeout } from "./handles";
 import { snapshotRequestHeaders } from "./headers";
 import { ClientSessionRequestOptions, Settings, SettingsSnapshot, settingsOf } from "./options";
 import { ClientHttp2Stream } from "./streams";

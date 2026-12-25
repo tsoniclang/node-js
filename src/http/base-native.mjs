@@ -1,4 +1,4 @@
-export { coded, premature, writeFailure, subscribe } from "../internal/transport.mjs";
+export { coded, premature, writeFailure, subscribe } from "../events/transport.mjs";
 
 export function abortError() {
     return new Error("ECONNRESET: The request was aborted");

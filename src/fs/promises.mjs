@@ -1,4 +1,4 @@
-import { coded } from "../internal/transport.mjs";
+import { coded } from "../events/transport.mjs";
 import { statRecord, entryRecord } from "./from-node.mjs";
 import {
     chmod as nodeChmod,

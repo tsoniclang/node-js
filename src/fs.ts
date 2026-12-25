@@ -36,7 +36,7 @@ import {
     type StatFsRecord,
     type StatRecord
 } from "./fs/from-node";
-import { FileHandleHandle } from "./internal/fs-handles";
+import { FileHandleHandle } from "./fs/handles";
 import {
     CopyOptions,
     GlobOptions,

@@ -1,5 +1,5 @@
-import { statRecord } from "../fs/from-node.mjs";
-import { coded } from "./transport.mjs";
+import { statRecord } from "./from-node.mjs";
+import { coded } from "../events/transport.mjs";
 import {
     close as nodeClose,
     closeSync as nodeCloseSync,

@@ -2,8 +2,8 @@ import { timingSafeEqual as nodeTimingSafeEqual } from "crypto";
 import { getCiphers as nodeGetCiphers } from "crypto";
 import { getHashes as nodeGetHashes } from "crypto";
 import { randomInt as nodeRandomInt } from "crypto";
-import { normalizeEncoding } from "./internal/encoding";
-import { KeyInput } from "./internal/crypto-handles";
+import { normalizeEncoding } from "./buffer/encoding";
+import { KeyInput } from "./crypto/handles";
 import { hash as nodeHash } from "crypto";
 import { randomBytes as nodeRandomBytes } from "crypto";
 import { randomUUID as nodeRandomUUID } from "crypto";
@@ -15,7 +15,7 @@ import type {
     SignHandle,
     VerifyHandle,
     KeyObjectHandle
-} from "./internal/crypto-handles";
+} from "./crypto/handles";
 
 type KeyPairRecord = {
     publicKey: string,

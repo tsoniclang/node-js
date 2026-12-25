@@ -1,4 +1,4 @@
-import { globalAgentInstance, methodsNative, statusCodesNative } from "./internal/http-handles";
+import { globalAgentInstance, methodsNative, statusCodesNative } from "./http/handles";
 import { validateHeaderNameStrict, validateHeaderValueText } from "./http/headers";
 
 export declare class AgentOptions implements ImplicitlyCopyable {

@@ -1,9 +1,9 @@
-import { observeTask } from "./internal/transport";
+import { observeTask } from "./events/transport";
 import { EventSubscription } from "./events";
 import { Headers, HeaderSnapshot } from "./http/headers";
 import { AddressInfo } from "./net";
 import { checkPort } from "./net/addresses";
-import { ServerPlatform, ServerHandle, SessionPlatform, StreamPlatform, destroySession, destroyStream, setServerTimeout } from "./internal/http2-handles";
+import { ServerPlatform, ServerHandle, SessionPlatform, StreamPlatform, destroySession, destroyStream, setServerTimeout } from "./http2/handles";
 import {
     ClientSessionOptions,
     SecureServerOptions,

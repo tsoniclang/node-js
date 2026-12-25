@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream } from "fs";
-import { coded } from "../internal/transport.mjs";
+import { coded } from "../events/transport.mjs";
 
 function open(create, path, options) {
     const config = { flags: options.flags };

@@ -1,4 +1,4 @@
-import { coded, premature, writeFailure, subscribe } from "./internal/transport.mjs";
+import { coded, premature, writeFailure, subscribe } from "./events/transport.mjs";
 import { createServer as nodeCreateServer, connect as nodeConnect } from "net";
 import { finished as nodeFinished } from "stream/promises";
 

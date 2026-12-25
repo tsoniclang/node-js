@@ -1,4 +1,4 @@
-import { coded } from "./internal/transport.mjs";
+import { coded } from "./events/transport.mjs";
 
 function dimension(value) {
     return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;

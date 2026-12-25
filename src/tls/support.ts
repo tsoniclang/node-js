@@ -3,7 +3,7 @@ import {
     NativePort,
     StreamReader,
     closeNative
-} from "../internal/stream";
+} from "../stream/platform";
 
 export function addressInfoOf(
     text: string | null,

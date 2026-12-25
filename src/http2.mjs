@@ -3,9 +3,9 @@ import {
     createSecureServer as nodeCreateSecureServer,
     connect as nodeConnect
 } from "http2";
-import { coded, premature, subscribe } from "./internal/transport.mjs";
+import { coded, premature, subscribe } from "./events/transport.mjs";
 import { headersToArrays } from "./http/base-native.mjs";
-import { buildServerOptions, buildContextOptions } from "./internal/tls-options.mjs";
+import { buildServerOptions, buildContextOptions } from "./tls/context.mjs";
 import { waitListening as waitNetListening } from "./net.mjs";
 
 export {

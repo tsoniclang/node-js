@@ -4,7 +4,7 @@ import type {
 } from "tls";
 import {
     NativePort, NativeStream, StreamReader, adoptNative, closeNative, endNative, writeNative
-} from "./internal/stream";
+} from "./stream/platform";
 import { EventSubscription } from "./events";
 import type {
     ReadableSource, WritableSink, StreamStage, StreamCompletion
@@ -12,7 +12,7 @@ import type {
 import { AddressInfo } from "./net";
 import { checkPort } from "./net/addresses";
 import { isIP } from "./net/ip";
-import { SecureContextHandle, ServerHandle, TLSSocketHandle } from "./internal/tls-handles";
+import { SecureContextHandle, ServerHandle, TLSSocketHandle } from "./tls/handles";
 import {
     ConnectOptions, PeerCertificate, SecureContextOptions, ServerOptions,
     validateConnectOptions, validateSecureContextOptions, validateServerOptions, validateTicketKeys
@@ -104,7 +104,7 @@ declare function onSocketTimeout(socket: NodeTLSSocket, sink: owned<() => void>)
 declare function onSocketDrain(socket: NodeTLSSocket, sink: owned<() => void>): origins<() => void, sink>;
 declare function onSocketError(socket: NodeTLSSocket, sink: owned<(error: Error) => void>): origins<() => void, sink>;
 declare function onSocketClose(socket: NodeTLSSocket, sink: owned<(hadError: boolean) => void>): origins<() => void, sink>;
-import { observeTask } from "./internal/transport";
+import { observeTask } from "./events/transport";
 declare function emitServerError(server: NodeServer, error: Error): void;
 declare function emitSocketError(socket: NodeTLSSocket, error: Error): void;
 declare function destroySocket(socket: NodeTLSSocket): void;

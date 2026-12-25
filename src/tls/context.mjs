@@ -1,5 +1,5 @@
 import { Buffer } from "buffer";
-import { coded } from "./transport.mjs";
+import { coded } from "../events/transport.mjs";
 
 function copyPfx(pfx) {
     if (pfx === null || pfx === undefined) return null;

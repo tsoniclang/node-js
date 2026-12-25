@@ -8,7 +8,7 @@ import {
     closeNative,
     writeNative,
     readableFromBorrowedNative
-} from "../internal/stream";
+} from "../stream/platform";
 import {
     ReadStreamHandle,
     stdoutStream,

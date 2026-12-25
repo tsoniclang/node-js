@@ -1,4 +1,4 @@
-import { coded } from "./internal/transport.mjs";
+import { coded } from "./events/transport.mjs";
 import { fileURLToPath as nodeFileURLToPath, format as nodeFormat, parse as nodeParse } from "url";
 
 function queryRecords(query) {

@@ -1,6 +1,6 @@
-import type { EnvironmentEntry } from "../internal/environment";
+import type { EnvironmentEntry } from "../process/environment";
 import type { ChildProcess as NodeChildProcess } from "child_process";
-import type { NativeStream } from "../internal/stream";
+import type { NativeStream } from "../stream/platform";
 
 export declare class ChildCompletion implements ImplicitlyCopyable {
 }

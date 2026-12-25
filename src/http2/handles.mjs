@@ -1,4 +1,4 @@
-export { ServerHandle } from "./net-handles.mjs";
+export { ServerHandle } from "../net/handles.mjs";
 
 function setTimeoutOn(target, milliseconds) {
     target.setTimeout(milliseconds);

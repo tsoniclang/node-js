@@ -37,7 +37,7 @@ import {
     StatOptions,
     Stats
 } from "../fs";
-import { FileHandleHandle, FileOpenGuard } from "../internal/fs-handles";
+import { FileHandleHandle, FileOpenGuard } from "./handles";
 import {
     toDirent,
     toStatFs,

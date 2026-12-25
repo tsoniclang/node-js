@@ -1,7 +1,7 @@
 import { once, on } from "../events";
-import { Delivery } from "./readline-state";
-import { Reader, CLOSE_MESSAGE, pump } from "./readline-engine";
-import { invokeLater } from "./readline-platform";
+import { Delivery } from "./state";
+import { Reader, CLOSE_MESSAGE, pump } from "./engine";
+import { invokeLater } from "./platform";
 
 class InputTask {
     current: Task<void> | null;

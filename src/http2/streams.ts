@@ -14,10 +14,10 @@ import {
     closeNative,
     endNative,
     writeNative
-} from "../internal/stream";
-import { StreamPlatform } from "../internal/http2-handles";
+} from "../stream/platform";
+import { StreamPlatform } from "./handles";
 import { StringDecoder } from "../string_decoder";
-import { Wake } from "../internal/wake";
+import { Wake } from "../events/wake";
 import { chooseError, wakeAll } from "../stream/state";
 import { snapshotResponseHeaders, snapshotTrailerHeaders } from "./headers";
 import { StreamResponseState } from "./state";

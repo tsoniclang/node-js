@@ -1,5 +1,5 @@
 import { EventSubscription } from "./events";
-import { readableFromBorrowedNative, writableFromBorrowedNative } from "./internal/stream";
+import { readableFromBorrowedNative, writableFromBorrowedNative } from "./stream/platform";
 import type { Readable, Writable } from "./stream";
 import type {
     BroadcastChannelHandle,

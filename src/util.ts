@@ -1,4 +1,4 @@
-import type { EnvironmentEntry } from "./internal/environment";
+import type { EnvironmentEntry } from "./process/environment";
 import { stripVTControlCharacters as stripVTText } from "util";
 import {
     FormatOptions,

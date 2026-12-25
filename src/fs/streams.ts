@@ -1,4 +1,4 @@
-import { NativeStream, readableFromNative, writableFromNative } from "../internal/stream";
+import { NativeStream, readableFromNative, writableFromNative } from "../stream/platform";
 import type { Readable, Writable } from "../stream";
 import { StreamOptions, WriteStreamOptions, validatePosition } from "./options";
 

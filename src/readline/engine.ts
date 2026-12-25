@@ -1,9 +1,9 @@
 import type { ReadableSource } from "../stream/contracts";
 import { EventEmitter } from "../events";
-import { Delivery, Writer, send } from "./readline-state";
-import { Editor } from "./readline-platform";
+import { Delivery, Writer, send } from "./state";
+import { Editor } from "./platform";
 
-export { Writer } from "./readline-state";
+export { Writer } from "./state";
 
 export const CLOSE_MESSAGE: string = "ERR_USE_AFTER_CLOSE: readline was closed";
 

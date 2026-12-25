@@ -1,4 +1,4 @@
-import { coded, subscribe } from "../internal/transport.mjs";
+import { coded, subscribe } from "../events/transport.mjs";
 import { headerObject, headersToArrays } from "../http/base-native.mjs";
 export { finishedSocket as finishedStream } from "../net.mjs";
 

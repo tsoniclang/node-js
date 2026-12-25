@@ -1,4 +1,4 @@
-import { observeTask } from "../internal/transport";
+import { observeTask } from "../events/transport";
 import type {
     Server as NodeServer,
     IncomingMessage as NodeIncomingMessage,
@@ -42,7 +42,7 @@ import {
     onListening,
     onServerTimeout,
     onServerClose
-} from "../internal/http-handles";
+} from "./handles";
 
 export class Server {
     private readonly handle: ServerHandle;

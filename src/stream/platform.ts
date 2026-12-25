@@ -1,8 +1,8 @@
-import { Readable } from "../stream/readable";
-import { Writable } from "../stream/writable";
-import { Duplex } from "../stream/duplex";
-import { Transform } from "../stream/transform";
-import { ReadableSource, WritableSink } from "../stream/contracts";
+import { Readable } from "./readable";
+import { Writable } from "./writable";
+import { Duplex } from "./duplex";
+import { Transform } from "./transform/stage";
+import { ReadableSource, WritableSink } from "./contracts";
 
 declare class NativeStream implements ImplicitlyCopyable {
 }

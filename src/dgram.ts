@@ -1,10 +1,10 @@
-import { observeTask } from "./internal/transport";
+import { observeTask } from "./events/transport";
 import { Buffer } from "./buffer";
 import type { Socket as NodeDgramSocket } from "dgram";
 import { AddressInfo, checkPort } from "./net/addresses";
 import { EventSubscription } from "./events";
-import { SocketHandle } from "./internal/dgram-handles";
-import { Wake } from "./internal/wake";
+import { SocketHandle } from "./dgram/handles";
+import { Wake } from "./events/wake";
 import {
     RemoteInfo,
     SocketOptions,

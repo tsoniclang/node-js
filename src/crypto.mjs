@@ -22,7 +22,7 @@ import {
     randomFillSync as nodeRandomFillSync,
     randomFill as nodeRandomFill,
 } from "crypto";
-import { coded } from "./internal/transport.mjs";
+import { coded } from "./events/transport.mjs";
 
 function bytesOf(value) {
     return new Uint8Array(value.buffer ?? value, value.byteOffset, value.byteLength);

@@ -1,4 +1,4 @@
-import type { NativeStream } from "../internal/stream";
+import type { NativeStream } from "../stream/platform";
 
 export type MemoryUsageSnapshot = {
     rss: float64,

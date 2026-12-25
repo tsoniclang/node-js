@@ -8,9 +8,9 @@ import {
     DEFAULT_MAX_VERSION as nodeDefaultMaxVersion
 } from "tls";
 import { Buffer } from "buffer";
-import { coded, premature, subscribe } from "./internal/transport.mjs";
+import { coded, premature, subscribe } from "./events/transport.mjs";
 
-import { buildServerOptions, buildConnectOptions, buildContextOptions } from "./internal/tls-options.mjs";
+import { buildServerOptions, buildConnectOptions, buildContextOptions } from "./tls/context.mjs";
 
 export function createServerNode(
     key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion,

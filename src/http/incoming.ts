@@ -1,7 +1,7 @@
 import type { IncomingMessage as NodeIncomingMessage } from "http";
 import { EventSubscription } from "../events";
 import type { ReadableSource, StreamCompletion } from "../stream/contracts";
-import { StreamReader } from "../internal/stream";
+import { StreamReader } from "../stream/platform";
 import { Headers } from "./headers";
 import {
     IncomingMessageHandle,
@@ -14,7 +14,7 @@ import {
     onMessageTimeout,
     onMessageError,
     onMessageClose
-} from "../internal/http-handles";
+} from "./handles";
 
 function readHeaders(native: NodeIncomingMessage, trailers: boolean): Headers {
     let result = new Headers();

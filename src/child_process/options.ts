@@ -1,4 +1,4 @@
-import { environmentSnapshot } from "../internal/environment";
+import { environmentSnapshot } from "../process/environment";
 import { validateSignal } from "../process/events";
 import type { NativeOptions } from "./native";
 

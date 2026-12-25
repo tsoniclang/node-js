@@ -1,7 +1,7 @@
 import type { ReadableSource, WritableSink } from "./stream/contracts";
-import { InterfaceHandle, ReadLineOptions, createReadlineHandle } from "./internal/readline-handles";
+import { InterfaceHandle, ReadLineOptions, createReadlineHandle } from "./readline/handles";
 
-export { ReadLineOptions } from "./internal/readline-handles";
+export { ReadLineOptions } from "./readline/handles";
 
 export class Interface {
     private readonly handle: InterfaceHandle;

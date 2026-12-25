@@ -1,0 +1,14 @@
+export { globalAgentInstance } from "./agent-native.mjs";
+export * from "./messages-native.mjs";
+export * from "./events-native.mjs";
+export * from "./stream-native.mjs";
+
+export { ServerHandle } from "../net/handles.mjs";
+
+export function messageStream(message) {
+    return message;
+}
+
+export function duplexStream(socket) {
+    return socket;
+}

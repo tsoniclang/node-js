@@ -1,6 +1,6 @@
 import { StringDecoder } from "string_decoder";
 
-export { ServerHandle } from "./net-handles.mjs";
+export { ServerHandle } from "../net/handles.mjs";
 
 export class TLSSocketHandle {
     #socket;

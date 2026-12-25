@@ -1,4 +1,4 @@
-import { checkTimeoutRange, TimeoutHandle, ImmediateHandle } from "./internal/timers-handles";
+import { checkTimeoutRange, TimeoutHandle, ImmediateHandle } from "./timers/handles";
 
 declare function setTimeoutNative(callback: owned<() => void>, delay: uint32, repeat: boolean): TimeoutHandle;
 declare function setImmediateNative(callback: owned<() => void>): ImmediateHandle;

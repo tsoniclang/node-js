@@ -1,4 +1,4 @@
-import { observeTask } from "./internal/transport";
+import { observeTask } from "./events/transport";
 import {
     getDefaultAutoSelectFamily as nodeGetDefaultAutoSelectFamily,
     setDefaultAutoSelectFamily as nodeSetDefaultAutoSelectFamily,
@@ -6,7 +6,7 @@ import {
     setDefaultAutoSelectFamilyAttemptTimeout as nodeSetDefaultAutoSelectFamilyAttemptTimeout
 } from "net";
 import type { Server as NodeServer, Socket as NodeSocket } from "net";
-import { NativeStream, StreamReader, adoptNative } from "./internal/stream";
+import { NativeStream, StreamReader, adoptNative } from "./stream/platform";
 import { EventSubscription } from "./events";
 import type {
     ReadableSource,
@@ -14,7 +14,7 @@ import type {
     StreamStage,
     StreamCompletion
 } from "./stream/contracts";
-import { ServerHandle, SocketHandle } from "./internal/net-handles";
+import { ServerHandle, SocketHandle } from "./net/handles";
 import { AddressInfo, ConnectOptions, ServerOptions, checkPort } from "./net/addresses";
 
 export { AddressInfo, SocketAddress, ConnectOptions, ServerOptions } from "./net/addresses";

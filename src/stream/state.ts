@@ -1,4 +1,4 @@
-import { Wake } from "../internal/wake";
+import { Wake } from "../events/wake";
 
 export function prematureCloseMessage(): string {
     return "ERR_STREAM_PREMATURE_CLOSE: Premature close";

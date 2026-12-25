@@ -1,6 +1,6 @@
 import { StringDecoder } from "string_decoder";
 import { constants as osConstants } from "os";
-import { coded } from "../internal/transport.mjs";
+import { coded } from "../events/transport.mjs";
 export {
     onOutputResize, stderrColumns, stderrIsTTY, stderrRows, stdinIsTTY,
     stdoutColumns, stdoutIsTTY, stdoutRows, writeError, writeOut

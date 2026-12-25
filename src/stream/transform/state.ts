@@ -1,4 +1,4 @@
-import { Wake } from "../internal/wake";
+import { Wake } from "../../events/wake";
 import {
     appendWakes,
     ByteQueue,
@@ -7,7 +7,7 @@ import {
     SerialGate,
     WaiterSet,
     WaitTicket
-} from "./state";
+} from "../state";
 
 type ChunkTransform = (chunk: owned<uint8[]>) => Task<uint8[]>;
 type FlushCallback = (() => Task<uint8[]>) | null;

@@ -1,4 +1,4 @@
-import { Wake } from "../internal/wake";
+import { Wake } from "../events/wake";
 import { Completion } from "./completion";
 import { StreamCompletion, WritableSink } from "./contracts";
 import { WritableEndpoint } from "./endpoint";

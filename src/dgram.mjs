@@ -1,4 +1,4 @@
-import { coded, subscribe } from "./internal/transport.mjs";
+import { coded, subscribe } from "./events/transport.mjs";
 import { createSocket as nodeCreateSocket } from "dgram";
 
 function remoteRecord(socket) {

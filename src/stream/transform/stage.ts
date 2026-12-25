@@ -1,15 +1,15 @@
-import { getDefaultHighWaterMark } from "../stream";
+import { getDefaultHighWaterMark } from "../../stream";
 import {
     ReadableSource,
     StreamCompletion,
     StreamStage,
     WritableSink
-} from "./contracts";
-import { Duplex } from "./duplex";
-import { TransformEndpoint } from "./endpoint";
-import { TransformEngine } from "./transform-core";
-import { TransformDefinition } from "./transform-support";
-import { valuesOf } from "./values";
+} from "../contracts";
+import { Duplex } from "../duplex";
+import { TransformEndpoint } from "../endpoint";
+import { TransformEngine } from "./core";
+import { TransformDefinition } from "./state";
+import { valuesOf } from "../values";
 
 class DuplexEndpoint implements TransformEndpoint {
     private readonly duplex: Duplex;

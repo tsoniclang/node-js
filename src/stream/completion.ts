@@ -1,4 +1,4 @@
-import { Wake } from "../internal/wake";
+import { Wake } from "../events/wake";
 import { chooseError, wakeAll, WaiterSet, WaitTicket } from "./state";
 
 class CompletionState {

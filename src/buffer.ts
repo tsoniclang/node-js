@@ -1,4 +1,4 @@
-import { normalizeEncoding } from "./internal/encoding";
+import { normalizeEncoding } from "./buffer/encoding";
 declare function byteLengthText(text: string, encoding: string): uint32;
 declare function encodeText(text: string, encoding: string): uint8[];
 declare function transcodeBytes(source: Slice<uint8>, from: string, to: string): uint8[];

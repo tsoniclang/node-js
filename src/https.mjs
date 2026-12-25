@@ -4,9 +4,9 @@ import {
     globalAgent as nodeGlobalAgent,
     request as nodeRequest
 } from "https";
-import { coded } from "./internal/transport.mjs";
+import { coded } from "./events/transport.mjs";
 import { headerObject } from "./http/base-native.mjs";
-import { buildServerOptions, buildConnectOptions, buildContextOptions } from "./internal/tls-options.mjs";
+import { buildServerOptions, buildConnectOptions, buildContextOptions } from "./tls/context.mjs";
 export { setSecureContextNode, setTicketKeysNode, getTicketKeysNode, onSecureConnection } from "./tls.mjs";
 
 export function createAgent(

@@ -1,4 +1,4 @@
-import { environmentSnapshot } from "../internal/environment";
+import { environmentSnapshot } from "../process/environment";
 import type { WorkerCreateOptions, WorkerLimits } from "./native";
 
 export class ResourceLimits {

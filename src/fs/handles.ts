@@ -1,4 +1,4 @@
-import type { StatRecord } from "../fs/from-node";
+import type { StatRecord } from "./from-node";
 
 export declare class FileOpenGuard implements ImplicitlyCopyable {
     private constructor();

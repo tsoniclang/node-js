@@ -1,5 +1,5 @@
 import { emitWarning } from "process";
-import { Wake } from "./internal/wake";
+import { Wake } from "./events/wake";
 
 class QueueState<T extends Copyable> {
     private incoming: T[];

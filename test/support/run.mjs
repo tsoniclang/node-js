@@ -1,5 +1,5 @@
 // Builds each case of contract/ as a package that has this library installed, runs it, and compares the output.
-//   node test/run.mjs [PART…]
+//   node test/support/run.mjs [PART…]
 // TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
 import { processCases } from "./process.mjs";
 import { osCase } from "./os.mjs";
@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), ".."), cases = join(root, "contract/cases"), parts = process.argv.slice(2);
+const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), cases = join(root, "contract/cases"), parts = process.argv.slice(2);
 const { name: library } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const command = process.env.TSONIC_JS === undefined ? ["tsonic-js"] : [process.execPath, resolve(process.env.TSONIC_JS)];
 const inventory = readdirSync(cases, { recursive: true }).filter(name => name.endsWith(".ts")).sort();
@@ -93,8 +93,8 @@ async function check(name, folder, endpoint) {
         const program = readFileSync(join(cases, name), "utf8").replace("127.0.0.1:0", endpoint);
         writeFileSync(join(folder, "src/main.ts"), program);
     } else copyFileSync(join(cases, name), join(folder, "src/main.ts"));
-    if (name.startsWith("child/")) copyFileSync(join(root, "test/echo.mjs"), join(folder, "echo.mjs"));
-    if (name.startsWith("net/tls-") || name.startsWith("net/https-") || name.startsWith("net/http2-secure")) {
+    if (name.startsWith("child_process/")) copyFileSync(join(root, "test/support/echo.mjs"), join(folder, "echo.mjs"));
+    if (name.startsWith("tls/") || name.startsWith("https/") || name.startsWith("http2/secure")) {
         // Ephemeral identity confined to this case's temporary directory.
         const identity = await run(["openssl", "req", "-x509", "-newkey", "ec",
             "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
@@ -161,6 +161,6 @@ process.exitCode = failed.length === 0 && names.length > 0 ? 0 : 1;
 if (clients && process.exitCode === 0) {
     const reader = resolve(process.env.TSONIC_USES ?? join(root, "../tsonic-js/test/support/uses.mjs"));
     const { collectUses } = await import(pathToFileURL(reader));
-    const { checkUses } = await import("./scope.mjs");
+    const { checkUses } = await import("../contract/scope.mjs");
     checkUses(collectUses(root, clients));
 }

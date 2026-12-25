@@ -1,4 +1,4 @@
-import { observeTask } from "../internal/transport";
+import { observeTask } from "../events/transport";
 import type {
     ClientRequest as NodeClientRequest,
     IncomingMessage as NodeIncomingMessage
@@ -12,7 +12,7 @@ import type { RequestOptions } from "./options";
 import { RequestState, ResponseWait, cancelResponseWait, ResponseHandlerEntry, removeResponseHandler } from "./state";
 import { IncomingMessage } from "./incoming";
 import { duplexFromNative } from "./upgrade";
-import { Wake } from "../internal/wake";
+import { Wake } from "../events/wake";
 import {
     applyHeaderValue,
     applyHeaderValues,
@@ -43,7 +43,7 @@ import {
     onRequestAbort,
     onRequestError,
     onRequestClose
-} from "../internal/http-handles";
+} from "./handles";
 
 export class ClientRequest implements WritableSink, StreamCompletion {
     private readonly handle: ClientRequestHandle;

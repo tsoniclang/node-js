@@ -1,5 +1,5 @@
 import { execFile, spawn, spawnSync } from "child_process";
-import { coded, subscribe } from "./internal/transport.mjs";
+import { coded, subscribe } from "./events/transport.mjs";
 
 function argumentsOf({ data, start, count }) {
     return start === 0 && count === data.length ? data : data.slice(start, start + count);
