@@ -5,24 +5,11 @@ import { finished as nodeFinished } from "stream/promises";
 export function createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay) {
     try {
         const options = {};
-        let hasOption = false;
-        if (allowHalfOpen !== null) {
-            options.allowHalfOpen = allowHalfOpen;
-            hasOption = true;
-        }
-        if (pauseOnConnect !== null) {
-            options.pauseOnConnect = pauseOnConnect;
-            hasOption = true;
-        }
-        if (keepAlive !== null) {
-            options.keepAlive = keepAlive;
-            hasOption = true;
-        }
-        if (keepAliveInitialDelay !== null) {
-            options.keepAliveInitialDelay = keepAliveInitialDelay;
-            hasOption = true;
-        }
-        return hasOption ? nodeCreateServer(options) : nodeCreateServer();
+        if (allowHalfOpen !== null) options.allowHalfOpen = allowHalfOpen;
+        if (pauseOnConnect !== null) options.pauseOnConnect = pauseOnConnect;
+        if (keepAlive !== null) options.keepAlive = keepAlive;
+        if (keepAliveInitialDelay !== null) options.keepAliveInitialDelay = keepAliveInitialDelay;
+        return nodeCreateServer(options);
     } catch (error) {
         throw coded(error);
     }
@@ -195,46 +182,36 @@ export function getConnectionsNative(server) {
 }
 
 export function serverMaxConnections(server) {
-    const value = server.maxConnections;
-    return typeof value === "number" && Number.isFinite(value) ? value : 0;
+    return server.maxConnections ?? 0;
 }
 
 export function setServerMaxConnections(server, value) {
-    try {
-        server.maxConnections = value;
-    } catch (error) {
-        throw coded(error);
-    }
+    server.maxConnections = value;
 }
 
-export function serverAddressText(server) {
+export function serverAddressFields(server) {
     const address = server.address();
-    if (address === null || address === undefined) return null;
-    if (typeof address === "string") return address;
-    return typeof address.address === "string" ? address.address : null;
+    return typeof address === "string" ? { address, family: "", port: 0 } : address;
 }
-export function serverAddressFamily(server) {
-    const address = server.address();
-    if (address === null || address === undefined || typeof address === "string") return null;
-    return typeof address.family === "string" ? address.family : null;
+
+export function socketRemoteFields(socket) {
+    const address = socket.remoteAddress;
+    if (address === undefined) return null;
+    return { address, family: socket.remoteFamily, port: socket.remotePort };
 }
-export function serverAddressPort(server) {
-    const address = server.address();
-    if (address === null || address === undefined || typeof address === "string") return null;
-    return typeof address.port === "number" ? address.port : null;
+
+export function socketLocalFields(socket) {
+    const address = socket.localAddress;
+    if (address === undefined) return null;
+    return { address, family: socket.localFamily, port: socket.localPort };
 }
-export function socketRemoteText(socket) { return typeof socket.remoteAddress === "string" ? socket.remoteAddress : null; }
-export function socketRemoteFamily(socket) { return typeof socket.remoteFamily === "string" ? socket.remoteFamily : null; }
-export function socketRemotePort(socket) { return typeof socket.remotePort === "number" ? socket.remotePort : null; }
-export function socketLocalText(socket) { return typeof socket.localAddress === "string" ? socket.localAddress : null; }
-export function socketLocalFamily(socket) { return typeof socket.localFamily === "string" ? socket.localFamily : null; }
-export function socketLocalPort(socket) { return typeof socket.localPort === "number" ? socket.localPort : null; }
+
 export function socketIsConnected(socket) {
     return !socket.destroyed && !socket.connecting && socket.readyState !== "opening" && socket.readyState !== "closed";
 }
 export function socketIsDestroyed(socket) { return socket.destroyed === true; }
-export function socketBytesRead(socket) { return typeof socket.bytesRead === "number" ? socket.bytesRead : 0; }
-export function socketBytesWritten(socket) { return typeof socket.bytesWritten === "number" ? socket.bytesWritten : 0; }
+export function socketBytesRead(socket) { return socket.bytesRead; }
+export function socketBytesWritten(socket) { return socket.bytesWritten; }
 
 export function socketStream(socket) { return socket; }
 

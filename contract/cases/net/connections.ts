@@ -119,7 +119,12 @@ async function reset(): Task<void> {
 async function localPath(): Task<void> {
     const server = createServer(echo);
     await server.listenPath("echo.sock");
+    const endpoint = server.address();
+    if (endpoint === null || endpoint.address !== "echo.sock" || endpoint.family !== "" || endpoint.port !== 0) {
+        throw new Error("local socket address");
+    }
     const first = await connectPath("echo.sock");
+    if (first.remoteAddress() !== null || first.localAddress() !== null) throw new Error("unexpected TCP fields");
     await first.write("path");
     const text = await first.readText();
     check((text ?? "") === "path", "local path");

@@ -18,16 +18,7 @@ export function headerObject(names, values) {
 }
 
 export function headerRecord(message, trailers) {
-    if (trailers) {
-        if (message.trailersDistinct && typeof message.trailersDistinct === "object") {
-            return message.trailersDistinct;
-        }
-        return message.trailers && typeof message.trailers === "object" ? message.trailers : {};
-    }
-    if (message.headersDistinct && typeof message.headersDistinct === "object") {
-        return message.headersDistinct;
-    }
-    return message.headers && typeof message.headers === "object" ? message.headers : {};
+    return trailers ? message.trailersDistinct : message.headersDistinct;
 }
 
 export function headersToArrays(record) {

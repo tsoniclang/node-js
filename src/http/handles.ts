@@ -9,6 +9,7 @@ import type { Duplex as NodeDuplex } from "stream";
 import { StringDecoder } from "../string_decoder";
 import { NativeStream, StreamReader, adoptNative } from "../stream/platform";
 import type { Agent } from "../http";
+import type { AddressFields } from "../net/addresses";
 
 export type HttpStatusCodeEntry = { code: uint32, message: string };
 export type HttpIncomingFields = {
@@ -29,7 +30,6 @@ export type HttpServerFields = {
     maxHeadersCount: uint32,
     maxRequestsPerSocket: uint32
 };
-export type HttpAddressFields = { address: string, family: string, port: uint32 };
 
 export declare class ServerHandle implements ImplicitlyCopyable {
     constructor(server: NodeServer);
@@ -82,7 +82,7 @@ export declare function statusCodesNative(): HttpStatusCodeEntry[];
 
 export declare function createServerNative(keepAliveTimeout: uint32 | null, headersTimeout: uint32 | null, requestTimeout: uint32 | null): NodeServer;
 export declare function readServerFields(server: NodeServer): HttpServerFields;
-export declare function serverAddressFields(server: NodeServer): HttpAddressFields | null;
+export declare function serverAddressFields(server: NodeServer): AddressFields | null;
 export declare function setServerKeepAliveTimeout(server: NodeServer, value: uint32): void;
 export declare function setServerHeadersTimeout(server: NodeServer, value: uint32): void;
 export declare function setServerRequestTimeout(server: NodeServer, value: uint32): void;

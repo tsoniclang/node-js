@@ -11,6 +11,21 @@ async function respond(input: owned<IncomingMessage>, output: owned<ServerRespon
 }
 
 export async function main(): Task<void> {
+    const empty = createServer(new ServerOptions());
+    if (empty.address() !== null) throw new Error("early listener");
+    let limits = new AgentOptions();
+    limits.maxSockets = 0;
+    limits.maxFreeSockets = 0;
+    limits.keepAlive = false;
+    limits.keepAliveMsecs = 1000;
+    limits.timeout = 3000;
+    limits.scheduling = "lifo";
+    limits.maxTotalSockets = 1;
+    const limited = new Agent(limits);
+    limited.destroy();
+    limits.maxTotalSockets = 0;
+    try { new Agent(limits); throw new Error("accepted total"); }
+    catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE:")) throw move(error); }
     const cert = readFileSync("loopback.crt", "utf8");
     const key = readFileSync("loopback.key", "utf8");
     const server = createServer(new ServerOptions(key, cert), respond);

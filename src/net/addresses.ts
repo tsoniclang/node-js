@@ -19,6 +19,13 @@ export class AddressInfo {
     }
 }
 
+export type AddressFields = { address: string, family: string, port: uint32 };
+
+export function addressInfo(fields: AddressFields | null): AddressInfo | null {
+    if (fields === null) return null;
+    return new AddressInfo(fields.address, fields.family, fields.port);
+}
+
 export class SocketAddress {
     readonly address: string;
     readonly family: string;

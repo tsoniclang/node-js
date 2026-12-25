@@ -105,3 +105,42 @@ try {
     connection.destroy();
     http2.close();
 }
+
+// The events can precede registration. The saved socket state gives the
+// same result to a late caller without leaving a second set of listeners.
+for (const error of [null, failure]) {
+    const target = new Socket();
+    target.on("error", () => {});
+    target.destroy(error);
+    const expected = error ? /^Error: ECONNRESET:/ : premature;
+    await assert.rejects(waitConnect(target), expected);
+    await assert.rejects(writeSocketString(target, "late"), expected);
+    await assert.rejects(endSocket(target), expected);
+    assert.equal(target.listenerCount("connect"), 0);
+    assert.equal(target.listenerCount("finish"), 0);
+    const secureTarget = new TLSSocket();
+    secureTarget.on("error", () => {});
+    secureTarget.destroy(error);
+    await assert.rejects(waitSecureConnect(secureTarget), expected);
+}
+
+const listener = createServer(peer => peer.resume());
+listener.listen(0, "127.0.0.1");
+await once(listener, "listening");
+const open = new Socket();
+try {
+    open.connect(listener.address().port, "127.0.0.1");
+    await once(open, "connect");
+    await waitConnect(open);
+    open.cork();
+    open.write("x");
+    const pending = endSocket(open);
+    const again = endSocket(open);
+    await Promise.all([pending, again]);
+    assert(open.writableFinished);
+    await endSocket(open);
+    assert.equal(open.listenerCount("finish"), 0);
+} finally {
+    open.destroy();
+    listener.close();
+}

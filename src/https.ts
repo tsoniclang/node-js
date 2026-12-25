@@ -26,7 +26,6 @@ import {
     AgentOptions,
     ServerOptions,
     RequestOptions,
-    validateAgentOptions,
     validateHttpsServerOptions
 } from "./https/options";
 import { secureConnectionSink } from "./https/server";
@@ -129,7 +128,6 @@ export class Agent implements ImplicitlyCopyable {
 }
 
 function pool(options: AgentOptions): NodeAgent {
-    validateAgentOptions(options);
     return createAgent(
         options.keepAlive, options.keepAliveMsecs, options.maxSockets, options.maxTotalSockets,
         options.maxFreeSockets, options.timeout, options.scheduling, options.ca, options.cert,

@@ -1,7 +1,7 @@
 import { observeTask } from "./events/transport";
 import { Buffer } from "./buffer";
 import type { Socket as NodeDgramSocket } from "dgram";
-import { AddressInfo, checkPort } from "./net/addresses";
+import { AddressInfo, AddressFields, checkPort } from "./net/addresses";
 import { EventSubscription } from "./events";
 import { SocketHandle } from "./dgram/handles";
 import { Wake } from "./events/wake";
@@ -30,12 +30,8 @@ declare function sendNative(
 ): Task<uint32>;
 declare function connectNative(socket: NodeDgramSocket, port: uint32, address: string | null): Task<void>;
 declare function disconnectNative(socket: NodeDgramSocket): void;
-declare function addressText(socket: NodeDgramSocket): string;
-declare function addressFamily(socket: NodeDgramSocket): string;
-declare function addressPort(socket: NodeDgramSocket): uint32;
-declare function remoteAddressText(socket: NodeDgramSocket): string | null;
-declare function remoteAddressFamily(socket: NodeDgramSocket): string | null;
-declare function remoteAddressPort(socket: NodeDgramSocket): uint32 | null;
+declare function boundFields(socket: NodeDgramSocket): AddressFields;
+declare function peerFields(socket: NodeDgramSocket): AddressFields;
 declare function onMessageNative(
     socket: NodeDgramSocket,
     sink: owned<(message: Slice<uint8>, address: string, family: string, port: uint32, size: uint32) => void>
@@ -100,11 +96,8 @@ export class Socket {
     }
     address(): AddressInfo {
         this.ensureBound();
-        const native = this.socket;
-        const text = addressText(native);
-        const family = addressFamily(native);
-        const port = addressPort(native);
-        return new AddressInfo(text, family, port);
+        const fields = boundFields(this.socket);
+        return new AddressInfo(fields.address, fields.family, fields.port);
     }
     remoteAddress(): AddressInfo | null {
         const state = copy(this.state);
@@ -116,18 +109,8 @@ export class Socket {
         if (!connected) {
             return null;
         }
-        const native = this.socket;
-        const text = remoteAddressText(native);
-        if (text === null) {
-            return null;
-        }
-        const family = remoteAddressFamily(native);
-        const port = remoteAddressPort(native);
-        return new AddressInfo(
-            text,
-            family === null ? "" : family,
-            port === null ? 0 : port
-        );
+        const fields = peerFields(this.socket);
+        return new AddressInfo(fields.address, fields.family, fields.port);
     }
     send(message: owned<uint8[]>): Task<uint32> {
         return this.sendBytesTask(move(message), null, null);
@@ -198,27 +181,27 @@ export class Socket {
         this.socket.dropMembership(multicastAddress);
     }
     setRecvBufferSize(size: uint32): void {
-        this.ensureBound();
+        this.ensureOpen();
         this.socket.setRecvBufferSize(float64(size));
     }
     getRecvBufferSize(): uint32 {
-        this.ensureBound();
+        this.ensureOpen();
         return uint32(this.socket.getRecvBufferSize());
     }
     setSendBufferSize(size: uint32): void {
-        this.ensureBound();
+        this.ensureOpen();
         this.socket.setSendBufferSize(float64(size));
     }
     getSendBufferSize(): uint32 {
-        this.ensureBound();
+        this.ensureOpen();
         return uint32(this.socket.getSendBufferSize());
     }
     getSendQueueSize(): int64 {
-        this.ensureBound();
+        this.ensureOpen();
         return int64(this.socket.getSendQueueSize());
     }
     getSendQueueCount(): uint32 {
-        this.ensureBound();
+        this.ensureOpen();
         return uint32(this.socket.getSendQueueCount());
     }
     ref(): void {
@@ -253,6 +236,9 @@ export class Socket {
         const callback = move(handler);
         const remove = onCloseNative(this.socket, move(callback));
         return new EventSubscription(move(remove));
+    }
+    private ensureOpen(): void {
+        if (this.isClosed()) throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");
     }
     private ensureBound(): void {
         using guard = this.state.value.lock();
@@ -377,9 +363,7 @@ export class Socket {
         } finally {
             {
                 using guard = state.value.lock();
-                if (guard.value.pendingSends > 0) {
-                    guard.value.pendingSends -= 1;
-                }
+                guard.value.pendingSends -= 1;
             }
             sendWake.wake();
         }

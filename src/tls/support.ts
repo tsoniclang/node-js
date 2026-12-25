@@ -1,24 +1,8 @@
-import { AddressInfo } from "../net";
 import {
     NativePort,
     StreamReader,
     closeNative
 } from "../stream/platform";
-
-export function addressInfoOf(
-    text: string | null,
-    family: string | null,
-    port: uint32 | null
-): AddressInfo | null {
-    if (text === null) {
-        return null;
-    }
-    return new AddressInfo(
-        text,
-        family === null ? "" : family,
-        port === null ? 0 : port
-    );
-}
 
 export async function* tlsSocketValues(
     port: owned<NativePort>,

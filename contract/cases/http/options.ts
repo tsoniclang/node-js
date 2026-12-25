@@ -2,6 +2,19 @@ import { Agent, AgentOptions, METHODS, STATUS_CODES, globalAgent, Headers, valid
 import { stdout } from "node:process";
 
 export function main(): void {
+    let limits = new AgentOptions();
+    limits.maxSockets = 0;
+    limits.maxFreeSockets = 0;
+    limits.keepAlive = false;
+    limits.keepAliveMsecs = 1000;
+    limits.timeout = 3000;
+    limits.scheduling = "lifo";
+    limits.maxTotalSockets = 1;
+    const limited = new Agent(limits);
+    limited.destroy();
+    limits.maxTotalSockets = 0;
+    try { new Agent(limits); throw new Error("accepted total"); }
+    catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE:")) throw move(error); }
     let options = new AgentOptions();
     options.keepAlive = true;
     options.maxSockets = 2;

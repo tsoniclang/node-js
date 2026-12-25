@@ -11,9 +11,7 @@ import { waitListening as waitNetListening } from "./net.mjs";
 export {
     emitServerError,
     closeServer,
-    serverAddressText,
-    serverAddressFamily,
-    serverAddressPort
+    serverAddressFields
 } from "./net.mjs";
 
 export function listenServer(server, port, host) {
