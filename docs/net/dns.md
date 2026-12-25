@@ -242,13 +242,13 @@ export function getDefaultResultOrder(): string;
 
 - `lookup` uses the system resolver (`getaddrinfo`); `lookupAll` returns every matching address in resolver order. `LookupOptions.family` is `4` or `6`; `null` accepts either. `LookupOptions.order` is `"verbatim"`, `"ipv4first"` or `"ipv6first"`; `null` uses the current default result order. `LookupOptions.hints` is the host resolver bit mask passed to the system lookup. Other family values, unknown order text and invalid hint values fail with `ERR_INVALID_ARG_VALUE`; `verbatim` selects resolver order versus IPv4-first or IPv6-first.
 - `resolve*` queries DNS directly and does not consult the hosts file. `resolveTxt` returns one array of text chunks per TXT record, preserving grouping; a program joins chunks when one string is needed. `resolveAny` returns the closed union `AnyRecord[]`; each record copy has its `type` text and the fields of its record class. Only A and AAAA supply `ttl` seconds. A TLSA answer owns the bytes of its data. `reverse` maps an IP to host names. All results are owned copies; no native address object is returned.
-- `Resolver` starts with the system servers; its no-argument constructor initializes the default resolver fields, and the `ResolverOptions` constructor initializes every field from its two inputs. `ResolverOptions.timeout` is milliseconds and `ResolverOptions.tries` is the try count; Node validates both at construction and its error code is preserved. `setLocalAddress` selects the local IPv4 address and optional local IPv6 address for subsequent queries; an invalid address throws `ERR_INVALID_IP_ADDRESS`. `setServers` validates synchronously and throws `ERR_INVALID_IP_ADDRESS` for an invalid entry; `getServers` returns a copy of normalized entries. `cancel()` rejects every outstanding task created by that resolver with `ECANCELLED` and leaves the resolver usable. Module-level `setServers`/`getServers` configure the shared system resolver list.
+- `Resolver` starts with the system servers; its no-argument constructor initializes the default resolver fields, and the `ResolverOptions` constructor initializes every field from its two inputs. `ResolverOptions.timeout` is milliseconds and `ResolverOptions.tries` is the try count; Node validates both at construction and its error code is preserved. `setLocalAddress` selects the local IPv4 address and optional local IPv6 address for subsequent queries; an invalid address throws `ERR_INVALID_ARG_VALUE`. `setServers` validates synchronously and throws `ERR_INVALID_IP_ADDRESS` for an invalid entry; `getServers` returns a copy of normalized entries. `cancel()` rejects every outstanding task created by that resolver with `ECANCELLED` and leaves the resolver usable. Module-level `setServers`/`getServers` configure the shared system resolver list.
 - `setDefaultResultOrder` accepts only `"verbatim"`, `"ipv4first"` and `"ipv6first"`; any other text throws `ERR_INVALID_ARG_VALUE`. `getDefaultResultOrder` returns the current value.
 - Lookup and resolution return a `Task`; failures are in the task, never thrown after the call returns. Synchronous setters and constructors validate at the call. Lookup option errors fail the task.
 
 ## errors
 
-Validation fails through the task for async operations and directly for synchronous ones. Codes include `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`, `ERR_OUT_OF_RANGE` or `ERR_INVALID_IP_ADDRESS`. Task failures preserve the platform code at the start of the text: `ENOTFOUND`, `EAI_AGAIN`, `EAI_FAIL`, `ENODATA`, `ECONNREFUSED`, `ETIMEOUT`, `ECANCELLED`, `ESERVFAIL`, `EREFUSED`, `ERR_INVALID_IP_ADDRESS`.
+Validation fails through the task for async operations and directly for synchronous ones. Codes include `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`, `ERR_OUT_OF_RANGE` or `ERR_INVALID_IP_ADDRESS`. Task failures preserve the platform code at the start of the text: `ENOTFOUND`, `EAI_AGAIN`, `EAI_FAIL`, `ENODATA`, `ECONNREFUSED`, `ETIMEOUT`, `ECANCELLED`, `ESERVFAIL`, `EREFUSED`, `EINVAL` or `ERR_INVALID_IP_ADDRESS`.
 
 ## omissions
 
@@ -286,7 +286,8 @@ previous server list.
 `src/dns.rules.json` describes the bridge. It passes dense records to
 Tsonic. A mixed answer can contain empty array slots and an untagged
 TLSA record in Node. Skip the empty slots and recognize the TLSA fields
-without changing answer order. `anyRecordType` and the typed field readers
+without changing answer order. Node stores the CAA value under the
+tag name. Read this key even when the tag is application-defined. `anyRecordType` and the typed field readers
 extract strings, numbers, string arrays, bytes and address TTLs. Tsonic
 constructs the record copies. The target converts Promises to tasks.
 
