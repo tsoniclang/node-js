@@ -26,7 +26,7 @@ function checkText(actual: string, expected: string, label: string): void {
 
 function checkBytes(actual: uint8[] | null, expected: uint8[], label: string): void {
     if (actual === null || actual.count !== expected.count) throw new Error(label);
-    for (const i: uint32 = 0; i < expected.count; i += 1) {
+    for (let i: uint32 = 0; i < expected.count; i += 1) {
         if (actual[i] !== expected[i]) throw new Error(label);
     }
 }

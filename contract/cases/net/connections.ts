@@ -1,3 +1,4 @@
+import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
 import { BlockList, ConnectOptions, ServerOptions, Socket, SocketAddress, connectPath, createConnection, createServer, getDefaultAutoSelectFamily, getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamily, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 
@@ -62,11 +63,11 @@ async function exchange(port: uint32): Task<void> {
 
 async function halfClose(port: uint32): Task<void> {
     const closer = await createConnection(new ConnectOptions("127.0.0.1", port));
-    const closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const closed = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());
+    const done = once(closed.value, "close");
     const mark = copy(closed);
     const subscription = closer.onClose(move((hadError: boolean): void => {
-        if (hadError) throw new Error("unexpected close error");
-        mark.value.store(true);
+        mark.value.emit("close", hadError);
     }));
     await closer.end("bye");
     const reply = await closer.readText();
@@ -74,7 +75,7 @@ async function halfClose(port: uint32): Task<void> {
     const tail = await closer.readText();
     check(tail === null, "end of input");
     await closer.finished();
-    check(closed.value.load(), "socket close");
+    check(!await move(done), "socket close");
     subscription.close();
     closer.close();
 }
@@ -105,7 +106,7 @@ async function reset(): Task<void> {
         }
         catch (error) { if (!error.message.startsWith("ECONNRESET")) throw move(error); }
         socket.close();
-    });
+    }));
     const address = await server.listen(0, "127.0.0.1");
     const client = await createConnection(address.port, "127.0.0.1");
     client.resetAndDestroy();

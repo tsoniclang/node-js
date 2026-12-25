@@ -68,7 +68,7 @@ async function domainQueries(): Task<void> {
     check(names[0] === "ptr.test", "reverse");
 }
 
-async function resolverQueries(resolver: Resolver): Task<void> {
+async function resolverQueries(resolver: owned<Resolver>): Task<Resolver> {
     resolver.setLocalAddress("127.0.0.1", "::1");
     const v6 = await resolver.resolve6("record.test");
     check(v6[0] === "::1", "resolver v6");
@@ -92,6 +92,7 @@ async function resolverQueries(resolver: Resolver): Task<void> {
     check(tlsa[0].data[1] === 2, "resolver TLSA");
     const txt = await resolver.resolveTxt("record.test");
     check(txt[0][0] === "one", "resolver TXT");
+    return move(resolver);
 }
 
 export async function main(): Task<void> {
@@ -116,11 +117,11 @@ export async function main(): Task<void> {
     check(is<AnyCnameRecord>(first) && first.value === "target.test" && first.type === "CNAME", "alias");
     mixed(await resolveAny("record.test"));
 
-    const resolver = new Resolver(new ResolverOptions(1000, 1));
-    resolver.setServers([server]);
-    check(resolver.getServers()[0] === server, "resolver servers");
-    resolver.setLocalAddress("127.0.0.1");
-    await resolverQueries(resolver);
+    const configured = new Resolver(new ResolverOptions(1000, 1));
+    configured.setServers([server]);
+    check(configured.getServers()[0] === server, "resolver servers");
+    configured.setLocalAddress("127.0.0.1");
+    const resolver = await resolverQueries(move(configured));
     for (const order of ["verbatim", "ipv4first", "ipv6first"]) {
         setDefaultResultOrder(order);
         check(getDefaultResultOrder() === order, "lookup order");

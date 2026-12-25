@@ -35,7 +35,7 @@ export async function main(): Task<void> {
     const listener = server.onStream(reply);
     const address = await server.listen(0, "127.0.0.1");
     const session = await connect(`http://127.0.0.1:${address.port}`);
-    try {
+    {
         let headers = new Headers();
         headers.set(":method", "GET");
         headers.set(":path", "/cancel");
@@ -59,10 +59,9 @@ export async function main(): Task<void> {
         const status = await third.responseHeaders();
         if ((status.get(":status") ?? "") !== "204") throw new Error("recovery");
         if (await third.read() !== null) throw new Error("unexpected data");
-    } finally {
-        await session.close();
-        listener.close();
-        await server.close();
     }
+    await session.close();
+    listener.close();
+    await server.close();
     stdout().write("cancelled and recovered\n");
 }

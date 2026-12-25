@@ -2,7 +2,7 @@ import { createSocket, Socket, RemoteInfo, SocketOptions } from "node:dgram";
 import { setTimeout } from "node:timers/promises";
 import { stdout } from "node:process";
 
-async function waitFor(counter: Shared<Atomic<uint32>>, target: uint32): Task<void> {
+async function waitFor(counter: owned<Shared<Atomic<uint32>>>, target: uint32): Task<void> {
     let attempts: uint32 = 0;
     while (counter.value.load() < target && attempts < 200) {
         await setTimeout(10);
@@ -42,7 +42,7 @@ export async function main(): Task<void> {
         listeningHit.value.store(listeningHit.value.load() + 1);
     }));
     await receiver.bind(0, "127.0.0.1");
-    await waitFor(listening, 1);
+    await waitFor(copy(listening), 1);
     if (listening.value.load() !== 1) throw new Error("listening");
     const receiverPort = receiver.address().port;
 
@@ -73,17 +73,16 @@ export async function main(): Task<void> {
     const payload: uint8[] = [111, 107];
     const sent = await sender.send(move(payload), receiverPort, "127.0.0.1");
     if (sent !== 2) throw new Error("send");
-    await waitFor(received, 1);
+    await waitFor(copy(received), 1);
 
-    await checkFailure(sender);
+    await checkFailure(move(sender));
     await checkPeer(receiverPort);
     listenerToken.close();
-    await sender.close();
     await receiver.close();
     stdout().write("net dgram-options ok\n");
 }
 
-async function checkFailure(sender: Socket): Task<void> {
+async function checkFailure(sender: owned<Socket>): Task<void> {
     const probe = createSocket("udp4");
     const errors = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
     const errorHit = copy(errors);
@@ -104,12 +103,13 @@ async function checkFailure(sender: Socket): Task<void> {
     const probePayload: uint8[] = [7];
     const probeSent = await sender.send(move(probePayload), probePort, "127.0.0.1");
     if (probeSent !== 1) throw new Error("probe send");
-    await waitFor(direct, 1);
-    await waitFor(errors, 1);
+    await waitFor(copy(direct), 1);
+    await waitFor(copy(errors), 1);
     if (direct.value.load() !== 1 || errors.value.load() !== 1) throw new Error("probe result");
     errorToken.close();
     messageToken.close();
     await probe.close();
+    await sender.close();
 }
 
 async function checkPeer(receiverPort: uint32): Task<void> {
@@ -121,7 +121,7 @@ async function checkPeer(receiverPort: uint32): Task<void> {
         connectedHit.value.store(connectedHit.value.load() + 1);
     }));
     await connector.connect(receiverPort);
-    await waitFor(connected, 1);
+    await waitFor(copy(connected), 1);
     const peer = connector.remoteAddress();
     if (peer === null || peer.address !== "127.0.0.1" || peer.family !== "IPv4" || peer.port !== receiverPort) throw new Error("peer");
     connectToken.close();

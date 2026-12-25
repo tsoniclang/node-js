@@ -71,7 +71,7 @@ function digests(): void {
     let hashB = createHash("sha256");
     hashB.update("fixed payload");
     const hashBHex = hashB.digest("hex");
-    if (hashAHex.length !== 64 || hashAHex !== hashBHex) throw new Error("hash");
+    if (hashAHex !== "a11d476892b2a377e1b77770a3fb13b9222d28106cc9690cbda553a1229d9fa0" || hashAHex !== hashBHex) throw new Error("hash");
 
     const macKey = randomBytes(16);
     let hmacA = createHmac("sha256", macKey);
@@ -80,7 +80,7 @@ function digests(): void {
     let hmacB = createHmac("sha256", macKey);
     hmacB.update("fixed payload");
     const macBHex = hmacB.digest("hex");
-    if (macAHex.length !== 64 || macAHex !== macBHex) throw new Error("hmac");
+    if (macAHex.toBytes().count !== 64 || macAHex !== macBHex) throw new Error("hmac");
 }
 
 function encryption(): void {

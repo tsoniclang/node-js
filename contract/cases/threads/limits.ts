@@ -74,13 +74,11 @@ export async function main(): Task<void> {
     worker.ref();
     if (worker.stdin !== null || !limitsPresent(worker.resourceLimits())) throw new Error("worker setup");
 
-    await exchange(worker);
-    const code = await worker.terminate();
-    if (code !== 1) throw new Error("worker exit");
+    await exchange(move(worker));
     stdout().write("threads limits ok\n");
 }
 
-async function exchange(worker: Worker): Task<void> {
+async function exchange(worker: owned<Worker>): Task<void> {
     const onlineSignal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
     const onlineLink = onlineSignal.weak();
     const onlineSub = worker.onOnline(move((): void => {
@@ -113,6 +111,8 @@ async function exchange(worker: Worker): Task<void> {
 
     await transfer(worker);
     workerErrorSub.close();
+    const code = await worker.terminate();
+    if (code !== 1) throw new Error("worker exit");
 }
 
 async function transfer(worker: Worker): Task<void> {

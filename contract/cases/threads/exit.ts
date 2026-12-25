@@ -17,29 +17,29 @@ function workerBoundary(): void {
     const ids: uint32[] = [none];
     const names: string[] = [absent];
     try { setuid(none); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     try { setgid(none); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     try { seteuid(none); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     try { seteuid(absent); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     try { setegid(none); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     try { setegid(absent); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     try { setgroups(ids); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     try { setgroups(names); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     try { initgroups(absent, absent); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     try { initgroups(absent, none); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     try { initgroups(none, absent); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     try { initgroups(none, none); }
-    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
     if (refused !== 14) throw new Error("worker process operations");
 }
 

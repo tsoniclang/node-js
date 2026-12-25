@@ -38,13 +38,12 @@ async function expectReply(reply: owned<IncomingMessage>, status: uint32, body: 
 }
 
 async function okReply(reply: owned<IncomingMessage>): Task<void> {
-    await expectReply(reply, 200, "ok");
+    await expectReply(move(reply), 200, "ok");
 }
 
 async function respond(input: owned<IncomingMessage>, output: owned<ServerResponse>): Task<void> {
     const method = input.method;
-    need(method !== null, "method");
-    need(method === "GET", "method");
+    need(method !== null && method === "GET", "method");
     output.setStatusCode(200);
     output.setHeader("Connection", "close");
     await output.end("ok");
@@ -126,6 +125,12 @@ function configure(server: Server): void {
 
 }
 
+async function notify(reply: owned<IncomingMessage>, signal: owned<Shared<EventEmitter<string>>>, tag: string): Task<void> {
+    const message = copy(tag);
+    await okReply(move(reply));
+    signal.value.emit("reply", message);
+}
+
 async function exercise(port: uint32, cert: string): Task<void> {
     const agent = new Agent();
     let options = new RequestOptions("127.0.0.1", port);
@@ -135,18 +140,16 @@ async function exercise(port: uint32, cert: string): Task<void> {
     const replies = new Shared<EventEmitter<string>>(new EventEmitter<string>());
     const first = once(replies.value, "reply");
     const one = copy(replies);
-    const client = get(options, move(async (reply: owned<IncomingMessage>): Task<void> => {
-        await okReply(move(reply));
-        one.value.emit("reply", "get");
+    const client = get(options, move((reply: owned<IncomingMessage>): Task<void> => {
+        return notify(move(reply), copy(one), "get");
     }));
     need(await move(first) === "get", "get callback");
     agent.destroy();
     options.agent = globalAgent();
     const second = once(replies.value, "reply");
     const two = copy(replies);
-    const next = request(options, move(async (reply: owned<IncomingMessage>): Task<void> => {
-        await okReply(move(reply));
-        two.value.emit("reply", "request");
+    const next = request(options, move((reply: owned<IncomingMessage>): Task<void> => {
+        return notify(move(reply), copy(two), "request");
     }));
     await next.end();
     need(await move(second) === "request", "request callback");
@@ -213,8 +216,8 @@ export async function main(): Task<void> {
         timeout.close();
         server.closeIdleConnections();
         server.closeAllConnections();
-        await server.close();
     }
+    await server.close();
     need(closed.value.load() && server.address() === null, "close");
     stdout().write("net https-server ok\n");
 }

@@ -64,9 +64,9 @@ async function abort(port: uint32): Task<void> {
     const closed = new Shared<EventEmitter<string>>(new EventEmitter<string>());
     const signal = copy(closed);
     const done = once(closed.value, "closed");
-    const aborted = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const mark = copy(aborted);
-    client.onAbort(move((): void => { mark.value.store(true); }));
+    const aborted = once(closed.value, "aborted");
+    const mark = copy(closed);
+    client.onAbort(move((): void => { mark.value.emit("aborted", "ok"); }));
     client.onClose(move((): void => { signal.value.emit("closed", "ok"); }));
     const response = client.response();
     client.abort();
@@ -74,9 +74,11 @@ async function abort(port: uint32): Task<void> {
         await move(response);
         throw new Error("aborted request produced response");
     } catch (error) {
-        if (!error.message.startsWith("ECONNRESET:")) throw move(error);
+        // Node closes before emitting abort when there is no socket yet.
+        if (!error.message.startsWith("ERR_STREAM_PREMATURE_CLOSE:")) throw move(error);
     }
-    if (await move(done) !== "ok" || !aborted.value.load()) throw new Error("aborted events");
+    if (await move(done) !== "ok") throw new Error("missing close");
+    if (await move(aborted) !== "ok") throw new Error("missing abort");
 }
 
 export async function main(): Task<void> {
@@ -103,8 +105,8 @@ export async function main(): Task<void> {
         await abort(address.port);
     } finally {
         agent.destroy();
-        await server.close();
     }
+    await server.close();
     stdout().write("net http-client ok\n");
 }
 
@@ -169,12 +171,14 @@ async function withHeaders(port: uint32, agent: Agent): Task<void> {
     if (!informed.value.load()) throw new Error("100-continue");
 }
 
-function observe(events: Shared<EventEmitter<string>>, tag: string): (reply: owned<IncomingMessage>) => Task<void> {
-    const signal = copy(events);
-    const mark = copy(tag);
-    return move(async (reply: owned<IncomingMessage>): Task<void> => {
-        await okBody(move(reply));
-        signal.value.emit("ready", mark);
+async function deliver(reply: owned<IncomingMessage>, signal: owned<Shared<EventEmitter<string>>>, tag: owned<string>): Task<void> {
+    await okBody(move(reply));
+    signal.value.emit("ready", tag);
+}
+
+function observe(signal: owned<Shared<EventEmitter<string>>>, tag: owned<string>): (reply: owned<IncomingMessage>) => Task<void> {
+    return move((reply: owned<IncomingMessage>): Task<void> => {
+        return deliver(move(reply), copy(signal), copy(tag));
     });
 }
 
@@ -189,22 +193,22 @@ async function callbacks(port: uint32): Task<void> {
 
     const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
     const first = once(events.value, "ready");
-    const fromOptions = request(options, observe(events, "options"));
+    const fromOptions = request(options, observe(copy(events), "options"));
     await fromOptions.end();
     if (await move(first) !== "options") throw new Error("request options");
     const second = once(events.value, "ready");
-    const fromUrl = request(url, observe(events, "url"));
+    const fromUrl = request(url, observe(copy(events), "url"));
     await fromUrl.end();
     if (await move(second) !== "url") throw new Error("request url");
     const third = once(events.value, "ready");
-    const getOptions = get(options, observe(events, "get options"));
+    const getOptions = get(options, observe(copy(events), "get options"));
     if (await move(third) !== "get options") throw new Error("get options");
     const fourth = once(events.value, "ready");
-    const getUrl = get(url, observe(events, "get url"));
+    const getUrl = get(url, observe(copy(events), "get url"));
     if (await move(fourth) !== "get url") throw new Error("get url");
     const fifth = once(events.value, "ready");
     const direct = request(options);
-    direct.onResponse(observe(events, "listener"));
+    direct.onResponse(observe(copy(events), "listener"));
     await direct.end();
     if (await move(fifth) !== "listener") throw new Error("response listener");
 }

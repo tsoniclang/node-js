@@ -51,18 +51,18 @@ async function respond(stream: owned<ServerHttp2Stream>, request: owned<Headers>
     fault.close();
 }
 
-async function consume(client: ClientHttp2Stream): Task<void> {
-    const headers = await client.responseHeaders();
+async function consume(stream: owned<Shared<ClientHttp2Stream>>): Task<void> {
+    const headers = await stream.value.responseHeaders();
     if ((headers.get(":status") ?? "") !== "200") throw new Error("status");
-    if ((headers.get("x-id") ?? "") !== `${client.id()}`) throw new Error("stream id");
+    if ((headers.get("x-id") ?? "") !== `${stream.value.id()}`) throw new Error("stream id");
     let text = "";
     while (true) {
-        const part = await client.readText();
+        const part = await stream.value.readText();
         if (part === null) break;
         text += part;
     }
     if (text !== "done") throw new Error("reply body");
-    await client.finished();
+    await stream.value.finished();
 }
 
 export async function main(): Task<void> {
@@ -71,13 +71,13 @@ export async function main(): Task<void> {
     const address = await server.listen(0, "127.0.0.1");
     const session = await connect(`http://127.0.0.1:${address.port}`);
     const closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    try {
+    {
         let headers = new Headers();
         headers.set(":method", "POST");
         headers.set(":path", "/bytes");
         const first = session.request(headers);
         await first.end("abcd".toBytes());
-        await consume(first);
+        await consume(new Shared<ClientHttp2Stream>(move(first)));
 
         headers.set(":path", "/values");
         let options = new ClientSessionRequestOptions();
@@ -99,13 +99,12 @@ export async function main(): Task<void> {
         await stream.value.write("ab");
         await stream.value.write("cd".toBytes());
         await stream.value.end();
-        await consume(stream.value);
+        await consume(copy(stream));
         send.close();
-    } finally {
-        await session.close();
-        listener.close();
-        await server.close();
     }
+    await session.close();
+    listener.close();
+    await server.close();
     if (!closed.value.load()) throw new Error("client close");
     stdout().write("request trailers received\n");
 }
