@@ -97,7 +97,9 @@ and `sequence.ts`.
 
 `src/events/wake.ts` is private to the package. Its native operations
 live in `src/events/wake.mjs` and `src/events/wake.rules.json`. The
-independent globals package uses native promises and cancellation guards.
+private names NativeSignal, nativeSignal, nativeWait and nativeWake
+are shared with the Mojo adapter. JavaScript uses a promise for one
+wait. The portable Wake owns the early signal and single-waiter policy.
 
 ```ts
 export class Wake implements Copyable {

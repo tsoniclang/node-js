@@ -93,7 +93,9 @@ The structure check uses `test/contract/retention.mjs` from globals-js.
 The platform check verifies that copy. For each owned callback input in
 a native declaration, follow the implementation through named helpers
 to `keep` or `subscribe`. Include function aliases and nullable callbacks.
-The only exceptions permitted are calls that use the function only
+Owned callback aliases must be declared locally. The check rejects
+imported names used in that position unless the source explicitly
+declares a class. The only exceptions permitted are calls that use the function only
 synchronously, identified by file, declaration and input position with
 a reason. Fail a stale exception. The installed lifetime checks also
 exercise release of real captured values.
