@@ -134,7 +134,8 @@ the event list, success condition and error selection.
 
 A subscription may outlive its emitter. Closing it twice then does
 nothing. Test two queued events followed by one emitted during the wait.
-A wait either consumes a signal or installs one non-null handle.
+Allow a turn of the event loop between buffered delivery and the next
+notification. A wait either consumes a signal or installs one non-null handle.
 
 ### Files of events
 

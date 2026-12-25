@@ -273,8 +273,15 @@ listener may throw and the connection guard must contain that exception.
 Check a reader which breaks after the first byte while the server still
 has the connection open. Socket close must follow the break.
 
+The handshake client starts a connection to a passive local TCP peer.
+That peer reads the opening bytes but never completes the handshake.
+Releasing the pending connect task must close the peer connection.
+The tail client uses a trusted loopback certificate with only a common
+name. A missing subject alternative name is reported as empty text.
+
 ### Files of tls
 
+- `contract/cases/tls/handshake.out`, `contract/cases/tls/handshake.ts`
 - `contract/cases/tls/break.out`, `contract/cases/tls/break.ts`
 - `contract/cases/tls/tail.out`, `contract/cases/tls/tail.ts`
 - `contract/cases/tls/calls.out`, `contract/cases/tls/calls.ts`

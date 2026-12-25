@@ -189,6 +189,10 @@ lengths, partial random fills, async ownership and errors. Never print keys.
 Check both validation before submitting a key generation request and
 the asynchronous provider error for an RSA modulus of one bit.
 
+For both Sign and Verify, an odd-length hex string passed to update
+fails with ERR_INVALID_ARG_VALUE. Updating with bytes after sign or
+verify has completed fails with ERR_CRYPTO_INVALID_STATE.
+
 ### Files of crypto
 
 - `contract/cases/crypto/derive.out`, `contract/cases/crypto/derive.ts`

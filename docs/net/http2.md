@@ -325,8 +325,13 @@ Check that an early break after the first byte closes the HTTP/2
 stream without closing the session. The same session must still
 acknowledge a ping.
 
+The handshake client starts a connection to a passive local TCP peer.
+That peer reads the opening bytes but never completes the handshake.
+Releasing the pending connect task must close the peer connection.
+
 ### Files of http2
 
+- `contract/cases/http2/handshake.out`, `contract/cases/http2/handshake.ts`
 - `contract/cases/http2/break.out`, `contract/cases/http2/break.ts`
 - `contract/cases/http2/tail.out`, `contract/cases/http2/tail.ts`
 - `contract/cases/http2/lifecycle.out`, `contract/cases/http2/lifecycle.ts`
