@@ -70,25 +70,30 @@ early close. A private Wake supplies the pending wait. No timer polling is neede
 - Error payload as a generic `T`: `Error` is not `Copyable`; the dedicated `onError`/`emitError` channel keeps Node's throwing semantics without a shared or borrowed error value.
 - `on` and `once` over `EventEmitter` payloads that are handles: not expressible through `Copyable`; owners provide their own concrete subscription methods.
 
-**Tests** (product paths under `contract/cases/events/`):
-- `on-emit-basic.ts/.out`: two listeners, registration order, boolean results.
-- `once-and-close.ts/.out`: once fires once; close before emit suppresses listener; double close.
-- `listener-throw.ts/.out`: emit propagates the thrown error and later listeners do not run.
-- `remove-during-emit.ts/.out`: a listener closed during the current emit still runs in that call and not in the next.
-- `remove-all-and-count.ts/.out`: removeAllListeners with a name and with `null`; listenerCount and eventNames.
-- `max-listeners.ts/.out`: set/get max, zero unlimited, default value and warning count.
-- `error-unhandled-throws.ts/.out`: `emitError` with no listener throws the same error; with listener returns true.
-- `once-await.ts/.out`: `await once(emitter, "ready")`; dropping an awaited task removes the temporary listener.
-- `on-sequence.ts/.out`: `for await` over payloads, early break removes listener, queued payloads keep their order.
+**Installed clients.** `contract/cases/events/` contains `dispatch.ts`,
+`nested.ts`, `once-task.ts`, `order.ts`, `release.ts`, `remove-during.ts`
+and `sequence.ts`.
+
+**Required checks**
+
+- two listeners, registration order, boolean results.
+- once fires once; close before emit suppresses listener; double close.
+- emit propagates the thrown error and later listeners do not run.
+- a listener closed during the current emit still runs in that call and not in the next.
+- removeAllListeners with a name and with `null`; listenerCount and eventNames.
+- set/get max, zero unlimited, default value and warning count.
+- `emitError` with no listener throws the same error; with listener returns true.
+- `await once(emitter, "ready")`; dropping an awaited task removes the temporary listener.
+- `for await` over payloads, early break removes listener, queued payloads keep their order.
 
 ### Waking a task
 
 `src/internal/wake.ts` is private to the package. Its native operations
 live in `src/internal/wake.mjs` and `src/internal/wake.rules.json`. The
-same contract applies to the independent globals package.
+independent globals package uses native promises and cancellation guards.
 
 ```ts
-export class Wake {
+export class Wake implements Copyable {
     constructor();
     wait(): Task<void>;
     wake(): void;
