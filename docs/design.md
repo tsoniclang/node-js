@@ -225,6 +225,30 @@ client, including the listed ones. A listed success or an unlisted failure
 fails the check. Count pending clients separately and show their dependency.
 They grant no scope exception. The completed provider has no pending clients.
 
+### Shared client coverage
+
+Each public function, overload, constructor, method, field or constant
+requires a use in a checked common client. Aliases share the declaration
+they forward. Type names and headings alone do not count. A field read
+or write counts. A library body calling another library member supplies
+no client evidence. This check of the closed client bodies does not
+establish which paths execute. Ordinary, limit and error cases still
+have to run.
+
+Once per full JavaScript run, `test/run.mjs` supplies the exact client
+sources, including generated programs, to the test reader in
+`tsonic-js/test/support/uses.mjs`. The reader uses the Tsonic compiler's
+selected calls, fields and constants. `test/scope.mjs` matches each by
+declaring module and source offset. An interface call names its interface
+and ordered slot. A target that the compiler cannot identify counts for
+no declaration. No target-specific provider repeats this check.
+
+`test/uncovered.json` lists outstanding signatures by defining file.
+Reject missing, duplicate, stale or already covered entries. Report
+covered and outstanding totals independently of client execution results.
+Each completed group removes its outstanding entries. The completed
+suite leaves the list empty.
+
 ## 7. Module boundaries
 
 The [inventory](HLD.md) links every group. For `node:a/b` the public file
