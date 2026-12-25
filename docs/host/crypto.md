@@ -193,6 +193,9 @@ For both Sign and Verify, an odd-length hex string passed to update
 fails with ERR_INVALID_ARG_VALUE. Updating with bytes after sign or
 verify has completed fails with ERR_CRYPTO_INVALID_STATE.
 
+The provider rejects SHAKE128 in a PBKDF2 request at completion.
+Check ERR_OSSL_XOF_DIGESTS_NOT_ALLOWED at await on Node 26.13.1.
+
 ### Files of crypto
 
 - `contract/cases/crypto/derive.out`, `contract/cases/crypto/derive.ts`
