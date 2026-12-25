@@ -63,6 +63,7 @@ export class Server {
     listen(port: uint32): Task<AddressInfo>;
     address(): AddressInfo | null;
     close(): Task<void>;
+    closed(): Task<void>;
     setTimeout(milliseconds: uint32): void;
     onSession(handler: owned<(session: owned<ServerHttp2Session>) => Task<void>>): origins<EventSubscription, handler>;
     onStream(handler: owned<(stream: owned<ServerHttp2Stream>, headers: owned<Headers>) => Task<void>>): origins<EventSubscription, handler>;
@@ -79,6 +80,7 @@ export class SecureServer {
     listen(port: uint32): Task<AddressInfo>;
     address(): AddressInfo | null;
     close(): Task<void>;
+    closed(): Task<void>;
     setTimeout(milliseconds: uint32): void;
     onSession(handler: owned<(session: owned<ServerHttp2Session>) => Task<void>>): origins<EventSubscription, handler>;
     onStream(handler: owned<(stream: owned<ServerHttp2Stream>, headers: owned<Headers>) => Task<void>>): origins<EventSubscription, handler>;
@@ -195,6 +197,8 @@ export function connect(authority: string): Task<ClientHttp2Session>;
 All timeout and delay fields and arguments in this module are milliseconds.
 
 ## behavior
+
+Both server classes implement `closed()` under the [shared wait contract](net.md#waiting-for-server-close).
 
 - `connect(authority)` accepts `http://host:port` or `https://host:port` and resolves with the session after the connection, protocol preface and initial settings exchange. Connection and TLS failures reject the task with the platform error and close the internal session; no session value is produced. `createServer`/`createSecureServer` do not listen until `listen`; bind failures reject `listen` and reach `onError`, with no unhandled rejection if the task is not awaited.
 - A server delivers connections through `onSession` and new streams through `onStream` with the request `Headers` (including `:method`, `:path`, `:scheme` and `:authority`). Handler tasks for sessions, streams and stream/session events are started and observed by the wrapper; a failure reaches the owning `onError`, closes the stream/session as described, and never escapes the event loop or becomes an unobserved rejection. A secure-server TLS handshake failure is reported on `onError` and the connection is dropped.
@@ -343,6 +347,7 @@ through construction failure or the last server wrapper release.
 
 ### Files of http2
 
+- `contract/cases/http2/closed.out`, `contract/cases/http2/closed.ts`
 - `contract/cases/http2/late-errors.out`, `contract/cases/http2/late-errors.ts`
 - `contract/cases/http2/handshake.out`, `contract/cases/http2/handshake.ts`
 - `contract/cases/http2/break.out`, `contract/cases/http2/break.ts`

@@ -151,6 +151,7 @@ export class Server {
     listen(port: uint32): Task<AddressInfo>;
     address(): AddressInfo | null;
     close(): Task<void>;
+    closed(): Task<void>;
     closeIdleConnections(): void;
     closeAllConnections(): void;
     keepAliveTimeout(): uint32;
@@ -205,6 +206,8 @@ before writing any field. Keep the platform-specific error codes.
 Imports used in signatures, not owned here: `EventSubscription` from `node:events`, `Duplex` from `node:stream`, `AddressInfo` from `node:net`.
 
 ## behavior
+
+The server implements `closed()` under the [shared wait contract](net.md#waiting-for-server-close).
 
 Agent reuses connections under the configured limits. Each Agent
 constructor initializes the whole object; the no-argument constructor starts

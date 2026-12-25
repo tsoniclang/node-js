@@ -97,6 +97,7 @@ export class Server {
     listen(port: uint32): Task<AddressInfo>;
     address(): AddressInfo | null;
     close(): Task<void>;
+    closed(): Task<void>;
     getConnections(): Task<uint32>;
     closeIdleConnections(): void;
     closeAllConnections(): void;
@@ -148,6 +149,8 @@ export function get(options: RequestOptions): ClientRequest;
 All timeout and delay fields and arguments in this module are milliseconds.
 
 ## behavior
+
+The server implements `closed()` under the [shared wait contract](net.md#waiting-for-server-close).
 
 - `Agent` and `AgentOptions` follow `node:http`: each `Agent` constructor initializes the whole object (the no-argument constructor starts with null option fields), and `globalAgent()` returns the shared TLS pool handle. `createServer` creates a TLS context from `key`/`cert` or `pfx`, the optional TLS fields and the server timeout fields. The no-argument `ServerOptions` constructor initializes every field with `null` defaults and permits an empty initial context for late selection through SNI. Node validates supplied credentials. The `(key, cert)` constructor initializes every field and sets both credentials. Each constructor initializes the whole object. `pfx` bytes and `ticketKeys` bytes are copied at the call. A malformed credential or option throws at the call. `setSecureContext` validates and replaces the context for new handshakes; established sockets keep their original context. `getTicketKeys` and `setTicketKeys` follow the opaque [TLS ticket contract](tls.md). Node copies exactly 48 bytes in each direction. `METHODS()` and `STATUS_CODES()` return independent copies. The server is not listening until `listen`; a bind error rejects `listen` and reaches `onError`, with no unhandled rejection if the task is not awaited.
 - The TLS handshake runs before HTTP parsing. Handshake failures are reported to `onClientError` and `onError`, never to `onRequest`; the connection is dropped. `onSecureConnection` runs after a successful handshake and before `onRequest`; a failing handler task reports to `onError` and closes the socket.
@@ -248,6 +251,7 @@ through construction failure or the last server wrapper release.
 
 ### Files of https
 
+- `contract/cases/https/closed.out`, `contract/cases/https/closed.ts`
 - `contract/cases/https/late-errors.out`, `contract/cases/https/late-errors.ts`
 - `contract/cases/https/configured.out`, `contract/cases/https/configured.ts`
 - `contract/cases/https/callback-failure.out`, `contract/cases/https/callback-failure.ts`

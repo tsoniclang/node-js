@@ -64,6 +64,7 @@ export class Server {
     listenPath(path: string): Task<void>;
     address(): AddressInfo | null;
     close(): Task<void>;
+    closed(): Task<void>;
     getConnections(): Task<uint32>;
     maxConnections(): int32;
     setMaxConnections(value: int32): void;
@@ -134,6 +135,20 @@ export function isIPv6(input: string): boolean;
 `EventSubscription` is imported from `node:events`.
 
 ## behavior
+
+### Waiting for server close
+
+`Server.closed(): Task<void>` observes closure without initiating it.
+It completes immediately if the server is not listening. Otherwise
+register a new `onClose` subscription before the first wait. Any
+number of callers can wait independently. A completed or dropped task
+removes only its subscription. A later listen starts a separate lifetime.
+
+`src/net/closed.ts` owns the wait. One `Wake` per caller carries the
+signal even if the event arrives before suspension. Use the same code
+for TCP, local sockets, TLS, HTTP, HTTPS and both HTTP/2 servers.
+The common clients check two live waiters, a dropped waiter, a wait
+before listen and another after close.
 
 All timeout and delay fields and arguments in this module are milliseconds.
 
@@ -291,6 +306,7 @@ and check that completion of the first leaves the second observed.
 
 ### Files of net
 
+- `contract/cases/net/closed.out`, `contract/cases/net/closed.ts`
 - `contract/cases/net/late-errors.out`, `contract/cases/net/late-errors.ts`
 - `contract/cases/net/break.out`, `contract/cases/net/break.ts`
 - `contract/cases/net/tail.out`, `contract/cases/net/tail.ts`
@@ -309,5 +325,6 @@ and check that completion of the first leaves the second observed.
 - `src/net.mjs`, `src/net.rules.json`, `src/net.ts`
 - `src/net/addresses.ts`
 - `src/net/blocklist.ts`
+- `src/net/closed.ts`
 - `src/net/handles.mjs`, `src/net/handles.rules.json`, `src/net/handles.ts`
 - `src/net/ip.ts`

@@ -82,6 +82,7 @@ export class Server {
     listen(port: uint32): Task<AddressInfo>;
     address(): AddressInfo | null;
     close(): Task<void>;
+    closed(): Task<void>;
     getConnections(): Task<uint32>;
     setSecureContext(options: ServerOptions): void;
     setTicketKeys(keys: Slice<uint8>): void;
@@ -143,6 +144,8 @@ export function checkServerIdentity(hostname: string, certificate: PeerCertifica
 `AddressInfo` is imported from `node:net`; `EventSubscription` from `node:events`.
 
 ## behavior
+
+The server implements `closed()` under the [shared wait contract](net.md#waiting-for-server-close).
 
 Timeout and delay arguments in this module are milliseconds.
 Server creation takes ownership of its options. The server retains the
