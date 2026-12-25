@@ -183,10 +183,35 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 2. A case makes its files in a new folder below a folder that it is given, and leaves nothing behind.
 3. A case does not print what differs between systems: absolute paths, times, sizes of memory.
 4. Each signature requires a case for the ordinary way, for the empty or largest input, and for each error that the scope names.
-5. Phase A requires a comparison of both checked scopes in both directions under LINK08. Compare all signatures including constructors, origins, ownership, access and abilities. Verify thread, retention and failure rules at the native boundary. Only documented F5 omissions are allowed. Run the same clients and fixtures against each installed library, choosing the target and installation independently of the cases. Compare behavior directly with Node subject to the documented differences. The JavaScript runner alone does not perform those comparisons.
+5. Compare behavior directly with Node, subject to the documented differences. Use the same inputs for the host control and the installed clients, including path syntax, file contents and coded errors. Check variable results by their promised properties.
 6. The case of an error checks the whole code, and that the function did throw.
 7. The cases for paths expect a system with `/`.
-8. `scope.md` and the exports are the same list, in both directions. `test/scope.mjs` compares the modules, the signatures and the members of the classes.
+8. `test/scope.mjs` follows named exports in each provider and compares its public modules and signatures in both directions with the same checked `scope.md` and linked pages. Check each overload, constructors, field order, access, ownership, origins and abilities under LINK08. Reject duplicate entries and helpers exposed as public modules. Native checks verify thread, retention, failure and cleanup rules. Only documented F5 omissions qualify as platform limits.
+
+### Installed clients
+
+`test/run.mjs` owns the client list, sources, fixtures, controls and
+comparisons. By default it installs this library and uses `tsonic-js`.
+For another target, `TSONIC_PROVIDER` names the package root to check and
+`TSONIC_DRIVER` names the module that exports
+`async runClient(folder, provider)`. Both paths passed to the driver are
+absolute. The runner writes `src/main.ts`, prepares the fixtures and keeps
+them alive until the run ends. The driver installs the package and its
+declared dependencies, builds the program and runs it in that folder.
+Scratch folders are under the selected provider's `.temp`.
+
+The result has `ok`, `code`, `output` and `errors`. Output and error output
+stay separate. A failed build has `ok: false` and `code: "build"` so it
+cannot pass a case expecting a particular exit code. Every target uses the
+same output, error, exit and cleanup checks.
+
+During implementation a provider keeps `test/pending.json`, an array of
+pairs of exact client path and missing module. Validate names against the
+whole inventory, including generated clients, even on a focused run.
+Duplicates, unknown paths and empty reasons fail. Attempt each selected
+client, including the listed ones. A listed success or an unlisted failure
+fails the check. Count pending clients separately and show their dependency.
+They grant no scope exception. The completed provider has no pending clients.
 
 ## 7. Module boundaries
 
