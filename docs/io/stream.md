@@ -181,8 +181,12 @@ outer ports own the transfer task. The task holds the stages, and no
 stage holds that task. An ordinary Duplex creates its own completion. `src/stream/consumers.ts` and `src/stream/promises.ts` are public
 subpaths. These algorithms are written in Tsonic. `src/events/wake.ts`
 supplies a wait without transporting data. `src/stream/platform.ts` adapts
-host endpoints to the interfaces with `src/stream/platform.mjs` and
-`src/stream/platform.rules.json`. The shared entry makes two high-water mark
+host endpoints to the interfaces. It re-exports the two private
+handle types so the factories and their callers stay portable.
+`src/stream/native.ts` declares the handles and individual platform
+operations. `src/stream/native.mjs` and `src/stream/native.rules.json`
+supply the JavaScript implementations and call contracts.
+The shared entry makes two high-water mark
 calls with uint32 values. `src/stream.mjs` and `src/stream.rules.json`
 adapt these calls to the host stream module.
 Host callbacks never implement pipeline policy or program transformations.
@@ -307,7 +311,8 @@ chunk that would overflow the count and closes the source.
 - `src/stream/endpoint.ts`
 - `src/stream/pass-through.ts`
 - `src/stream/pipeline.ts`
-- `src/stream/platform.mjs`, `src/stream/platform.rules.json`, `src/stream/platform.ts`
+- `src/stream/native.mjs`, `src/stream/native.rules.json`, `src/stream/native.ts`
+- `src/stream/platform.ts`
 - `src/stream/promises.ts`
 - `src/stream/readable-core.ts`
 - `src/stream/readable.ts`
