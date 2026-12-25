@@ -57,4 +57,11 @@ export async function main(): Task<void> {
         if ((child.exitCode() ?? -1) !== 7 || child.signalCode() !== null || child.killed()) throw new Error("bad state");
         stdout().write("spawn bad\n");
     }
+    {
+        const child = spawn(execPath(), ["-e", "setInterval(() => {}, 1000)"]);
+        if (!child.kill("SIGTERM") || !child.killed()) throw new Error("failed to stop child");
+        const result = await child.wait();
+        if ((result.signal ?? "") !== "SIGTERM" || result.exitCode !== null) throw new Error("child exit signal");
+        if (child.kill("SIGTERM")) throw new Error("signalled exited child");
+    }
 }

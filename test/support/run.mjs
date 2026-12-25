@@ -62,7 +62,7 @@ function unresolved(name, text) {
 function run([program, ...inputs], cwd) {
     return new Promise(done => execFile(program, inputs, { cwd, timeout: 60000 }, (error, output, errors) => {
         done({ ok: error === null, output, code: error === null ? 0 : error.code, errors });
-    }));
+    }).stdin.end());
 }
 
 async function runJavaScript(folder) {
@@ -73,6 +73,15 @@ async function runJavaScript(folder) {
     const built = await run([...command, "build"], folder);
     if (!built.ok) return { ...built, code: "build" };
     const result = await run([process.execPath, "out/js/start.mjs"], folder);
+    if (result.ok && folder.endsWith("/tty-standard-ts") && process.platform === "linux") {
+        // Use the same client and a fixed window size with and without a terminal.
+        const tty = await run(["script", "-qefc",
+            'stty cols 80 rows 24 -onlcr && exec node out/js/start.mjs', "/dev/null"], folder);
+        const cursor = "\x1b[1G\x1b[1;1H\x1b[1C\x1b[2K\x1b[0J";
+        if (!tty.ok || tty.output !== cursor.repeat(2) + "terminal checks passed\n") {
+            return { ...tty, ok: false, errors: "terminal output " + JSON.stringify(tty.output) + tty.errors };
+        }
+    }
     return { ...result, ok: typeof result.code === "number" };
 }
 

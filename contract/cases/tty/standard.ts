@@ -9,6 +9,7 @@ function checkOutput(stream: WriteStream, fd: int32): void {
         const rows = stream.rows();
         if (columns === null || rows === null) throw new Error("no dimensions");
         if (columns !== size.columns || rows !== size.rows) throw new Error("window size mismatch");
+        if (size.columns !== 80 || size.rows !== 24) throw new Error("terminal dimensions");
         const bits = stream.getColorDepth();
         if (bits < 1 || !stream.hasColors(2)) throw new Error("color capability");
         stream.cursorTo(0);

@@ -1,3 +1,4 @@
+import { finishOnce } from "../events/transport.mjs";
 import {
     METHODS as NodeMETHODS,
     STATUS_CODES as NodeSTATUS_CODES,
@@ -296,28 +297,20 @@ export function setServerMaxRequestsPerSocket(server, value) {
 
 export function listenServer(server, port, host) {
     return new Promise((resolve, reject) => {
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             server.removeListener("listening", onListening);
             server.removeListener("error", onError);
             server.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
         function onListening() {
-            finish(() => resolve());
+            finish();
         }
         function onError(error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
         function onClose() {
-            finish(() => reject(premature()));
+            finish(premature());
         }
         server.on("listening", onListening);
         server.on("error", onError);
@@ -329,7 +322,7 @@ export function listenServer(server, port, host) {
                 server.listen(port, host);
             }
         } catch (error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
     });
 }

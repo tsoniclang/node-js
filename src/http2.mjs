@@ -3,7 +3,7 @@ import {
     createSecureServer as nodeCreateSecureServer,
     connect as nodeConnect
 } from "http2";
-import { coded, premature, subscribe } from "./events/transport.mjs";
+import { finishOnce, coded, premature, subscribe } from "./events/transport.mjs";
 import { headersToArrays } from "./http/base-native.mjs";
 import { buildServerOptions, buildContextOptions } from "./tls/context.mjs";
 import { waitListening as waitNetListening } from "./net.mjs";
@@ -80,24 +80,16 @@ export function waitConnectSession(session) {
         }
         let connected = session.connecting === false;
         let settingsReceived = false;
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             session.removeListener("connect", onConnect);
             session.removeListener("remoteSettings", onRemoteSettings);
             session.removeListener("error", onError);
             session.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
         function check() {
             if (connected && settingsReceived) {
-                finish(() => resolve());
+                finish();
             }
         }
         function onConnect() {
@@ -109,13 +101,13 @@ export function waitConnectSession(session) {
             check();
         }
         function onError(error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
         function onClose() {
             if (session.errored) {
-                finish(() => reject(coded(session.errored)));
+                finish(coded(session.errored));
             } else {
-                finish(() => reject(premature()));
+                finish(premature());
             }
         }
         session.on("connect", onConnect);

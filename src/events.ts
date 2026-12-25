@@ -238,11 +238,8 @@ export class EventEmitter<T extends Copyable> {
         if (snapshot.count === 0) {
             throw new Error(error.message);
         }
-        return dispatchSnapshot<Error>(
-            snapshot,
-            (id: uint64): void => { removeError<T>(state, id); },
-            (callback: (value: Error) => void): void => { callback(error); }
-        );
+        for (const entry of snapshot) entry.value.callback(error);
+        return true;
     }
 
     removeAllListeners(): void {

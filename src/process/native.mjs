@@ -6,10 +6,6 @@ export {
     stdoutColumns, stdoutIsTTY, stdoutRows, writeError, writeOut
 } from "../process.mjs";
 
-function unsupported(name) {
-    return new Error("ERR_UNSUPPORTED_OPERATION: process." + name + " is not available on this platform");
-}
-
 export class ProcessEnvHandle {
 }
 
@@ -128,9 +124,6 @@ export function cpuUsageDiffSnapshot(user, system) {
 }
 
 export function threadCpuUsageSnapshot() {
-    if (typeof process.threadCpuUsage !== "function") {
-        throw unsupported("threadCpuUsage");
-    }
     try {
         const usage = process.threadCpuUsage();
         return { user: usage.user, system: usage.system };
@@ -140,9 +133,6 @@ export function threadCpuUsageSnapshot() {
 }
 
 export function threadCpuUsageDiffSnapshot(user, system) {
-    if (typeof process.threadCpuUsage !== "function") {
-        throw unsupported("threadCpuUsage");
-    }
     try {
         const usage = process.threadCpuUsage({ user: Number(user), system: Number(system) });
         return { user: usage.user, system: usage.system };
@@ -174,9 +164,6 @@ export function resourceUsageSnapshot() {
 }
 
 export function availableMemoryBytes() {
-    if (typeof process.availableMemory !== "function") {
-        throw unsupported("availableMemory");
-    }
     try {
         return process.availableMemory();
     } catch (error) {
@@ -185,9 +172,6 @@ export function availableMemoryBytes() {
 }
 
 export function constrainedMemoryBytes() {
-    if (typeof process.constrainedMemory !== "function") {
-        throw unsupported("constrainedMemory");
-    }
     try {
         return process.constrainedMemory();
     } catch (error) {
@@ -253,6 +237,13 @@ export function killProcess(pid, signal) {
     }
 }
 
+function credentialOperation(operation, name) {
+    if (typeof operation !== "function") {
+        throw new Error("ERR_UNSUPPORTED_OPERATION: process." + name + " is not available on this platform");
+    }
+    return operation;
+}
+
 function credentialFunction(kind) {
     if (kind === 0) return [process.getuid, process.setuid, "getuid", "setuid"];
     if (kind === 1) return [process.geteuid, process.seteuid, "geteuid", "seteuid"];
@@ -262,11 +253,8 @@ function credentialFunction(kind) {
 
 export function getUserId(kind) {
     const [read, , readName] = credentialFunction(kind);
-    if (typeof read !== "function") {
-        throw unsupported(readName);
-    }
     try {
-        return read.call(process);
+        return credentialOperation(read, readName).call(process);
     } catch (error) {
         throw coded(error);
     }
@@ -274,57 +262,42 @@ export function getUserId(kind) {
 
 export function setUserId(kind, isName, id, name) {
     const [, write, , writeName] = credentialFunction(kind);
-    if (typeof write !== "function") {
-        throw unsupported(writeName);
-    }
     try {
-        write.call(process, isName ? name : id);
+        credentialOperation(write, writeName).call(process, isName ? name : id);
     } catch (error) {
         throw coded(error);
     }
 }
 
 export function getGroupIds() {
-    if (typeof process.getgroups !== "function") {
-        throw unsupported("getgroups");
-    }
     try {
-        return Array.from(process.getgroups());
+        return Array.from(credentialOperation(process.getgroups, "getgroups").call(process));
     } catch (error) {
         throw coded(error);
     }
 }
 
 export function setGroupIds(ids) {
-    if (typeof process.setgroups !== "function") {
-        throw unsupported("setgroups");
-    }
     try {
-        process.setgroups(Array.from(ids));
+        credentialOperation(process.setgroups, "setgroups").call(process, Array.from(ids));
     } catch (error) {
         throw coded(error);
     }
 }
 
 export function setGroupNames(names) {
-    if (typeof process.setgroups !== "function") {
-        throw unsupported("setgroups");
-    }
     try {
-        process.setgroups(Array.from(names));
+        credentialOperation(process.setgroups, "setgroups").call(process, Array.from(names));
     } catch (error) {
         throw coded(error);
     }
 }
 
 export function initGroups(isUserName, userName, userId, isGroupName, groupName, groupId) {
-    if (typeof process.initgroups !== "function") {
-        throw unsupported("initgroups");
-    }
     const user = isUserName ? userName : userId;
     const group = isGroupName ? groupName : groupId;
     try {
-        process.initgroups(user, group);
+        credentialOperation(process.initgroups, "initgroups").call(process, user, group);
     } catch (error) {
         throw coded(error);
     }

@@ -21,6 +21,12 @@ export function main(): void {
     second.close();
     if (!first.isClosed() || emitter.listenerCount("example") !== 0) throw new Error("still registered");
     if (emitter.emit("example", "c")) throw new Error("closed listener");
+    const err = emitter.onError((error: Error): void => {
+        throw new Error("closed error listener");
+    });
+    err.close();
+    err.close();
+    if (!err.isClosed()) throw new Error("error listener not removed");
     try { emitter.emitError(new Error("boom")); }
     catch (error) { stdout().write(error.message + "\n"); }
 }

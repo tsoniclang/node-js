@@ -1,10 +1,21 @@
-import { stdout, versions, resourceUsage, cpuUsage, memoryUsage, pid, hrtime, platform, cwd, onExit, onSignal } from "node:process";
+import { stdout, versions, resourceUsage, cpuUsage, memoryUsage, pid, kill, hrtime, platform, cwd, onExit, onSignal } from "node:process";
 
-export function main(): void {
+import { EventEmitter, once } from "node:events";
+import { setImmediate } from "node:timers/promises";
+
+export async function main(): Task<void> {
     const cancelled = onExit((code: int32): void => { stdout().write("unexpected"); });
     cancelled.close();
     const kept = onExit((code: int32): void => { stdout().write("exit\n"); });
     if (platform() === "linux") {
+        const seen = new Shared<EventEmitter<string>>(new EventEmitter<string>());
+        const post = copy(seen);
+        const received = once(seen.value, "signal");
+        const delivered = onSignal("SIGWINCH", move((): void => { post.value.emit("signal", "resize"); }));
+        if (!kill(pid(), "SIGWINCH")) throw new Error("signal not sent");
+        await setImmediate();
+        if ((await move(received)) !== "resize") throw new Error("no signal");
+        delivered.close();
         let rejected = false;
         try {
             const sub = onSignal("SIGSTOP", (): void => {});

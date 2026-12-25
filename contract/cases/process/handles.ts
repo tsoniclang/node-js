@@ -1,6 +1,9 @@
-import { stdout, stderr } from "node:process";
+import { stdout, stderr, stdin } from "node:process";
 
 export async function main(): Task<void> {
+    const input = stdin();
+    if ((await input.readText()) !== null) throw new Error("input not at EOF");
+    input.close();
     const output = stdout();
     const drain = output.onDrain((): void => { throw new Error("unexpected drain"); });
     const failed = output.onError((error: Error): void => { throw new Error(error.message); });

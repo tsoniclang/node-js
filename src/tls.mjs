@@ -8,7 +8,7 @@ import {
     DEFAULT_MAX_VERSION as nodeDefaultMaxVersion
 } from "tls";
 import { Buffer } from "buffer";
-import { coded, premature, subscribe } from "./events/transport.mjs";
+import { finishOnce, coded, premature, subscribe } from "./events/transport.mjs";
 
 import { buildServerOptions, buildConnectOptions, buildContextOptions } from "./tls/context.mjs";
 
@@ -65,24 +65,18 @@ export function waitSecureConnect(socket) {
             reject(premature());
             return;
         }
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             socket.removeListener("secureConnect", onSecureConnect);
             socket.removeListener("error", onError);
             socket.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) return;
-            settled = true;
-            cleanup();
-            action();
-        }
-        function onSecureConnect() { finish(() => resolve()); }
-        function onError(error) { finish(() => reject(coded(error))); }
+        function onSecureConnect() { finish(); }
+        function onError(error) { finish(coded(error)); }
         function onClose() {
-            if (socket.errored) finish(() => reject(coded(socket.errored)));
-            else if (socket.authorizationError) finish(() => reject(coded(socket.authorizationError)));
-            else finish(() => reject(premature()));
+            if (socket.errored) finish(coded(socket.errored));
+            else if (socket.authorizationError) finish(coded(socket.authorizationError));
+            else finish(premature());
         }
         socket.on("secureConnect", onSecureConnect);
         socket.on("error", onError);

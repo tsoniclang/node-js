@@ -65,7 +65,21 @@ export async function main(): Task<void> {
     stdout().write("stream dispatch ok\n");
 }
 
+async function* broken(): AsyncSequence<uint8[]> {
+    yield "first".toBytes();
+    throw new Error("sequence failed");
+}
+
 async function sourceAndStage(): Task<void> {
+    const failed = new Readable(broken());
+    if ((await failed.read()) === null) throw new Error("missing first chunk");
+    try {
+        await failed.read();
+        throw new Error("missing sequence error");
+    } catch (error) {
+        if (error.message !== "sequence failed") throw move(error);
+    }
+    failed.close();
     const fragments = Readable.from(pieces());
     checkText(await text(move(fragments)), "first last", "sequence");
     const raw: uint8[] = [65, 66];
@@ -140,6 +154,7 @@ async function values(): Task<void> {
     await tr.write(move(trData));
     await tr.write("BC");
     check(!tr.isClosed(), "transform open");
+    await tr.end();
     await tr.end();
     checkText(await move(trTask), "ABC", "transform values");
     tr.close();

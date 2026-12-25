@@ -36,6 +36,18 @@ export function subscribe(target, event, listener) {
     };
 }
 
+// Each caller selects the outcome and names the listeners to detach.
+export function finishOnce(resolve, reject, cleanup) {
+    let settled = false;
+    return error => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (error === undefined) resolve();
+        else reject(error);
+    };
+}
+
 export function observeTask(task, onFailure) {
     task.catch(error => {
         // Event delivery cannot return a task to the platform.

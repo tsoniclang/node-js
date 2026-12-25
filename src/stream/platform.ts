@@ -91,11 +91,6 @@ export function duplexFromNative(native: NativeStream): Duplex {
     return new Duplex(new NativeReadableSource(port), new NativeWritableSink(port));
 }
 
-export function duplexFromBorrowedNative(native: NativeStream): Duplex {
-    const port = adoptNative(native, false);
-    return new Duplex(new NativeReadableSource(port), new NativeWritableSink(port));
-}
-
 export function transformFromNative(native: NativeStream): Transform {
     return new Transform(duplexFromNative(native));
 }

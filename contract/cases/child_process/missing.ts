@@ -26,6 +26,11 @@ export async function main(): Task<void> {
     if ((sync.errorCode ?? "") !== "ENOENT") throw new Error("spawnSync missing code");
     stdout().write("spawnSync missing\n");
     const child = spawn("./absent");
+    const notified = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const mark = copy(notified);
+    const token = child.onError(move((error: Error): void => {
+        mark.value.store(error.message.startsWith("ENOENT:"));
+    }));
     const input = copy(child.stdin);
     if (input !== null) input.close();
     const output = copy(child.stdout);
@@ -39,6 +44,8 @@ export async function main(): Task<void> {
         expectMissing("spawn", error.message);
         stdout().write("spawn missing\n");
     }
+    if (!notified.value.load()) throw new Error("missing child error event");
+    token.close();
     try {
         await child.wait();
         throw new Error("spawn repeat missing succeeded");

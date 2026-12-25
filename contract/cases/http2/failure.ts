@@ -1,4 +1,4 @@
-import { createServer, connect, ServerHttp2Stream, ServerOptions, ClientSessionOptions, Settings } from "node:http2";
+import { createServer, connect, ServerHttp2Session, ServerHttp2Stream, ServerOptions, ClientSessionOptions, Settings } from "node:http2";
 import { Headers } from "node:http";
 import { stdout } from "node:process";
 
@@ -46,13 +46,36 @@ export async function main(): Task<void> {
     const session = await connect(authority);
     let headers = new Headers();
     headers.set(":method", "GET");
+    let invalid = new Headers();
+    invalid.set(":status", "200");
+    try {
+        const incorrect = session.request(invalid);
+        throw new Error("accepted response pseudo-header");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_HTTP2_INVALID_HEADER_VALUE:")) throw move(error);
+    }
     const first = session.request(headers);
+    if (first.destroyed()) throw new Error("new stream destroyed");
     try {
         const result = await first.responseHeaders();
     } catch {
         stdout().write("closed\n");
     }
     listener.close();
+    const reset = server.onStream(async (stream: owned<ServerHttp2Stream>, request: owned<Headers>): Task<void> => {
+        stream.onError((error: Error): void => {
+            if (!error.message.startsWith("ERR_HTTP2_STREAM_ERROR:")) throw new Error(error.message);
+        });
+        stream.closeWithCode(2);
+    });
+    const interrupted = session.request(headers);
+    try {
+        const unexpected = await interrupted.responseHeaders();
+        throw new Error("missing stream reset");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_HTTP2_STREAM_ERROR:")) throw move(error);
+    }
+    reset.close();
     const good = server.onStream(succeed);
     const next = session.request(headers);
     const response = await next.responseHeaders();
@@ -62,6 +85,17 @@ export async function main(): Task<void> {
     if (end !== null) throw new Error("nonempty");
     await session.close();
     good.close();
+    const failure = server.onSession(async (session: owned<ServerHttp2Session>): Task<void> => {
+        throw new Error("handler failed");
+    });
+    try {
+        const aborted = await connect(authority);
+        await aborted.close();
+    } catch (error) {
+        if (!error.message.startsWith("ERR_STREAM_PREMATURE_CLOSE:") && !error.message.startsWith("ECONNRESET:")) throw move(error);
+    }
+    if (errors.value.load() !== 2) throw new Error("session failure not delivered");
+    failure.close();
     monitor.close();
     await server.close();
     try {

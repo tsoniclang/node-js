@@ -1,4 +1,4 @@
-import { coded, premature, writeFailure, subscribe } from "./events/transport.mjs";
+import { finishOnce, coded, premature, writeFailure, subscribe } from "./events/transport.mjs";
 import { createServer as nodeCreateServer, connect as nodeConnect } from "net";
 import { finished as nodeFinished } from "stream/promises";
 
@@ -110,31 +110,23 @@ export function waitConnect(socket) {
             resolve();
             return;
         }
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             socket.removeListener("connect", onConnect);
             socket.removeListener("error", onError);
             socket.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
         function onConnect() {
-            finish(() => resolve());
+            finish();
         }
         function onError(error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
         function onClose() {
             if (socket.errored) {
-                finish(() => reject(coded(socket.errored)));
+                finish(coded(socket.errored));
             } else {
-                finish(() => reject(premature()));
+                finish(premature());
             }
         }
         socket.on("connect", onConnect);
@@ -149,28 +141,20 @@ export function waitListening(server) {
             resolve();
             return;
         }
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             server.removeListener("listening", onListening);
             server.removeListener("error", onError);
             server.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
         function onListening() {
-            finish(() => resolve());
+            finish();
         }
         function onError(error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
         function onClose() {
-            finish(() => reject(premature()));
+            finish(premature());
         }
         server.on("listening", onListening);
         server.on("error", onError);
@@ -264,27 +248,19 @@ function writeChunk(socket, chunk) {
             reject(premature());
             return;
         }
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             socket.removeListener("error", onError);
             socket.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
         function onError(error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
         function onClose() {
             if (socket.errored) {
-                finish(() => reject(coded(socket.errored)));
+                finish(coded(socket.errored));
             } else {
-                finish(() => reject(premature()));
+                finish(premature());
             }
         }
         socket.on("error", onError);
@@ -293,13 +269,13 @@ function writeChunk(socket, chunk) {
             socket.write(chunk, (error) => {
                 void chunk;
                 if (error) {
-                    finish(() => reject(writeFailure(socket, error)));
+                    finish(writeFailure(socket, error));
                 } else {
-                    finish(() => resolve());
+                    finish();
                 }
             });
         } catch (error) {
-            finish(() => reject(writeFailure(socket, error)));
+            finish(writeFailure(socket, error));
         }
     });
 }
@@ -321,33 +297,25 @@ export function endSocket(socket) {
             resolve();
             return;
         }
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             socket.removeListener("finish", onFinish);
             socket.removeListener("error", onError);
             socket.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
         function onFinish() {
-            finish(() => resolve());
+            finish();
         }
         function onError(error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
         function onClose() {
             if (socket.errored) {
-                finish(() => reject(coded(socket.errored)));
+                finish(coded(socket.errored));
             } else if (socket.writableFinished) {
-                finish(() => resolve());
+                finish();
             } else {
-                finish(() => reject(premature()));
+                finish(premature());
             }
         }
         socket.on("finish", onFinish);
@@ -357,7 +325,7 @@ export function endSocket(socket) {
             try {
                 socket.end();
             } catch (error) {
-                finish(() => reject(coded(error)));
+                finish(coded(error));
             }
         }
     });
