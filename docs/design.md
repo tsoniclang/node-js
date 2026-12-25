@@ -260,7 +260,10 @@ them alive until the run ends. The driver installs the package and its
 declared dependencies, builds the program and runs it in that folder.
 Scratch folders are under the selected provider's `.temp`.
 
-The result has `ok`, `code`, `output` and `errors`. Output and error output
+The result has `ok`, `code`, `output` and `errors`. Once built, `command`
+contains the executable and arguments for this same installed program.
+On Linux the runner uses them to repeat the terminal and abort checks
+for each target. It passes each argument separately. Output and error output
 stay separate. A failed build has `ok: false` and `code: "build"` so it
 cannot pass a case expecting a particular exit code. Every target uses the
 same output, error, exit and cleanup checks.
@@ -299,7 +302,7 @@ from the checked client. Other declarations require client uses. The
 closed bodies establish reachability. Ordinary, limit and error cases
 still have to run.
 
-Once per full JavaScript run, `test/support/run.mjs` supplies the exact client
+Once per full provider run, `test/support/run.mjs` supplies the exact client
 sources, including generated programs, to the test reader in
 `tsonic-js/test/support/uses.mjs`. `TSONIC_USES` may name another copy of
 this script. `TSONIC_ROOT` names the compiler checkout. Without these
@@ -307,9 +310,21 @@ overrides both projects are siblings of this package. The reader uses the Tsonic
 selected calls, fields and constants. `test/contract/scope.mjs` matches each by
 declaring module and source offset. An interface call uses the source offset of the interface name
 and the ordered slot. A target that the compiler cannot identify counts for
-no declaration. No target-specific provider repeats this check.
+no declaration. Compile the sources against the common form for this count
+so an export keeps the same identity across targets. Count a source
+only when it built, ran and passed against this provider, including
+all output and process checks. No pending program gets credit.
 
-`test/contract/uncovered.json` lists outstanding signatures by defining file.
+During porting, `test/contract/missing.json` in the other provider lists
+missing signatures by module, sorted by module then signature. Check
+the exact difference in both directions against the common form,
+including aliases. An unimplemented interface clause in a class heading
+is a missing part of the signature. Check the order of fields that are
+present. Disallow every additional declaration. This list can only
+shrink. Remove the temporary comparison when it is empty.
+
+Each provider's `test/contract/uncovered.json` lists outstanding signatures
+by defining file across the whole reference, including absent modules.
 Reject missing, duplicate, stale or already covered entries. Report
 covered and outstanding totals independently of client execution results.
 Each completed group removes its outstanding entries. The completed
