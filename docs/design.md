@@ -252,9 +252,9 @@ No host import, native declaration or host-only field belongs there.
 | src/url/parts.ts | QueryEntry, LegacyUrl and HttpUrlOptions |
 | src/querystring/options.ts | ParseOptions and StringifyOptions |
 
-An implementation helper is private as well. The list in tsonic.json
-is the exact inventory of the private files that have landed. The scope
-test follows named re-exports and compares public members in both directions.
+The internal list in `tsonic.json` names the private modules, including
+implementation helpers. The scope test follows named re-exports and
+compares public members in both directions.
 
 ## 10. Compiler requirements
 
