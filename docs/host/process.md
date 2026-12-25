@@ -294,6 +294,9 @@ The installed `tty/standard.ts` case checks both output dimensions, color capabi
 operations and raw mode. The pipe case reads through EOF. A process signal
 test targets only the client itself.
 
+A signal-zero existence check for an absent process on Linux must
+report ESRCH without delivering a signal.
+
 ### Files of process
 
 - `contract/cases/process/env.out`, `contract/cases/process/env.ts`

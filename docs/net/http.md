@@ -348,8 +348,15 @@ the stream. The abort operation has no input to validate and does not
 call the abort listener on this stack. Errors raised by user error
 listeners stop at the handler boundary.
 
+The tail client reads bytes 61 E2 in hexadecimal until EOF. It checks
+that the decoder emits `a` and one replacement character and a second
+read at EOF returns null. Subscribing after a failed request never
+delivers a response. Trailer names and values have passed HTTP validation
+when Node receives the snapshot, so adding them cannot fail validation.
+
 ### Files of http
 
+- `contract/cases/http/tail.out`, `contract/cases/http/tail.ts`
 - `contract/cases/http/request-errors.out`, `contract/cases/http/request-errors.ts`
 - `contract/cases/http/fields.out`, `contract/cases/http/fields.ts`
 - `contract/cases/http/delivery.out`, `contract/cases/http/delivery.ts`

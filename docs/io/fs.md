@@ -330,8 +330,13 @@ Check directory and junction link kinds, invalid kinds, incompatible copy
 flags, default glob exclusions, an explicitly auto-closing stream,
 nonfinite times and an invalid path when opening a stream.
 
+With both watch options absent a missing path still reports ENOENT.
+The native iterator cancels an outstanding read on return. Both the
+pending and subsequent reads then report completion.
+
 ### Files of fs
 
+- `contract/cases/fs/promises/options.out`, `contract/cases/fs/promises/options.ts`
 - `contract/cases/fs/append.out`, `contract/cases/fs/append.ts`
 - `contract/cases/fs/link-kinds.out`, `contract/cases/fs/link-kinds.ts`
 - `contract/cases/fs/bytes.out`, `contract/cases/fs/bytes.ts`

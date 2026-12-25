@@ -209,7 +209,7 @@ All timeout and delay fields and arguments in this module are milliseconds.
 
 ## errors
 
-Invalid settings, headers and pseudo-header combinations in synchronous operations throw at the call. The codes include `ERR_HTTP2_INVALID_SETTING_VALUE`, `ERR_INVALID_HTTP_TOKEN` and `ERR_HTTP2_INVALID_HEADER_VALUE`. The `connect` task reports invalid settings and TLS versions. The `listen` task reports invalid ports with `ERR_SOCKET_BAD_PORT`. Validation precedes any connection or listener state change. Runtime failures are task failures or events with codes preserved at the start: `ECONNREFUSED`, `ECONNRESET`, `ERR_HTTP2_STREAM_ERROR`, `ERR_HTTP2_STREAM_CANCEL`, `ERR_HTTP2_SESSION_ERROR`, `ERR_HTTP2_GOAWAY_SESSION`, `ERR_HTTP2_PING_CANCEL`, `ERR_STREAM_PREMATURE_CLOSE`, `ERR_SERVER_NOT_RUNNING`. Closing or destroying fails pending tasks once; handler failures never crash the process.
+Invalid settings and malformed header names throw at the call. The codes include `ERR_HTTP2_INVALID_SETTING_VALUE` and `ERR_INVALID_HTTP_TOKEN`. Node validates pseudo-headers for the particular operation on the copied fields. An unknown request name or a response with `:path` throws `ERR_HTTP2_INVALID_PSEUDOHEADER`. Duplicate request paths throw `ERR_HTTP2_HEADER_SINGLE_VALUE`. A request containing `:status` or an empty `:path` opens a stream on Node 26.13.1. A Node peer resets that stream with `ERR_HTTP2_STREAM_ERROR`. The `connect` task reports invalid settings and TLS versions. The `listen` task reports invalid ports with `ERR_SOCKET_BAD_PORT`. Validation precedes any connection or listener state change. Runtime failures are task failures or events with codes preserved at the start: `ECONNREFUSED`, `ECONNRESET`, `ERR_HTTP2_STREAM_ERROR`, `ERR_HTTP2_STREAM_CANCEL`, `ERR_HTTP2_SESSION_ERROR`, `ERR_HTTP2_GOAWAY_SESSION`, `ERR_HTTP2_PING_CANCEL`, `ERR_STREAM_PREMATURE_CLOSE`, `ERR_SERVER_NOT_RUNNING`. Closing or destroying fails pending tasks once; handler failures never crash the process.
 
 ## omissions
 
@@ -276,9 +276,13 @@ its own Headers value. A cancelled wait removes its registration.
 [Node HTTP/2 stream operations](https://nodejs.org/api/http2.html#http2streamadditionalheadersheaders)
 distinguish informational headers and trailers.
 
-Check rejection of a response pseudo-header on a request before opening
-a stream, client stream destruction, and delivery of a rejected session
+Check immediate rejection of unknown and repeated pseudo-headers,
+peer rejection after opening a stream, client stream destruction and delivery of a rejected session
 handler to the server error listener.
+
+The stream close code is already `uint32`, exactly the range Node accepts.
+Response headers arrive once. A pending response has exactly one wake
+ticket until completion or release.
 
 The HTTP/2 session handshake uses the shared `finishOnce` in
 `src/events/transport.mjs` for completion after listener removal. The installed failure client checks that an HTTP/2
@@ -311,8 +315,15 @@ headers, a ping after a close, and stream disposal without a listener.
 The installed cases check a wrong authority, malformed credentials and
 pseudo-headers in trailers.
 
+The tail client reads bytes 61 E2 in hexadecimal until EOF. It checks
+that the decoder emits `a` and one replacement character and a second
+read at EOF returns null. The installed client also checks that an
+empty request path fails the stream. Native checks queue twelve pings
+together. With the default limit ten succeed and two report cancellation.
+
 ### Files of http2
 
+- `contract/cases/http2/tail.out`, `contract/cases/http2/tail.ts`
 - `contract/cases/http2/lifecycle.out`, `contract/cases/http2/lifecycle.ts`
 - `contract/cases/http2/cancel.out`, `contract/cases/http2/cancel.ts`
 - `contract/cases/http2/clear.out`, `contract/cases/http2/clear.ts`

@@ -140,6 +140,10 @@ transfers ownership without exposing a platform object.
 With no detail set, a mark with options has exactly the same name, type,
 null detail and zero duration as a mark without options.
 
+Registration uses only the entryTypes form with a string list. It cannot
+switch observer modes or supply an invalid options shape and does not
+throw. Unsupported entry names select no events.
+
 ### Files of perf_hooks
 
 - `contract/cases/perf_hooks/loop.out`, `contract/cases/perf_hooks/loop.ts`

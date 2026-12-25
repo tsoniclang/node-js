@@ -160,6 +160,9 @@ exit, returned byte data and port transfer to the parent. A native test
 sends unsupported payloads followed by supported ones on each transport
 and closes a port or channel during delivery to a second listener.
 
+The constructor without options always has null standard input. Only
+the constructor with options needs to inspect the returned input stream.
+
 ### Files of worker_threads
 
 - `contract/cases/worker_threads/broadcast.out`, `contract/cases/worker_threads/broadcast.ts`

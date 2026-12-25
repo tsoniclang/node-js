@@ -186,6 +186,9 @@ generated test keys, agreement of the two endpoints, RFC HKDF vectors,
 authentication failure, signature mismatch, repeated finalization, invalid
 lengths, partial random fills, async ownership and errors. Never print keys.
 
+Check both validation before submitting a key generation request and
+the asynchronous provider error for an RSA modulus of one bit.
+
 ### Files of crypto
 
 - `contract/cases/crypto/derive.out`, `contract/cases/crypto/derive.ts`

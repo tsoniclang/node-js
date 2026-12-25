@@ -70,6 +70,9 @@ When decoding, consume exactly the valid prefix of a malformed UTF-8
 sequence before emitting U+FFFD. An invalid triplet stays literal.
 Verify distinct names, immutable copies, `toString` and import behavior.
 
+Escaping emits only ASCII bytes. Failure to form a UTF-8 string from
+that result indicates a broken internal invariant and must report it.
+
 ### Files of querystring
 
 - `contract/cases/querystring/percent.out`, `contract/cases/querystring/percent.ts`

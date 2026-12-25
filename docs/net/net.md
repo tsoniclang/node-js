@@ -256,8 +256,14 @@ forms and verify the error at await. In IPv6 formatting every low
 four-bit digit must produce an ASCII character. An invalid result is an
 internal error because omitting the digit would change the address.
 
+The tail client reads bytes 61 E2 in hexadecimal until EOF. It checks
+that the decoder emits `a` and one replacement character and a second
+read at EOF returns null. Native checks cover a saved socket error at close
+and a close after the final write has finished.
+
 ### Files of net
 
+- `contract/cases/net/tail.out`, `contract/cases/net/tail.ts`
 - `contract/cases/net/connection-errors.out`, `contract/cases/net/connection-errors.ts`
 - `contract/cases/net/lifecycle.out`, `contract/cases/net/lifecycle.ts`
 - `contract/cases/net/tcp-options.out`, `contract/cases/net/tcp-options.ts`

@@ -118,8 +118,12 @@ input from `write` and the input stream.
 A failing prompt sink reports its error to the uncaught exception listener
 even though writing the prompt does not return a task.
 
+When a question and a line iterator share an interface, both receive
+the first answer. The iterator stays active for the next line.
+
 ### Files of readline
 
+- `contract/cases/readline/shared.out`, `contract/cases/readline/shared.ts`
 - `contract/cases/readline/output-failure.out`, `contract/cases/readline/output-failure.ts`
 - `contract/cases/readline/cancel.out`, `contract/cases/readline/cancel.ts`
 - `contract/cases/readline/close.out`, `contract/cases/readline/close.ts`

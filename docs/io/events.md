@@ -132,8 +132,13 @@ events. The first completion removes the listeners before resolving or
 rejecting. Further completions have no effect. The calling module owns
 the event list, success condition and error selection.
 
+A subscription may outlive its emitter. Closing it twice then does
+nothing. Test two queued events followed by one emitted during the wait.
+A wait either consumes a signal or installs one non-null handle.
+
 ### Files of events
 
+- `contract/cases/events/life.out`, `contract/cases/events/life.ts`
 - `contract/cases/events/dispatch.out`, `contract/cases/events/dispatch.ts`
 - `contract/cases/events/errors.out`, `contract/cases/events/errors.ts`, `contract/cases/events/errors.warnings`
 - `contract/cases/events/nested.out`, `contract/cases/events/nested.ts`

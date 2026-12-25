@@ -260,8 +260,18 @@ The two ticket operations have no failure after the public length
 check. The context belongs to the server and Node accepts a buffer of
 exactly 48 bytes. Keep the copy at each ownership boundary.
 
+The tail client reads bytes 61 E2 in hexadecimal until EOF. It checks
+that the decoder emits `a` and one replacement character and a second
+read at EOF returns null. Also check an accepted connection with
+no client certificate, explicit signature algorithms and default trust
+with both a DNS name and a numeric address. The calls client throws
+from two callbacks before a task exists. These failures reach the same
+listeners as failures after the callbacks return tasks.
+
 ### Files of tls
 
+- `contract/cases/tls/tail.out`, `contract/cases/tls/tail.ts`
+- `contract/cases/tls/calls.out`, `contract/cases/tls/calls.ts`
 - `contract/cases/tls/subjects.out`, `contract/cases/tls/subjects.ts`
 - `contract/cases/tls/context-errors.out`, `contract/cases/tls/context-errors.ts`
 - `contract/cases/tls/listener.out`, `contract/cases/tls/listener.ts`
