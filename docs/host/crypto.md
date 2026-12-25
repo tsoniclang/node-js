@@ -140,9 +140,13 @@ export function getCiphers(): string[];
 ### Values and failures
 
 Use standard host library operations. Both `hash` overloads produce
-lowercase hex. The hash names are `md5`, `sha1`, `sha256`, `sha384`,
-`sha512`, `sha3-224`, `sha3-256`, `sha3-384` and `sha3-512`, subject
-to provider availability. Other names fail with `ERR_INVALID_ARG_VALUE`.
+lowercase hex. Each target must implement `md5`, `sha1`, `sha256`, `sha384`,
+`sha512`, `sha3-224`, `sha3-256`, `sha3-384` and `sha3-512`. The JavaScript
+library passes the requested name unchanged to Node, including aliases
+and provider-specific names. Programs for multiple targets cannot depend
+on additional names. An unsupported digest yields
+`ERR_CRYPTO_INVALID_DIGEST`, including in the two hash operations for
+which Node supplies only a message.
 Hash and cipher state changes through the mutable receiver. Update consumes
 the current input during the call. A final result closes that state. A
 second hash digest fails with ERR_CRYPTO_HASH_FINALIZED. A second HMAC
@@ -150,7 +154,12 @@ digest is empty as in Node. Never copy a
 cipher or HMAC state through an operation the provider lacks.
 
 Key generation accepts rsa, ec, ed25519 and x25519, with modulusLength for
-RSA and namedCurve for EC. Import operations return handles. The host
+RSA and namedCurve for EC. These four key families define the portable
+form. Other families can need provider-specific parameters absent from
+`KeyPairOptions`. Both output encodings select PEM, so Node returns text.
+Metadata comes directly from the provider's opaque key object. Map an
+absent optional field to null. Node copies the bytes supplied to
+`createSecretKey` during the call. Import operations return handles. The host
 diffieHellman operation on compatible key objects supplies key agreement.
 Use the one-shot provider sign and verify operations with a nullable
 algorithm for keys that specify their own algorithm. A signature mismatch
@@ -170,7 +179,9 @@ typed overloads. Only Hash offers a state copy when the provider supports it.
 ### Cases
 
 The installed clients are in `contract/cases/crypto/`. Compare digest, streaming and one-shot results with host-library controls,
-including SHA-3 and unsupported names. Exercise round trips with freshly
+including SHA-3, aliases, provider extensions advertised by `getHashes`
+and unsupported names. Check errors for invalid constructor arguments,
+closed states, typed key operations, asynchronous requests and lengths. Exercise round trips with freshly
 generated test keys, agreement of the two endpoints, RFC HKDF vectors,
 authentication failure, signature mismatch, repeated finalization, invalid
 lengths, partial random fills, async ownership and errors. Never print keys.
@@ -178,6 +189,8 @@ lengths, partial random fills, async ownership and errors. Never print keys.
 ### Files of crypto
 
 - `contract/cases/crypto/derive.out`, `contract/cases/crypto/derive.ts`
+- `contract/cases/crypto/digests.out`, `contract/cases/crypto/digests.ts`
+- `contract/cases/crypto/failures.out`, `contract/cases/crypto/failures.ts`
 - `contract/cases/crypto/incremental.out`, `contract/cases/crypto/incremental.ts`
 - `contract/cases/crypto/md5-abc.out`, `contract/cases/crypto/md5-abc.ts`
 - `contract/cases/crypto/md5-empty.out`, `contract/cases/crypto/md5-empty.ts`
