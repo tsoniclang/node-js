@@ -53,7 +53,8 @@ error listener, `emitError` throws its input. Return false for an ordinary
 event with no listeners.
 
 The default listener warning threshold is ten. Each emitter owns its
-threshold. Zero disables the warning. The first registration beyond the
+threshold. Zero disables the warning. The map has no empty lists after a mutation, so each key names a live event.
+The first registration beyond the
 threshold emits `MaxListenersExceededWarning` once per list. Removing the last
 listener resets the warning. No mutable module state exists in Tsonic.
 The module-level setter with no emitter is excluded for that reason.
@@ -70,7 +71,7 @@ early close. A private Wake supplies the pending wait. No timer polling is neede
 - Error payload as a generic `T`: `Error` is not `Copyable`; the dedicated `onError`/`emitError` channel keeps Node's throwing semantics without a shared or borrowed error value.
 - `on` and `once` over `EventEmitter` payloads that are handles: not expressible through `Copyable`; owners provide their own concrete subscription methods.
 
-**Installed clients.** `contract/cases/events/` contains `dispatch.ts`,
+**Installed clients.** `contract/cases/events/` contains `dispatch.ts`, `errors.ts`,
 `nested.ts`, `once-task.ts`, `order.ts`, `release.ts`, `remove-during.ts`
 and `sequence.ts`.
 
@@ -121,6 +122,7 @@ one pass. No transfer by repeated removal from the front of a list.
 
 Error subscriptions are persistent. Emit the snapshot in order, outside
 the lock. Only ordinary named events need a one-shot claim and removal.
+Check warning and removal on the dedicated error channel.
 Closing the error subscription twice removes the listener once. The next
 error with no listener is thrown.
 
@@ -132,6 +134,7 @@ the event list, success condition and error selection.
 ### Files of events
 
 - `contract/cases/events/dispatch.out`, `contract/cases/events/dispatch.ts`
+- `contract/cases/events/errors.out`, `contract/cases/events/errors.ts`
 - `contract/cases/events/nested.out`, `contract/cases/events/nested.ts`
 - `contract/cases/events/once-task.out`, `contract/cases/events/once-task.ts`
 - `contract/cases/events/order.out`, `contract/cases/events/order.ts`, `contract/cases/events/order.warnings`

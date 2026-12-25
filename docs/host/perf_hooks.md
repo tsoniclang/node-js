@@ -137,6 +137,9 @@ The handle inputs of factory-created classes belong to the private module
 `src/perf_hooks/entries.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
+With no detail set, a mark with options has exactly the same name, type,
+null detail and zero duration as a mark without options.
+
 ### Files of perf_hooks
 
 - `contract/cases/perf_hooks/loop.out`, `contract/cases/perf_hooks/loop.ts`

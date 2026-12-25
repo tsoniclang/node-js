@@ -117,7 +117,10 @@ arrays. It selects the matching synchronous, callback or stream routine after
 checking the codec name. A callback completes the promise returned by
 `compress`. The shared target converts the promise to a task. The private
 stream factory wraps the result of `createStream` in a `Transform`.
-`crc32Native` converts the platform checksum to an unsigned 32-bit value.
+`crc32Native` takes bytes and an unsigned 32-bit seed. These are the full
+domain of Node's synchronous operation, which cannot reject either input.
+Compression and decompression use `src/events/transport.mjs` to preserve
+coded errors. Check malformed data at await and invalid stream settings.
 `src/zlib.rules.json` declares retention of the owned byte arrays during
 asynchronous work. All operations run on the program thread. Importing the
 module opens no files and starts no work.

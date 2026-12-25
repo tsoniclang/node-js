@@ -41,8 +41,8 @@ the interface cancels the read and leaves the underlying streams open.
 Node readline owns UTF-8 decoding, split CRLF, EOF, history, tab expansion,
 terminal editing and cursor preservation. Set terminal explicitly for a
 terminal sink. A plain WritableSink has no terminal metadata and defaults to
-line mode. crlfDelay is in milliseconds, at most 2147483647, with Node's
-100 ms floor. tabSize must be positive. Invalid ranges fail synchronously.
+line mode. crlfDelay accepts the full uint32 range in milliseconds, with Node's
+100 ms floor. The editor compares elapsed time without scheduling a timer. tabSize must be positive. Invalid ranges fail synchronously.
 The prompt defaults to `> `. A question writes its query without changing
 the configured prompt. Prompt and edit output go to the sink in order.
 The reader and its asynchronous output observer share the reader's ended
@@ -106,7 +106,8 @@ line. EOF or explicit close before the answer fails it with ERR_USE_AFTER_CLOSE.
 The InterfaceHandle constructor parameter is internal. No native object
 crosses the public API. Installed tests in contract/cases/readline cover
 both forms, prompt behavior, line endings, terminal editing, early exit,
-invalid options, errors and cancellation.
+invalid options, the maximum CRLF delay, unanswered questions at EOF,
+errors and cancellation. A closed interface ignores a prompt.
 
 
 The installed client `readline/shutdown.ts` closes both kinds of interface

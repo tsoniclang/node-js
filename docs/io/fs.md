@@ -326,9 +326,14 @@ The handle inputs of factory-created classes belong to the private module
 `src/fs/handles.ts` or `src/fs/watch-handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
+Check directory and junction link kinds, invalid kinds, incompatible copy
+flags, default glob exclusions, an explicitly auto-closing stream,
+nonfinite times and an invalid path when opening a stream.
+
 ### Files of fs
 
 - `contract/cases/fs/append.out`, `contract/cases/fs/append.ts`
+- `contract/cases/fs/link-kinds.out`, `contract/cases/fs/link-kinds.ts`
 - `contract/cases/fs/bytes.out`, `contract/cases/fs/bytes.ts`
 - `contract/cases/fs/empty.out`, `contract/cases/fs/empty.ts`
 - `contract/cases/fs/errors/copy-over.out`, `contract/cases/fs/errors/copy-over.ts`

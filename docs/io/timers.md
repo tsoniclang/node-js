@@ -94,6 +94,9 @@ The handle inputs of factory-created classes belong to the private module
 `src/timers/handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
+Check an immediate closed again after delivery, an interval which stays
+live until explicit close and defaults on each promise option object.
+
 ### Files of timers
 
 - `contract/cases/timers/cancellation.out`, `contract/cases/timers/cancellation.ts`

@@ -59,11 +59,11 @@ The test column names installed clients, grouped by module.
 | services | tty | Terminal detection and mode queries | process | `src` | `src/tty.ts` | `docs/io/tty.md` | `contract/cases/tty` |
 | services | fs | Files, directories, watchers and open handles | events, stream | `src`, `src/fs` | `src/fs.ts`, `src/fs/promises.ts` | `docs/io/fs.md` | `contract/cases/fs` |
 | services | readline | Line editing, questions and prompt lifetime | events, stream | `src`, `src/readline` | `src/readline.ts`, `src/readline/promises.ts` | `docs/io/readline.md` | `contract/cases/readline` |
-| services | util | Formatting, parsing and inspection | process | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
+| services | util | Formatting, parsing and inspection | events, process | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
 | services | console | Console formatting, groups and output | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
 | services | perf_hooks | Performance records, timing and observers | events | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
 | services | crypto | Hash, signature, cipher and random operations | buffer, events | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
-| services | zlib | Compression and decompression | stream | `src` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
+| services | zlib | Compression and decompression | events, stream | `src` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
 | services | url | URL parsing and query parameters | events | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
 | services | querystring | Legacy query parsing and serialization | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
 | network | net | Socket addresses, TCP and local sockets | events, stream | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |
@@ -74,7 +74,7 @@ The test column names installed clients, grouped by module.
 | network | https | HTTP requests and servers over TLS | events, http, net, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
 | tests | contract | Package structure, signatures and checked client uses | — | `test/contract` | — | `docs/design.md` | `test/contract` |
 | tests | support | Installed builds, fixtures and Node controls | contract | `test/support` | — | `docs/design.md` | `test/support` |
-| tests | platform | Native event ordering and resource lifetime | child_process, dgram, fs, http, http2, net, process, stream, tls, worker_threads, zlib | `test/platform` | — | `docs/design.md` | `test/platform` |
+| tests | platform | Native event ordering and resource lifetime | child_process, dgram, events, fs, http, http2, net, process, stream, tls, worker_threads, zlib | `test/platform` | — | `docs/design.md` | `test/platform` |
 
 ### Structure check
 
@@ -112,7 +112,7 @@ The import name of each public Node module determines its path.
 | --- | --- | --- |
 | `number` | `int32` for codes and descriptors, `uint32` for counts, `int64` for sizes of files and memory, `float64` for times and fractions | the exact type of the platform |
 | `string \| Buffer \| URL` as a path | `string` | |
-| a text or bytes, by an option | two signatures: `readFileSync(path): uint8[]` and `readFileSync(path, encoding): string`. `encoding` can only be `"utf8"`; any other text fails. | |
+| a text or bytes, by an option | two signatures: `readFileSync(path): uint8[]` and `readFileSync(path, encoding): string`. Use a nonempty text encoding for the string result. An empty encoding selects bytes in Node, which would violate that result type. | |
 | bytes as an input of a function that ends before it returns | `Slice<uint8>` | no copy at the call. For tasks see below. |
 | bytes as a result | `uint8[]` | the program owns them |
 | options object | a class with the name from `@types/node`. Required fields are inputs of the constructor, the others are `T \| null` and begin as `null`. | |
@@ -137,14 +137,14 @@ The import name of each public Node module determines its path.
 | the system refuses the access | `EACCES` or `EPERM`, as the system says |
 | a part of the path is a file and not a directory | `ENOTDIR`, on Windows also `ENOENT` |
 | a directory is read as a file | `EISDIR` |
-| a text that is not in the list of allowed ones | `ERR_INVALID_ARG_VALUE` |
+| an invalid text choice without a more specific platform code | `ERR_INVALID_ARG_VALUE` |
 | a number outside of its range | `ERR_OUT_OF_RANGE` |
 
 Every other text is that of the platform, for example for `rm` of a directory without `recursive`. A library finds the code from the structured error of its platform and never from the end of a message. Pass a leading code through unchanged. Otherwise put the platform code first, as in `src/dns.mjs`.
 
 **When an error arrives.** A function that returns a `Task` never throws at the call. Every error is in the task, also for an input that is not allowed.
 
-**Values from a fixed list**, such as an encoding or the name of a hash, are compared here, and Node is called with the literal in each branch. So the list is the same on every platform and does not depend on how Node was built.
+**Named choices.** Validate closed choices, such as the three symlink kinds, in the shared form. Use the host for open sets such as its signals, decoder labels and available digest names. Each module names its portable operations, any host-specific limits and the errors for unsupported names.
 
 **Bytes and tasks.** A function that keeps bytes after return takes them as `owned<uint8[]>`. The task keeps them until the platform is ready, also if nobody waits for it any more. A `Slice` is only an input of functions that end before they return.
 
@@ -239,13 +239,13 @@ installed clients. They supply no credit for a public declaration.
 - `test/platform/http.mjs` checks timeout, abort and close delivery on
   HTTP servers, messages, responses and requests.
 - `test/platform/streams.mjs` checks pending writes and ends, cancellation of
-  a file open, watcher cleanup and refusal of an unknown codec.
+  a file open, watcher cleanup, transport error selection and refusal of an unknown codec.
 - `test/platform/process.mjs` checks standard stream events, process
   diagnostics, unavailable worker operations and message delivery errors.
 
 The Linux runner uses `script` and `stty` for a second run of `tty/standard.ts` with all three
 descriptors attached to one 80 by 24 terminal. It checks the exact cursor
-sequences and the restored input mode. Pipe clients retain separate output
+sequences, terminal console clearing and the restored input mode. Pipe clients retain separate output
 and error channels. Their input ends after any fixture bytes.
 
 ### Installed clients
@@ -376,7 +376,7 @@ No host import, native declaration or host-only field belongs there.
 | src/fs/options.ts | File, directory, stream and watch options |
 | src/os/values.ts | CPU, network, user and constant snapshots |
 | src/path/parts.ts | The single ParsedPath used by all three path modules |
-| src/process/values.ts | Process snapshots, validation and the supported signal names |
+| src/process/values.ts | Process snapshots, integral conversions and environment validation |
 | src/url/parts.ts | QueryEntry, LegacyUrl and HttpUrlOptions |
 | src/querystring/options.ts | ParseOptions and StringifyOptions |
 
