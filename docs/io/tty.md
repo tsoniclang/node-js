@@ -75,3 +75,8 @@ src/tty.ts imports isatty from the host. src/process/streams.ts owns stream
 behavior. src/process/native.mjs calls the terminal methods on the selected
 process output. It keeps no application values. Installed tests exercise
 pipes and closed handles. A pseudo-terminal is needed for live control.
+
+### Files of tty
+
+- `contract/cases/tty/standard.out`, `contract/cases/tty/standard.ts`
+- `src/tty.ts`

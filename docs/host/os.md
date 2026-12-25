@@ -103,3 +103,11 @@ export function constants(): OsConstants;
 ### Required scenarios for `contract/cases/os`
 
 `os-eol-nonempty`, `os-arch-platform-type`, `os-available-parallelism-positive`, `os-cpus-shape`, `os-cpus-times-nonnegative`, `os-cpus-speed-range`, `os-network-interfaces-shape`, `os-network-interfaces-copy`, `os-tmpdir-exists`, `os-homedir-nonempty`, `os-hostname-nonempty`, `os-memory-positive`, `os-loadavg-three`, `os-userinfo-shape`, `os-constants-known-signal`, `os-constants-maps-copy`, `os-devnull`, `os-endianness-value`, `os-version-release`, `os-no-import-side-effect`.
+
+### Files of os
+
+- `contract/cases/os/host-snapshots.out`, `contract/cases/os/host-snapshots.ts`
+- `contract/cases/os/records.out`, `contract/cases/os/records.ts`
+- `contract/cases/os/values.out`, `contract/cases/os/values.ts`
+- `src/os.mjs`, `src/os.rules.json`, `src/os.ts`
+- `src/os/values.ts`

@@ -4,8 +4,8 @@ Product tree:
 
     src/crypto.ts        public node:crypto
     src/crypto.mjs, src/crypto.rules.json
-    src/internal/crypto-handles.ts, src/internal/crypto-handles.rules.json
-    src/internal/encoding.ts
+    src/crypto/handles.ts, src/crypto/handles.rules.json
+    src/buffer/encoding.ts
     docs/host/crypto.md
 
 Use the bare crypto library and the host provider. The private native file src/crypto.mjs with src/crypto.rules.json covers missing overloads. Native asynchronous calls return Promises.
@@ -159,10 +159,10 @@ Validate lengths before allocation. A synchronous input is never retained.
 Async inputs are owned through completion. A native callback failure
 rejects its Promise. Closing the waiter never reuses the input storage.
 
-The handle declarations and KeyInput are in private src/internal/crypto-handles.ts.
+The handle declarations and KeyInput are in private src/crypto/handles.ts.
 Only the module can supply a KeyInput destination to the library method
 supply. No operation returns the platform key handle to the caller.
-Buffer and crypto share the encoding names in src/internal/encoding.ts.
+Buffer and crypto share the encoding names in src/buffer/encoding.ts.
 No raw pointer, OpenSSL engine configuration or process-wide provider
 mutation belongs in a portable key interface. Byte and text encodings use
 typed overloads. Only Hash offers a state copy when the provider supports it.
@@ -174,3 +174,22 @@ including SHA-3 and unsupported names. Exercise round trips with freshly
 generated test keys, agreement of the two endpoints, RFC HKDF vectors,
 authentication failure, signature mismatch, repeated finalization, invalid
 lengths, partial random fills, async ownership and errors. Never print keys.
+
+### Files of crypto
+
+- `contract/cases/crypto/derive.out`, `contract/cases/crypto/derive.ts`
+- `contract/cases/crypto/incremental.out`, `contract/cases/crypto/incremental.ts`
+- `contract/cases/crypto/md5-abc.out`, `contract/cases/crypto/md5-abc.ts`
+- `contract/cases/crypto/md5-empty.out`, `contract/cases/crypto/md5-empty.ts`
+- `contract/cases/crypto/operations.out`, `contract/cases/crypto/operations.ts`
+- `contract/cases/crypto/random-too-many.out`, `contract/cases/crypto/random-too-many.ts`
+- `contract/cases/crypto/random.out`, `contract/cases/crypto/random.ts`
+- `contract/cases/crypto/roundtrip.out`, `contract/cases/crypto/roundtrip.ts`
+- `contract/cases/crypto/sha256/abc.out`, `contract/cases/crypto/sha256/abc.ts`
+- `contract/cases/crypto/sha256/bytes.out`, `contract/cases/crypto/sha256/bytes.ts`
+- `contract/cases/crypto/sha256/empty.out`, `contract/cases/crypto/sha256/empty.ts`
+- `contract/cases/crypto/signature.out`, `contract/cases/crypto/signature.ts`
+- `contract/cases/crypto/state.out`, `contract/cases/crypto/state.ts`
+- `contract/cases/crypto/wrong-algorithm.out`, `contract/cases/crypto/wrong-algorithm.ts`
+- `src/crypto.mjs`, `src/crypto.rules.json`, `src/crypto.ts`
+- `src/crypto/handles.rules.json`, `src/crypto/handles.ts`

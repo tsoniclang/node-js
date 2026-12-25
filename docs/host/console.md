@@ -90,3 +90,14 @@ lines for the running timer have the label, elapsed milliseconds and
 three fractional digits. The log includes the formatted message. The
 end time is at least the logged time. The runner compares the elapsed
 values and removes only these two variable lines from the fixed output.
+
+### Files of console
+
+- `contract/cases/console/default.out`, `contract/cases/console/default.ts`
+- `contract/cases/console/errors.out`, `contract/cases/console/errors.ts`
+- `contract/cases/console/groups.out`, `contract/cases/console/groups.ts`
+- `contract/cases/console/timers.out`, `contract/cases/console/timers.ts`
+- `contract/cases/console/writers.out`, `contract/cases/console/writers.ts`
+- `src/console.ts`
+- `src/console/format.ts`
+- `src/console/state.mjs`, `src/console/state.rules.json`, `src/console/state.ts`

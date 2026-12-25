@@ -129,10 +129,22 @@ The constructor records URLHandle and URLSearchParamsHandle belong to the privat
 ### Tests
 
 The installed clients in `contract/cases/url/` are `file.ts`, `legacy.ts`,
-`params.ts`, `platform.ts` and `whatwg.ts`. Test absolute, relative and
+`params.ts`, `parts.ts`, `platform.ts` and `whatwg.ts`. Test absolute, relative and
 invalid inputs, origins, setters and preservation after an invalid href.
 Check live parameters, text and null initialization, append, get, getAll,
 delete, value checks, set, sort, size, entries and plus decoding.
 Test file paths in both directions, relative input, a wrong scheme,
 legacy parsing with and without queries, formatting, resolution, HTTP
 options, JSON text and import behavior.
+
+### Files of url
+
+- `contract/cases/url/file.out`, `contract/cases/url/file.ts`
+- `contract/cases/url/legacy.out`, `contract/cases/url/legacy.ts`
+- `contract/cases/url/params.out`, `contract/cases/url/params.ts`
+- `contract/cases/url/parts.out`, `contract/cases/url/parts.ts`
+- `contract/cases/url/platform.out`, `contract/cases/url/platform.ts`
+- `contract/cases/url/whatwg.out`, `contract/cases/url/whatwg.ts`
+- `src/url.mjs`, `src/url.rules.json`, `src/url.ts`
+- `src/url/params.ts`
+- `src/url/parts.ts`

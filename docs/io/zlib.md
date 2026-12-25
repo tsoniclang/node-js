@@ -137,7 +137,17 @@ src/zlib.rules.json
 - `maxOutputLength` above `int64` range and sizes above 9007199254740991 bytes: fail with `ERR_OUT_OF_RANGE` before conversion.
 
 The installed clients in `contract/cases/zlib/` are `codecs.ts`,
-`dictionary.ts`, `chunk-size.ts` and `pipeline.ts`. Exercise synchronous and task gzip
+`dictionary.ts`, `chunk-size.ts`, `pipeline.ts`, `parameters.ts` and `tasks.ts`. Exercise synchronous and task gzip
 round trips, raw deflate, unzip, Brotli, zstd when available and CRC-32.
 Check invalid data, levels, strategy, maximum output length, pipeline
 delivery, stream failures in tasks and byte ownership through completion.
+
+### Files of zlib
+
+- `contract/cases/zlib/chunk-size.out`, `contract/cases/zlib/chunk-size.ts`
+- `contract/cases/zlib/codecs.out`, `contract/cases/zlib/codecs.ts`
+- `contract/cases/zlib/dictionary.out`, `contract/cases/zlib/dictionary.ts`
+- `contract/cases/zlib/parameters.out`, `contract/cases/zlib/parameters.ts`
+- `contract/cases/zlib/pipeline.out`, `contract/cases/zlib/pipeline.ts`
+- `contract/cases/zlib/tasks.out`, `contract/cases/zlib/tasks.ts`
+- `src/zlib.mjs`, `src/zlib.rules.json`, `src/zlib.ts`

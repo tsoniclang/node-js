@@ -64,7 +64,7 @@ The task version removes its subscription on cancellation.
 
 ## Ownership and platform operations
 
-The private editor in src/internal/readline-platform.mjs accepts bytes or text
+The private editor in src/readline/platform.mjs accepts bytes or text
 and returns completed lines and rendered text from the host interface.
 It retains no program source, sink or task. Tsonic owns the read task,
 output queue and the registered listeners through node:events. The generator
@@ -113,3 +113,23 @@ The installed client `readline/shutdown.ts` closes both kinds of interface
 and their shared streams with pending prompts, in both orders. The client
 `readline/prompts.ts` reads the rendered prompts and verifies the combined
 input from `write` and the input stream.
+
+### Files of readline
+
+- `contract/cases/readline/cancel.out`, `contract/cases/readline/cancel.ts`
+- `contract/cases/readline/close.out`, `contract/cases/readline/close.ts`
+- `contract/cases/readline/inputerror.out`, `contract/cases/readline/inputerror.ts`
+- `contract/cases/readline/lines.out`, `contract/cases/readline/lines.ts`
+- `contract/cases/readline/options.out`, `contract/cases/readline/options.ts`
+- `contract/cases/readline/prompts.out`, `contract/cases/readline/prompts.ts`
+- `contract/cases/readline/question.out`, `contract/cases/readline/question.ts`
+- `contract/cases/readline/restart.out`, `contract/cases/readline/restart.ts`
+- `contract/cases/readline/shutdown.out`, `contract/cases/readline/shutdown.ts`
+- `contract/cases/readline/terminal.out`, `contract/cases/readline/terminal.ts`
+- `src/readline.ts`
+- `src/readline/core.ts`
+- `src/readline/engine.ts`
+- `src/readline/handles.ts`
+- `src/readline/platform.mjs`, `src/readline/platform.rules.json`, `src/readline/platform.ts`
+- `src/readline/promises.ts`
+- `src/readline/state.ts`

@@ -262,7 +262,7 @@ Validation fails through the task for async operations and directly for synchron
 `src/dns.ts` owns the operations. `src/dns/promises.ts` re-exports them.
 `contract/cases/dns/localhost.ts` checks literal addresses. The record
 client `contract/cases/dns/records.ts` uses an IPv4 loopback server in
-`test/dns.mjs` with an ephemeral port. The runner closes the server after
+`test/support/dns.mjs` with an ephemeral port. The runner closes the server after
 the client exits, including on failure. No case requires a public DNS server.
 
 Required checks for both entry points include the following.
@@ -304,3 +304,12 @@ ipv6first. Lookup hints are the host resolver mask. Preserve CAA tag names,
 NAPTR order and preference and all SOA integer fields. Cover invalid family,
 invalid order, a localhost service lookup, cancellation and synthetic records
 through a local DNS fixture. Shared data classes for lookup, records, resolver options and the `AnyRecord` union live in `src/dns/records.ts`.
+
+### Files of dns
+
+- `contract/cases/dns/localhost.out`, `contract/cases/dns/localhost.ts`
+- `contract/cases/dns/record-values.out`, `contract/cases/dns/record-values.ts`
+- `contract/cases/dns/records.out`, `contract/cases/dns/records.ts`
+- `src/dns.mjs`, `src/dns.rules.json`, `src/dns.ts`
+- `src/dns/promises.ts`
+- `src/dns/records.ts`

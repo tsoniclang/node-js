@@ -61,8 +61,15 @@ export function unescape(text: string): string;
 
 ### Tests
 
-The installed client is `contract/cases/querystring/values.ts`. Check
+The installed clients are `contract/cases/querystring/values.ts` and `contract/cases/querystring/options.ts`. Check
 repeated and empty names, missing equals signs, both key limit modes,
 malformed percent sequences, null options, disabled decoding and
 encoding, empty and repeated output, legacy escapes and round trips.
 Verify distinct names, immutable copies, `toString` and import behavior.
+
+### Files of querystring
+
+- `contract/cases/querystring/options.out`, `contract/cases/querystring/options.ts`
+- `contract/cases/querystring/values.out`, `contract/cases/querystring/values.ts`
+- `src/querystring.ts`
+- `src/querystring/options.ts`

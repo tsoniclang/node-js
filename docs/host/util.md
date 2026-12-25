@@ -1,6 +1,6 @@
 ## node:util
 
-The private module `src/internal/environment.ts` defines the environment entries used by parseEnv and process creation.
+The private module `src/process/environment.ts` defines the environment entries used by parseEnv and process creation.
 
 The public module is `src/util.ts`. The private modules in `src/util/`
 own argument parsing, format strings and validation. `src/util.mjs` binds
@@ -129,3 +129,17 @@ a flush. styleText applies the requested styles in order, rejecting an
 unknown name with ERR_INVALID_ARG_VALUE. parseEnv produces a fresh map,
 with the last occurrence of a name winning. Test streaming UTF-8, empty
 input, invalid styles, quoted values, duplicates and comments. The native adapters supply the operations listed above.
+
+### Files of util
+
+- `contract/cases/util/args.out`, `contract/cases/util/args.ts`
+- `contract/cases/util/defaults.out`, `contract/cases/util/defaults.ts`
+- `contract/cases/util/env.out`, `contract/cases/util/env.ts`
+- `contract/cases/util/format.out`, `contract/cases/util/format.ts`
+- `contract/cases/util/inspect.out`, `contract/cases/util/inspect.ts`
+- `contract/cases/util/records.out`, `contract/cases/util/records.ts`
+- `contract/cases/util/slices.out`, `contract/cases/util/slices.ts`
+- `contract/cases/util/text.out`, `contract/cases/util/text.ts`
+- `src/util.mjs`, `src/util.rules.json`, `src/util.ts`
+- `src/util/args.ts`
+- `src/util/format.mjs`, `src/util/format.rules.json`, `src/util/format.ts`

@@ -7,7 +7,7 @@ Product tree:
     src/perf_hooks.mjs and .rules.json      typed option objects and utilization input
     src/perf_hooks/entries.mjs and .rules.json    text detail extraction
     docs/host/perf_hooks.md
-    contract/cases/perf/     timeline, observer and histogram clients
+    contract/cases/perf_hooks/     timeline, observer and histogram clients
 
 The entries module defines private records for the described Performance and IntervalHistogram handles. Their platform objects cannot appear in public inputs. Use direct calls for their operations except where the reader cannot express an option record, a dynamic entry type, a previous utilization value or the detail of an entry. Node owns observer state, filtering of the timeline, timing and histogram collection. Only the callback list needs to filter a stored snapshot.
 
@@ -120,7 +120,7 @@ export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopU
 
 ### Tests
 
-The installed clients under `contract/cases/perf/` are `marks.ts`,
+The installed clients under `contract/cases/perf_hooks/` are `marks.ts`,
 `measures.ts`, `observer.ts`, `records.ts` and `loop.ts`. Check record constructors,
 option values, monotonic time and
 origin, marks and measures with and without options, detail copies,
@@ -136,3 +136,13 @@ reset and percentile limits. Import must have no side effects.
 The handle inputs of factory-created classes belong to the private module
 `src/perf_hooks/entries.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
+
+### Files of perf_hooks
+
+- `contract/cases/perf_hooks/loop.out`, `contract/cases/perf_hooks/loop.ts`
+- `contract/cases/perf_hooks/marks.out`, `contract/cases/perf_hooks/marks.ts`
+- `contract/cases/perf_hooks/measures.out`, `contract/cases/perf_hooks/measures.ts`
+- `contract/cases/perf_hooks/observer.out`, `contract/cases/perf_hooks/observer.ts`
+- `contract/cases/perf_hooks/records.out`, `contract/cases/perf_hooks/records.ts`
+- `src/perf_hooks.mjs`, `src/perf_hooks.rules.json`, `src/perf_hooks.ts`
+- `src/perf_hooks/entries.mjs`, `src/perf_hooks/entries.rules.json`, `src/perf_hooks/entries.ts`

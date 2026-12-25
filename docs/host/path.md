@@ -114,3 +114,22 @@ glob matches and misses, namespaced paths, both variadic operations,
 later absolute parts, equal relative paths and empty inputs. Check delimiters,
 separators, absolute paths, drive roots and parsed parts under both rule sets
 on every host. Import must have no side effects.
+
+### Files of path
+
+- `contract/cases/path/basename-whole.out`, `contract/cases/path/basename-whole.ts`
+- `contract/cases/path/basename.out`, `contract/cases/path/basename.ts`
+- `contract/cases/path/extname.out`, `contract/cases/path/extname.ts`
+- `contract/cases/path/host-variants.out`, `contract/cases/path/host-variants.ts`
+- `contract/cases/path/join-absolute.out`, `contract/cases/path/join-absolute.ts`
+- `contract/cases/path/join.out`, `contract/cases/path/join.ts`
+- `contract/cases/path/normalize.out`, `contract/cases/path/normalize.ts`
+- `contract/cases/path/platform-operations.out`, `contract/cases/path/platform-operations.ts`
+- `contract/cases/path/relative-equal.out`, `contract/cases/path/relative-equal.ts`
+- `contract/cases/path/relative.out`, `contract/cases/path/relative.ts`
+- `contract/cases/path/variadic.out`, `contract/cases/path/variadic.ts`
+- `src/path.ts`
+- `src/path/parsed.ts`
+- `src/path/parts.ts`
+- `src/path/posix.ts`
+- `src/path/win32.ts`

@@ -194,7 +194,7 @@ The following scenarios are test requirements.
 
 The typed wrapper transfers SNI and ALPN callbacks from the owned server
 options. HTTP header snapshots and protocol handlers come from `src/http`.
-`src/internal/tls-options.mjs` builds platform options for TLS and HTTPS,
+`src/tls/context.mjs` builds platform options for TLS and HTTPS,
 including credential copies and callback adaptation. The native operations
 in `src/https.mjs` start the platform server, select a connection pool and
 submit requests. Both protocols use the same error and task observation
@@ -210,6 +210,18 @@ Requests use the supplied agent when present.
 
 ### Installed checks
 
-The cases `net/https-pool.ts`, `net/https-post.ts` and
-`net/https-handshake.ts` exercise the selected pool, trust, body length,
+The cases `https/pool.ts`, `https/post.ts` and
+`https/handshake.ts` exercise the selected pool, trust, body length,
 headers, context replacement, handshake failures and shutdown.
+
+### Files of https
+
+- `contract/cases/https/handshake.out`, `contract/cases/https/handshake.ts`
+- `contract/cases/https/pool.out`, `contract/cases/https/pool.ts`
+- `contract/cases/https/post.out`, `contract/cases/https/post.ts`
+- `contract/cases/https/server.out`, `contract/cases/https/server.ts`
+- `contract/cases/https/settings.out`, `contract/cases/https/settings.ts`
+- `src/https.mjs`, `src/https.rules.json`, `src/https.ts`
+- `src/https/handles.mjs`, `src/https/handles.rules.json`, `src/https/handles.ts`
+- `src/https/options.ts`
+- `src/https/server.ts`

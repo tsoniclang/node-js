@@ -50,8 +50,8 @@ src/timers.mjs
 src/timers.rules.json
 src/timers/promises.mjs
 src/timers/promises.rules.json
-src/internal/timers-handles.ts
-src/internal/timers-handles.rules.json
+src/timers/handles.ts
+src/timers/handles.rules.json
 ```
 
 **Omissions.** `setTimeout` with extra arguments (`...args`) and callback options (`AbortSignal`): the form has no variadic callback arguments and no `AbortSignal`; capture values in the owned callback or write a small class. Node's `Timeout[Symbol.toPrimitive]` and `_idleTimeout`/`_onTimeout` fields: symbols and platform fields are not exposed. `timers` `promises` callback-style `setTimeout` re-export: the task form is in `node:timers/promises`.
@@ -81,17 +81,28 @@ one-shot wait and cancels it when the task is dropped. The interval
 adapter waits for one native iterator result at a time. The Tsonic
 generator owns the tick count and closes the native iterator from its
 finally block, aborting a pending wait. Both modules share the delay check
-in `src/internal/timers-handles.ts`.
+in `src/timers/handles.ts`.
 
 **Omissions.** `setInterval` payload `value` generic argument (Node yields arbitrary values): the form yields the tick count only, because a generic value could be a non-copyable owner; wrap your own value. `AbortSignal` in `TimerOptions`: no abort signal type; close the returned task/sequence or use `node:timers` `Timeout.close`. `scheduler` object and `scheduler.yield()`: omitted as above; `schedulerWait` covers waiting. `setTimeout` concurrency with `ref: false` and process exit: behavior follows Node's event loop and is not fixed across platforms except that `unref` does not keep the program alive.
 
 The installed clients in `contract/cases/timers/` are `handles.ts`,
-`cancellation.ts`, `ticks.ts` and `wait.ts`. Exercise delay checks, immediate and timeout
+`cancellation.ts`, `ticks.ts`, `wait.ts` and `task-queue.ts`. Exercise delay checks, immediate and timeout
 tasks, ref, unref, close and refresh. Check ticks, early exit, disabled ref,
 callback scheduling, interval cancellation and native callback errors.
 
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/internal/timers-handles.ts`. Only this package can name them. The constructor
+`src/timers/handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
+
+### Files of timers
+
+- `contract/cases/timers/cancellation.out`, `contract/cases/timers/cancellation.ts`
+- `contract/cases/timers/handles.out`, `contract/cases/timers/handles.ts`
+- `contract/cases/timers/task-queue.out`, `contract/cases/timers/task-queue.ts`
+- `contract/cases/timers/ticks.out`, `contract/cases/timers/ticks.ts`
+- `contract/cases/timers/wait.out`, `contract/cases/timers/wait.ts`
+- `src/timers.mjs`, `src/timers.rules.json`, `src/timers.ts`
+- `src/timers/handles.rules.json`, `src/timers/handles.ts`
+- `src/timers/promises.mjs`, `src/timers/promises.rules.json`, `src/timers/promises.ts`

@@ -133,7 +133,7 @@ export function ifError(error: string | null): void;
 
 ### Tests
 
-The installed clients are `contract/cases/assert/overloads.ts` and
+The installed clients are `contract/cases/assert/synchronous.ts`, `contract/cases/assert/overloads.ts` and
 `contract/cases/assert/rejections.ts`. Required checks include the following.
 
 - Exercise true and false assertions, supplied, empty and null messages,
@@ -145,3 +145,11 @@ The installed clients are `contract/cases/assert/overloads.ts` and
   and `doesNotReject`. Include synchronous callback failure in a task,
   matching and mismatched error codes and strict rejection checks.
 - Check that importing either module leaves the program unchanged.
+
+### Files of assert
+
+- `contract/cases/assert/overloads.out`, `contract/cases/assert/overloads.ts`
+- `contract/cases/assert/rejections.out`, `contract/cases/assert/rejections.ts`
+- `contract/cases/assert/synchronous.out`, `contract/cases/assert/synchronous.ts`
+- `src/assert.ts`
+- `src/assert/strict.ts`

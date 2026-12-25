@@ -40,7 +40,7 @@ export function defaultMaxListeners(): uint32;
 
 ### Ownership and dispatch
 
-The portable implementation in `src/events.ts` uses the described process warning operation. Only the private wait primitive needs a native file.
+The portable implementation in `src/events.ts` uses the described process warning operation. The private wait primitive and transport adapter provide native waiting, callback observation and coded errors. The portable emitter uses the wait primitive only.
 EventSubscription owns one removal callback and calls it at most once. Its
 closed state is observable even after an error. A registration holds a
 strong reference to its listener and returns the removable subscription.
@@ -88,8 +88,8 @@ and `sequence.ts`.
 
 ### Waking a task
 
-`src/internal/wake.ts` is private to the package. Its native operations
-live in `src/internal/wake.mjs` and `src/internal/wake.rules.json`. The
+`src/events/wake.ts` is private to the package. Its native operations
+live in `src/events/wake.mjs` and `src/events/wake.rules.json`. The
 independent globals package uses native promises and cancellation guards.
 
 ```ts
@@ -118,3 +118,16 @@ before calling it. A nested emit can consume a one-shot listener that also
 appears in an outer snapshot. Its shared fired flag prevents a second call.
 An ordinary removal leaves existing snapshots intact. Build the snapshot in
 one pass. No transfer by repeated removal from the front of a list.
+
+### Files of events
+
+- `contract/cases/events/dispatch.out`, `contract/cases/events/dispatch.ts`
+- `contract/cases/events/nested.out`, `contract/cases/events/nested.ts`
+- `contract/cases/events/once-task.out`, `contract/cases/events/once-task.ts`
+- `contract/cases/events/order.out`, `contract/cases/events/order.ts`, `contract/cases/events/order.warnings`
+- `contract/cases/events/release.out`, `contract/cases/events/release.ts`
+- `contract/cases/events/remove-during.out`, `contract/cases/events/remove-during.ts`
+- `contract/cases/events/sequence.out`, `contract/cases/events/sequence.ts`
+- `src/events.ts`
+- `src/events/transport.mjs`, `src/events/transport.rules.json`, `src/events/transport.ts`
+- `src/events/wake.mjs`, `src/events/wake.rules.json`, `src/events/wake.ts`

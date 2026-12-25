@@ -48,3 +48,9 @@ The caller owns every returned byte array.
 Cover each encoding and alias, malformed hex, base64 and UTF-8, valid and
 invalid transcodes, empty concat, a slice offset, ordering, allocation and
 independence after input mutation.
+
+### Files of buffer
+
+- `contract/cases/buffer/bytes.out`, `contract/cases/buffer/bytes.ts`
+- `src/buffer.mjs`, `src/buffer.rules.json`, `src/buffer.ts`
+- `src/buffer/encoding.ts`

@@ -94,7 +94,7 @@ export function createSocket(family: string): Socket;
 
 ## files and tests
 
-Product paths: `src/dgram.ts`, `src/dgram.mjs`, `src/dgram.rules.json`, `src/dgram/state.ts`, `src/internal/dgram-handles.ts` and the shared `src/internal/transport` adapter. Installed cases `net/dgram-roundtrip.ts`, `net/dgram-options.ts` and `net/dgram-close.ts` cover connected and unconnected sends, delivery, addresses, buffer queries, duplicate bind, duplicate close and listener removal. The full test plan follows.
+Product paths: `src/dgram.ts`, `src/dgram.mjs`, `src/dgram.rules.json`, `src/dgram/state.ts`, `src/dgram/handles.ts` and the shared `src/events/transport` adapter. Installed cases `dgram/roundtrip.ts`, `dgram/options.ts` and `dgram/close.ts` cover connected and unconnected sends, delivery, addresses, buffer queries, duplicate bind, duplicate close and listener removal. The full test plan follows.
 
 - two sockets on port 0 send bytes and text; received bytes are copied and `RemoteInfo` address/port/size match.
 - IPv6 loopback round-trip when available; otherwise the runner records a clear skip outcome.
@@ -127,5 +127,14 @@ Use Promises for native waits and observe every asynchronous handler per design 
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/internal/dgram-handles.ts`. Only this package can name them. The constructor
+`src/dgram/handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
+
+### Files of dgram
+
+- `contract/cases/dgram/close.out`, `contract/cases/dgram/close.ts`
+- `contract/cases/dgram/options.out`, `contract/cases/dgram/options.ts`
+- `contract/cases/dgram/roundtrip.out`, `contract/cases/dgram/roundtrip.ts`
+- `src/dgram.mjs`, `src/dgram.rules.json`, `src/dgram.ts`
+- `src/dgram/handles.ts`
+- `src/dgram/state.ts`

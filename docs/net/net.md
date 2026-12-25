@@ -205,5 +205,20 @@ Use Promises for native waits and observe every asynchronous handler per design 
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/internal/net-handles.ts`. Only this package can name them. The constructor
+`src/net/handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
+
+### Files of net
+
+- `contract/cases/net/addresses.out`, `contract/cases/net/addresses.ts`
+- `contract/cases/net/busy.out`, `contract/cases/net/busy.ts`
+- `contract/cases/net/cancel-read.out`, `contract/cases/net/cancel-read.ts`
+- `contract/cases/net/connections.out`, `contract/cases/net/connections.ts`
+- `contract/cases/net/echo.out`, `contract/cases/net/echo.ts`
+- `contract/cases/net/ip-comparison.out`, `contract/cases/net/ip-comparison.ts`
+- `contract/cases/net/option-values.out`, `contract/cases/net/option-values.ts`
+- `src/net.mjs`, `src/net.rules.json`, `src/net.ts`
+- `src/net/addresses.ts`
+- `src/net/blocklist.ts`
+- `src/net/handles.mjs`, `src/net/handles.rules.json`, `src/net/handles.ts`
+- `src/net/ip.ts`

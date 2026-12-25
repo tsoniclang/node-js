@@ -249,7 +249,7 @@ preserves the platform error code, including EINVAL. Nothing runs at import.
 ### Tests
 
 The installed clients in `contract/cases/process/` are `env.ts`,
-`handles.ts` and `snapshots.ts`. `test/process.mjs` supplies the identity,
+`handles.ts`, `snapshots.ts`, `values.ts` and `warnings.ts`. `test/support/process.mjs` supplies the identity,
 status and live host checks as installed clients. The test requirements include the
 following checks.
 
@@ -277,3 +277,17 @@ following checks.
 The handle inputs of factory-created classes belong to the private module
 `src/process/native.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
+
+### Files of process
+
+- `contract/cases/process/env.out`, `contract/cases/process/env.ts`
+- `contract/cases/process/handles.out`, `contract/cases/process/handles.ts`
+- `contract/cases/process/snapshots.out`, `contract/cases/process/snapshots.ts`
+- `contract/cases/process/values.out`, `contract/cases/process/values.ts`
+- `contract/cases/process/warnings.out`, `contract/cases/process/warnings.ts`, `contract/cases/process/warnings.warnings`
+- `src/process.mjs`, `src/process.rules.json`, `src/process.ts`
+- `src/process/environment.ts`
+- `src/process/events.ts`
+- `src/process/native.mjs`, `src/process/native.rules.json`, `src/process/native.ts`
+- `src/process/streams.ts`
+- `src/process/values.ts`

@@ -52,7 +52,7 @@ The test column names installed clients, grouped by module.
 | values | string_decoder | Incremental decoding of byte chunks | — | `src` | `src/string_decoder.ts` | `docs/io/string_decoder.md` | `contract/cases/string_decoder` |
 | values | timers | Timer lifetimes and delayed completion | — | `src`, `src/timers` | `src/timers.ts`, `src/timers/promises.ts` | `docs/io/timers.md` | `contract/cases/timers` |
 | delivery | events | Subscriptions, waiter notifications and listener failures | — | `src`, `src/events` | `src/events.ts` | `docs/io/events.md` | `contract/cases/events` |
-| delivery | stream | Byte flow, backpressure and stream shutdown | events, string_decoder | `src`, `src/stream`, `src/stream/transform` | `src/stream.ts`, `src/stream/consumers.ts`, `src/stream/promises.ts` | `docs/io/stream.md` | `contract/cases/stream` |
+| delivery | stream | Byte flow, backpressure and stream shutdown | events, string_decoder | `src`, `src/stream`, `src/stream/transform/stage` | `src/stream.ts`, `src/stream/consumers.ts`, `src/stream/promises.ts` | `docs/io/stream.md` | `contract/cases/stream` |
 | services | process | Environment, process state and standard streams | events, stream | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
 | services | child_process | Child options, process launch and termination | events, process, stream, string_decoder | `src`, `src/child_process` | `src/child_process.ts` | `docs/host/child_process.md` | `contract/cases/child_process` |
 | services | worker_threads | Worker lifetime and message transfer | events, process, stream | `src`, `src/worker_threads` | `src/worker_threads.ts` | `docs/host/worker_threads.md` | `contract/cases/worker_threads` |
@@ -213,12 +213,12 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 4. Each signature requires a case for the ordinary way, for the empty or largest input, and for each error that the scope names.
 5. Compare behavior directly with Node, subject to the documented differences. Use the same inputs for the host control and the installed clients, including path syntax, file contents and coded errors. Check variable results by their promised properties.
 6. The case of an error checks the whole code, and that the function did throw.
-7. The cases for paths expect a system with `/`. `test/paths.mjs` supplies two generated clients, `path/many.ts` and `path/windows.ts`. Use Node's POSIX and Windows path operations on the same inputs in the client's working directory. Keep these cases in the full inventory for every target.
-8. `test/scope.mjs` follows named exports in each provider and compares its public modules and signatures in both directions with the same checked `scope.md` and linked pages. Check each overload, constructors, field order, access, ownership, origins and abilities under LINK08. Reject duplicate entries and helpers exposed as public modules. Native checks verify thread, retention, failure and cleanup rules. Only documented F5 omissions qualify as platform limits.
+7. The cases for paths expect a system with `/`. `test/support/paths.mjs` supplies two generated clients, `path/many.ts` and `path/windows.ts`. Use Node's POSIX and Windows path operations on the same inputs in the client's working directory. Keep these cases in the full inventory for every target.
+8. `test/contract/scope.mjs` follows named exports in each provider and compares its public modules and signatures in both directions with the same checked `scope.md` and linked pages. Check each overload, constructors, field order, access, ownership, origins and abilities under LINK08. Reject duplicate entries and helpers exposed as public modules. Native checks verify thread, retention, failure and cleanup rules. Only documented F5 omissions qualify as platform limits.
 
-9. `test/os.mjs` supplies `os/platform.ts`. Compare the full sets of names and values for signals, errno and priorities. Check the sorted network interface names, address counts, MAC and IP fields against Node on the host. Compare total memory exactly. Use tolerances for free memory, uptime and load averages.
+9. `test/support/os.mjs` supplies `os/platform.ts`. Compare the full sets of names and values for signals, errno and priorities. Check the sorted network interface names, address counts, MAC and IP fields against Node on the host. Compare total memory exactly. Use tolerances for free memory, uptime and load averages.
 
-10. `test/process.mjs` checks the declared version against the running Node interpreter. Check the process status after a normal return, a file read task, clearing a previously assigned status and an uncaught error, with the status set to 3. Compare every byte of a write larger than a pipe buffer through ordinary return.
+10. `test/support/process.mjs` checks the declared version against the running Node interpreter. Check the process status after a normal return, a file read task, clearing a previously assigned status and an uncaught error, with the status set to 3. Compare every byte of a write larger than a pipe buffer through ordinary return.
 
 Check both missing files and paths through a regular file. With
 `throwIfNoEntry` false, ENOENT gives null for `statSync`, `lstatSync`
@@ -227,7 +227,7 @@ error for both `lstat` forms. Task `stat` takes no options.
 
 ### Installed clients
 
-`test/run.mjs` owns the client list, sources, fixtures, controls and
+`test/support/run.mjs` owns the client list, sources, fixtures, controls and
 comparisons. By default it installs this library and uses `tsonic-js`.
 For another target, `TSONIC_PROVIDER` names the package root to check and
 `TSONIC_DRIVER` names the module that exports
@@ -252,11 +252,11 @@ They grant no scope exception. The completed provider has no pending clients.
 
 | Additional installed clients under `contract/cases` | Checks |
 | --- | --- |
-| `child/overloads.ts`, `threads/limits.ts` | Spawn, completion, worker options, parent communication and transfer |
+| `child_process/overloads.ts`, `worker_threads/limits.ts` | Spawn, completion, worker options, parent communication and transfer |
 | `crypto/operations.ts`, `util/records.ts` | Overloaded calls, byte and text results, option records |
 | `stream/dispatch.ts`, `stream/failed-stage.ts` | Interface calls and the effect of a transform failure on the source and sink |
-| `net/connections.ts`, `net/tls-sockets.ts` | Local and remote addresses, session delivery, bytes and close |
-| `net/http-client.ts`, `net/http-server.ts`, `net/http-header-values.ts`, `net/https-server.ts` | Request and response callbacks, headers and upgrade delivery with loopback peers |
+| `net/connections.ts`, `tls/sockets.ts` | Local and remote addresses, session delivery, bytes and close |
+| `http/client.ts`, `http/server.ts`, `http/header-values.ts`, `https/server.ts` | Request and response callbacks, headers and upgrade delivery with loopback peers |
 
 ### Shared client coverage
 
@@ -276,17 +276,17 @@ from the checked client. Other declarations require client uses. The
 closed bodies establish reachability. Ordinary, limit and error cases
 still have to run.
 
-Once per full JavaScript run, `test/run.mjs` supplies the exact client
+Once per full JavaScript run, `test/support/run.mjs` supplies the exact client
 sources, including generated programs, to the test reader in
 `tsonic-js/test/support/uses.mjs`. `TSONIC_USES` may name another copy of
 this script. `TSONIC_ROOT` names the compiler checkout. Without these
 overrides both projects are siblings of this package. The reader uses the Tsonic compiler's
-selected calls, fields and constants. `test/scope.mjs` matches each by
+selected calls, fields and constants. `test/contract/scope.mjs` matches each by
 declaring module and source offset. An interface call uses the source offset of the interface name
 and the ordered slot. A target that the compiler cannot identify counts for
 no declaration. No target-specific provider repeats this check.
 
-`test/uncovered.json` lists outstanding signatures by defining file.
+`test/contract/uncovered.json` lists outstanding signatures by defining file.
 Reject missing, duplicate, stale or already covered entries. Report
 covered and outstanding totals independently of client execution results.
 Each completed group removes its outstanding entries. The completed
@@ -370,3 +370,18 @@ whole object. Rest inputs and class constants also require the corresponding
 language support. The overload sets in the scope use one name per operation.
 An internal handle parameter is visible only to the package that owns it.
 Only a class with no public construction path uses a private constructor.
+
+### Files of contract
+
+- `test/contract/scope.mjs`
+- `test/contract/structure.mjs`
+- `test/contract/uncovered.json`
+
+### Files of support
+
+- `test/support/dns.mjs`
+- `test/support/echo.mjs`
+- `test/support/os.mjs`
+- `test/support/paths.mjs`
+- `test/support/process.mjs`
+- `test/support/run.mjs`

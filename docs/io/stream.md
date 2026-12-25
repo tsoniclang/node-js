@@ -179,10 +179,10 @@ compose. It supplies the private Completion input to Duplex so a failed
 transfer can wake finished() even when no read is active. Only the two
 outer ports own the transfer task. The task holds the stages, and no
 stage holds that task. An ordinary Duplex creates its own completion. `src/stream/consumers.ts` and `src/stream/promises.ts` are public
-subpaths. These algorithms are written in Tsonic. `src/internal/wake.ts`
-supplies a wait without transporting data. `src/internal/stream.ts` adapts
-host endpoints to the interfaces with `src/internal/stream.mjs` and
-`src/internal/stream.rules.json`. Host high-water mark access uses the bare
+subpaths. These algorithms are written in Tsonic. `src/events/wake.ts`
+supplies a wait without transporting data. `src/stream/platform.ts` adapts
+host endpoints to the interfaces with `src/stream/platform.mjs` and
+`src/stream/platform.rules.json`. Host high-water mark access uses the bare
 stream module or `src/stream.mjs` and `src/stream.rules.json` where absent.
 Host callbacks never implement pipeline policy or program transformations.
 
@@ -197,7 +197,44 @@ pipeline and finished via the promises subpath. Verify zero lost wake-ups and
 that no subscription or native handle remains when a case ends.
 
 
-The installed cases `stream/compose.ts`, `compose-close.ts` and
-`compose-order.ts` cover one stage, several stages, final flush, transform
+The installed cases `stream/compose/pipeline.ts`, `stream/compose/close.ts` and
+`stream/compose/order.ts` cover one stage, several stages, final flush, transform
 failure, closing a pending read, last-owner release, and reverse-order
 cleanup when an intermediate stage throws.
+
+### Files of stream
+
+- `contract/cases/stream/aliases.out`, `contract/cases/stream/aliases.ts`
+- `contract/cases/stream/break.out`, `contract/cases/stream/break.ts`
+- `contract/cases/stream/compose/close.out`, `contract/cases/stream/compose/close.ts`
+- `contract/cases/stream/compose/order.out`, `contract/cases/stream/compose/order.ts`
+- `contract/cases/stream/compose/pipeline.out`, `contract/cases/stream/compose/pipeline.ts`
+- `contract/cases/stream/consumers.out`, `contract/cases/stream/consumers.ts`
+- `contract/cases/stream/direct.out`, `contract/cases/stream/direct.ts`
+- `contract/cases/stream/dispatch.out`, `contract/cases/stream/dispatch.ts`
+- `contract/cases/stream/failed-stage.out`, `contract/cases/stream/failed-stage.ts`
+- `contract/cases/stream/flush.out`, `contract/cases/stream/flush.ts`
+- `contract/cases/stream/last-owner.out`, `contract/cases/stream/last-owner.ts`
+- `contract/cases/stream/many.out`, `contract/cases/stream/many.ts`
+- `contract/cases/stream/pending.out`, `contract/cases/stream/pending.ts`
+- `src/stream.mjs`, `src/stream.rules.json`, `src/stream.ts`
+- `src/stream/completion.ts`
+- `src/stream/composition.ts`
+- `src/stream/consumers.ts`
+- `src/stream/contracts.ts`
+- `src/stream/duplex.ts`
+- `src/stream/endpoint.ts`
+- `src/stream/pass-through.ts`
+- `src/stream/pipeline.ts`
+- `src/stream/platform.mjs`, `src/stream/platform.rules.json`, `src/stream/platform.ts`
+- `src/stream/promises.ts`
+- `src/stream/readable-core.ts`
+- `src/stream/readable.ts`
+- `src/stream/sequence-source.ts`
+- `src/stream/state.ts`
+- `src/stream/transform/core.ts`
+- `src/stream/transform/stage.ts`
+- `src/stream/transform/state.ts`
+- `src/stream/values.ts`
+- `src/stream/writable-core.ts`
+- `src/stream/writable.ts`

@@ -156,7 +156,7 @@ the test directory. No certificate or private key is installed with the module.
 - `authorized()` is true only when verification succeeded; with `rejectUnauthorized: false` a failed verification permits the connection and leaves `authorized() === false`. `null` means the handshake has not completed.
 - `getPeerCertificate()` returns a copy of the certificate strings, or `null` before the handshake or when the peer sent none. No native X.509 handle is exposed. `getCipherName`, `getProtocol`, `getAlpnProtocol` and `getServername` return copies or `null`.
 - `read`/`readText`/`write`/`end`/`close`, backpressure, pending-task failure and half-close follow `node:net`. `close()` destroys the TLS session immediately and fails pending tasks once. `end()`/`end(text)`/`end(bytes)` flush, then send close-notify.
-- `SecureContext` wraps the private handle type from `src/internal/tls-handles.ts`; only `createSecureContext` and the SNI callback glue create instances. `createServer` creates its initial context from `key`/`cert` or `pfx`, `ca`, `passphrase`, the version limits, `ciphers`, `sigalgs`, `ecdhCurve`, `secureProtocol`, `alpnProtocols` and `ticketKeys`. The no-argument `ServerOptions` constructor initializes every field with `null` defaults and requires a credential such as `pfx` to be set. The `(key, cert)` constructor initializes every field and sets both credentials. Each constructor initializes the whole object. `pfx` and `ticketKeys` bytes are copied at the call. A malformed credential or option throws at the call. `createServer` does not listen until `listen`. A bind failure rejects `listen` and reaches `onError`; if the task is not awaited there is no unhandled rejection. Only a successful handshake reaches `onSecureConnection`. A failed handshake reaches `onError` and closes the connection.
+- `SecureContext` wraps the private handle type from `src/tls/handles.ts`; only `createSecureContext` and the SNI callback glue create instances. `createServer` creates its initial context from `key`/`cert` or `pfx`, `ca`, `passphrase`, the version limits, `ciphers`, `sigalgs`, `ecdhCurve`, `secureProtocol`, `alpnProtocols` and `ticketKeys`. The no-argument `ServerOptions` constructor initializes every field with `null` defaults and requires a credential such as `pfx` to be set. The `(key, cert)` constructor initializes every field and sets both credentials. Each constructor initializes the whole object. `pfx` and `ticketKeys` bytes are copied at the call. A malformed credential or option throws at the call. `createServer` does not listen until `listen`. A bind failure rejects `listen` and reaches `onError`; if the task is not awaited there is no unhandled rejection. Only a successful handshake reaches `onSecureConnection`. A failed handshake reaches `onError` and closes the connection.
 - `setTicketKeys` accepts exactly 48 copied bytes and `getTicketKeys` returns a copy of the current 48 bytes; `setSecureContext` follows the context replacement rule below. `alpnCallback` runs synchronously during the handshake with the SNI name and offered protocols and returns the selected protocol or `null` (no selection); a thrown error aborts the handshake and is reported as a TLS error.
 - Handler tasks passed to `createServer` and `onSecureConnection` are started and observed by the wrapper. A failure reaches `onError` and closes the socket; it never escapes the event loop or becomes an unobserved rejection. With no `onError` subscriber the wrapper still observes the failure and closes the socket.
 - `setSecureContext` affects new handshakes only; established sockets keep their original context. `sniCallback` runs synchronously during the handshake on the program thread; returning `null` keeps the default context, and a thrown error aborts the handshake and is reported as a TLS error. Both callbacks run on the program thread and keep no wrapper value after the call.
@@ -182,7 +182,7 @@ the test directory. No certificate or private key is installed with the module.
 
 Product paths: `src/tls.ts`, `src/tls.mjs`, `src/tls.rules.json`.
 
-Installed clients under `contract/cases/net/` include `tls-callback.ts`, `tls-roundtrip.ts`, `tls-sockets.ts`, `tls-verification.ts`.
+Installed clients under `contract/cases/tls/` include `callback.ts`, `roundtrip.ts`, `sockets.ts`, `verification.ts`.
 
 The following scenarios are test requirements.
 
@@ -211,7 +211,7 @@ The following scenarios are test requirements.
 Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Native helpers adapt uncopied Node option objects, the dynamic peer-certificate record, the SNI callback protocol and typed events.
 
 `src/tls.mjs` with `src/tls.rules.json`:
-- `createServerNode(key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion, ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, sniResolver, alpnResolver): native tls.Server`, `connectNode(host, port, servername, ca, cert, key, pfx, passphrase, ciphers, sigalgs, ecdhCurve, secureProtocol, rejectUnauthorized, minVersion, maxVersion, alpnProtocols): native TLSSocket`, and `createSecureContextNode(key, cert, pfx, ca, passphrase, ciphers, sigalgs, ecdhCurve, secureProtocol, minVersion, maxVersion): SecureContext` build Node's plain options objects and call `tls.createServer`, `tls.connect` and `tls.createSecureContext`; the returned native context is wrapped in a public `SecureContext` whose handle type comes from `src/internal/tls-handles.ts`. `setSecureContextNode(server, nativeContext)` calls the server method. `setTicketKeysNode(server, keys)` copies the lent bytes and calls the server method; `getTicketKeysNode(server)` copies the returned bytes into `uint8[]` and exposes no native buffer.
+- `createServerNode(key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion, ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, sniResolver, alpnResolver): native tls.Server`, `connectNode(host, port, servername, ca, cert, key, pfx, passphrase, ciphers, sigalgs, ecdhCurve, secureProtocol, rejectUnauthorized, minVersion, maxVersion, alpnProtocols): native TLSSocket`, and `createSecureContextNode(key, cert, pfx, ca, passphrase, ciphers, sigalgs, ecdhCurve, secureProtocol, minVersion, maxVersion): SecureContext` build Node's plain options objects and call `tls.createServer`, `tls.connect` and `tls.createSecureContext`; the returned native context is wrapped in a public `SecureContext` whose handle type comes from `src/tls/handles.ts`. `setSecureContextNode(server, nativeContext)` calls the server method. `setTicketKeysNode(server, keys)` copies the lent bytes and calls the server method; `getTicketKeysNode(server)` copies the returned bytes into `uint8[]` and exposes no native buffer.
 - Node's server options receive the SNI resolver and ALPN selector at creation. SNI maps a null result to the default context and a thrown error to the Node callback error. A rejected ALPN negotiation fails the handshake.
 - `peerCertificate(socket)` copies the six certificate fields in one platform read. A missing certificate gives null. The native adapter uses the platform subject record for identity checks.
 - `socketCipherName(socket): string | null`, `socketAlpnProtocol(socket): string | null` convert Node's cipher object and `false`/`null` ALPN value to text or `null`.
@@ -223,5 +223,18 @@ Use Promises for native waits and observe every asynchronous handler per design 
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/internal/tls-handles.ts`. Only this package can name them. The constructor
+`src/tls/handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
+
+### Files of tls
+
+- `contract/cases/tls/callback.out`, `contract/cases/tls/callback.ts`
+- `contract/cases/tls/roundtrip.out`, `contract/cases/tls/roundtrip.ts`
+- `contract/cases/tls/settings.out`, `contract/cases/tls/settings.ts`
+- `contract/cases/tls/sockets.out`, `contract/cases/tls/sockets.ts`
+- `contract/cases/tls/verification.out`, `contract/cases/tls/verification.ts`
+- `src/tls.mjs`, `src/tls.rules.json`, `src/tls.ts`
+- `src/tls/context.mjs`
+- `src/tls/handles.mjs`, `src/tls/handles.rules.json`, `src/tls/handles.ts`
+- `src/tls/options.ts`
+- `src/tls/support.ts`
