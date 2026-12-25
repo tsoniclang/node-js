@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { Readable, Writable, getDefaultHighWaterMark, setDefaultHighWaterMark } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { hostGetDefaultHighWaterMark, hostSetDefaultHighWaterMark } from "../../src/stream.mjs";
-import { hostAdopt, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause, hostEnded } from "../../src/stream/platform.mjs";
+import { hostAdopt, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause, hostEnded } from "../../src/stream/native.mjs";
 import { closeSync, openSync } from "node:fs";
 import { FileHandleHandle, FileOpenGuard } from "../../src/fs/handles.mjs";
 import { watchIterableNative, startWatchNative, watchChanges, watchErrors, closedWatchNative } from "../../src/fs/watch.mjs";

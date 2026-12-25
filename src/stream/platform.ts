@@ -4,23 +4,12 @@ import { Duplex } from "./duplex";
 import { Transform } from "./transform/stage";
 import { ReadableSource, WritableSink } from "./contracts";
 
-declare class NativeStream implements ImplicitlyCopyable {
-}
-
-declare class NativePort implements ImplicitlyCopyable {
-}
+import {
+    NativeStream, NativePort, hostAdopt, hostTake, hostEnded, hostWait,
+    hostDetach, hostPause, hostWrite, hostEnd, hostClose
+} from "./native";
 
 export { NativeStream, NativePort };
-
-declare function hostAdopt(native: NativeStream, owns: boolean): NativePort;
-declare function hostTake(port: NativePort): uint8[] | null;
-declare function hostEnded(port: NativePort): boolean;
-declare function hostWait(port: NativePort): Task<void>;
-declare function hostDetach(port: NativePort): void;
-declare function hostPause(port: NativePort, paused: boolean): void;
-declare function hostWrite(port: NativePort, data: owned<uint8[]>): Task<void>;
-declare function hostEnd(port: NativePort): Task<void>;
-declare function hostClose(port: NativePort): void;
 
 export function adoptNative(native: NativeStream, owns: boolean): NativePort {
     return hostAdopt(native, owns);

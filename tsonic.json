@@ -66,6 +66,7 @@
         "stream/contracts",
         "stream/duplex",
         "stream/endpoint",
+        "stream/native",
         "stream/pass-through",
         "stream/pipeline",
         "stream/platform",
