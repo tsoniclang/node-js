@@ -3,7 +3,7 @@
 // TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
 import { processCases } from "./process.mjs";
 import { osCase } from "./os.mjs";
-import { pathCase } from "./paths.mjs";
+import { pathCase, suffixCase } from "./paths.mjs";
 import { withDns } from "./dns.mjs";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, copyFileSync, writeFileSync } from "node:fs";
@@ -13,22 +13,23 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), parts = process.argv.slice(2);
 const platform = parts[0] === "--platform";
 if (platform) parts.shift();
-const cases = join(root, platform ? "test/platform" : "contract/cases");
+const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
+const cases = platform ? join(provider, "test/platform") : join(root, "contract/cases");
 const { name: library } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const compiler = process.env.TSONIC_JS === undefined ? ["tsonic-js"] : [process.execPath, resolve(process.env.TSONIC_JS)];
 const inventory = readdirSync(cases, { recursive: true }).filter(name => name.endsWith(".ts")).sort();
 
 const generatedPaths = ["path/many.ts", "path/windows.ts"];
 const os = "os/platform.ts";
-if (!platform) inventory.push(...generatedPaths, os, ...processCases.keys());
+const units = ["path/units.ts", "path/units-windows.ts"];
+if (platform) inventory.push(...units);
+else inventory.push(...generatedPaths, os, ...processCases.keys());
 const names = inventory.filter(name => !parts.length || parts.some(part => name.includes(part)));
 const driver = process.env.TSONIC_DRIVER;
 if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) throw new Error("Specify TSONIC_DRIVER and TSONIC_PROVIDER together");
-const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
-if (platform && driver) throw new Error("JavaScript platform tests require the JavaScript driver");
 const clients = !parts.length && !platform ? [] : null;
 const pending = new Map();
-if (driver) {
+if (driver && !platform) {
     const list = JSON.parse(readFileSync(join(provider, "test/pending.json"), "utf8"));
     if (!Array.isArray(list)) throw new Error("Expected a pending client list");
     for (const pair of list) {
@@ -109,7 +110,8 @@ async function check(name, folder, endpoint) {
         return withDns(address => check(name, folder, address));
     }
     mkdirSync(join(folder, "src"), { recursive: true });
-    const generated = name === os ? osCase() : generatedPaths.includes(name) ? pathCase(name === generatedPaths[1], folder) : processCases.get(name);
+    const generated = units.includes(name) ? suffixCase(name === units[1], Boolean(driver)) :
+        name === os ? osCase() : generatedPaths.includes(name) ? pathCase(name === generatedPaths[1], folder) : processCases.get(name);
     if (generated) writeFileSync(join(folder, "src/main.ts"), generated.source);
     else if (endpoint) {
         const program = readFileSync(join(cases, name), "utf8").replace("127.0.0.1:0", endpoint);

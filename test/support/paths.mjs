@@ -5,7 +5,7 @@ const paths = ["", ".", "..", "/", "//", "///", "a", "a/", "a//", "/a", "//a", "
     "./a", "../a", "a/.", "a/..", "a/../..", "a/../../b", "/..", "/../a", "a/./b/../c", ".hidden", "a/.hidden", "a.txt",
     "a.b.c", "a.", "..a", "...", ".a.b", "a.b/", "a/b.txt/", "é/ü.ß", "/é", ". /a", "a b/c d", "b/", "/ab/a/", "/😀/", "😀/"];
 const pairs = ["", ".", "/", "a", "a/b", "/a/b", "../c", "..", "b/.."];
-const suffixes = ["", "a", ".txt", "b.txt", "/", "txt", "ab", "ba", "aaa", "a😀", "aa😀", "😀a"];
+const suffixes = ["", "a", ".txt", "b.txt", "/", "txt", "ab", "ba", "aaa"];
 const windows = ["\\", "\\\\", "C:", "C:\\", "C:/a/b", "c:a", "C:..\\x", "d:\\a\\", "\\\\server", "\\\\server\\share",
     "\\\\server\\share\\", "//server/share/a/b", "\\\\.\\PHYSICALDRIVE0", "\\\\?\\C:\\a", "\\\\?\\COM1:", "CON:", "con:a", "NUL", "CONx",
     "a\\CON:b", "a:b", "x:\\..", "a\\..\\C:", ".\\C:x", "a\\b\\..\\c", "C:\\a.txt", "C:.hidden", "\\a\\b.c", "a:\\", "1:x",
@@ -76,4 +76,32 @@ export function main(): void {
         process.chdir(before);
     }
     return { source, expected: lines.map(value => `[${value}]\n`).join("") };
+}
+
+// Suffix length uses the target's text units. These cases receive no
+// common declaration credit, and each suffix still runs on every path.
+export function suffixCase(windowsRules, native) {
+    const rules = windowsRules ? win32 : posix;
+    const singles = windowsRules ? [...paths, ...windows] : paths;
+    const values = ["a😀", "aa😀", "😀a"];
+    const source = `import { basename } from "node:path${windowsRules ? "/win32" : ""}";
+import { stdout } from "node:process";
+
+export function main(): void {
+    const paths: string[] = ${JSON.stringify(singles)};
+    const suffixes: string[] = ${JSON.stringify(values)};
+    for (const path of paths) {
+        for (const suffix of suffixes) stdout().write("[" + basename(path, suffix) + "]\\n");
+    }
+}
+`;
+    let expected = "";
+    for (const path of singles) {
+        for (const suffix of values) {
+            const longer = native && Buffer.byteLength(suffix) > Buffer.byteLength(path);
+            const value = longer ? rules.basename(path) : rules.basename(path, suffix);
+            expected += `[${value}]\n`;
+        }
+    }
+    return { source, expected };
 }
