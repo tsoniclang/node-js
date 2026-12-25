@@ -6,6 +6,12 @@ import { stdout } from "node:process";
 async function openFailure(): Task<void> {
     let options = new WriteStreamOptions();
     options.autoClose = false;
+    options.highWaterMark = 0;
+    const valid = createWriteStream("zero", options);
+    await valid.write("x");
+    await valid.end();
+    valid.close();
+    if (readFileSync("zero", "utf8") !== "x") throw new Error("zero write mark");
     const failed = createWriteStream("no-parent/data", options);
     const waiting = failed.write("before open");
     try { await move(waiting); throw new Error("write to missing parent"); }
@@ -16,6 +22,11 @@ async function openFailure(): Task<void> {
     failed.close();
     if (!failed.isClosed()) throw new Error("manual close");
 
+    const ending = createWriteStream("no-parent/end", options);
+    try { await ending.end(); throw new Error("end before open"); }
+    catch (error) { if (!error.message.startsWith("ENOENT")) throw move(error); }
+    ending.close();
+
     const opening = createReadStream("data.txt");
     const item = opening.read();
     opening.close();
@@ -23,6 +34,10 @@ async function openFailure(): Task<void> {
     catch (error) { if (!error.message.startsWith("ERR_STREAM_PREMATURE_CLOSE:")) throw move(error); }
 
     let input = new StreamOptions();
+    input.highWaterMark = 0;
+    try { createReadStream("absent", input); throw new Error("zero read mark"); }
+    catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE:")) throw move(error); }
+    input.highWaterMark = 1;
     input.autoClose = false;
     const bad = createReadStream("absent", input);
     try { await bad.read(); throw new Error("missing file"); }
