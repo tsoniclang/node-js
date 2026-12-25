@@ -293,7 +293,12 @@ These are the task forms of the same `node:fs` operations, with the same behavio
 **Omissions.** Numeric descriptors expose process-private host identities. The public handle keeps them private. A callback version of each task would duplicate its completion channel.
 
 The installed clients under `contract/cases/fs-promises/` are `bytes.ts`,
-`directories.ts`, `folders.ts`, `missing.ts`, `text.ts` and `watch.ts`.
+`directories.ts`, `folders.ts`, `missing.ts`, `operations.ts`, `text.ts` and
+`watch.ts`. The operations case compares file and tree copy decisions,
+link targets, timestamp preservation, read and write access and recursive
+directory results. Exercise synchronous and task forms on the same tree.
+A file handle closes only after work it has accepted, even when the
+caller drops a close task.
 The task tests must cover open, read, write, nullable lstat, typed directory
 entries, access, chmod, utimes, byte append, watch events and early close.
 Check that validation fails at `await` and writes keep the bytes through
