@@ -51,8 +51,9 @@ export function main(): void {
     if (isUtf8(input) || !isUtf8(input.slice(1, 3))) throw new Error("utf8");
     if (Buffer.compare(copyBytes, Buffer.from("A")) !== 1) throw new Error("prefix");
     if (Buffer.byteLength("𝄞€A") !== 8) throw new Error("UTF-8 length");
-    const parts: uint8[][] = [Buffer.alloc(2), Buffer.from("A"), Buffer.alloc(2, 66)];
+    let parts: uint8[][] = [Buffer.alloc(2), Buffer.from("A"), Buffer.alloc(2, 66)];
     const result = Buffer.concat(parts.slice(1, 3));
+    parts[1][0] = 90;
     if (!Buffer.equals(result, Buffer.from("ABB"))) throw new Error("concat");
     const blank: uint8[][] = [];
     if (Buffer.concat(blank).count !== 0) throw new Error("empty");
