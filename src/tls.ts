@@ -1,3 +1,4 @@
+import { CloseWait } from "./net/closed";
 import type {
     Server as NodeServer,
     TLSSocket as NodeTLSSocket
@@ -126,6 +127,13 @@ export class Server {
     }
 
     address(): AddressInfo | null { return addressInfo(serverAddressFields(this.handle.native())); }
+    async closed(): Task<void> {
+        if (this.address() === null) return;
+        const wait = new CloseWait();
+        const signal = copy(wait.ready);
+        await wait.wait(this.onClose(move((): void => { signal.wake(); })));
+    }
+
     close(): Task<void> { return this.closeTask(); }
 
     async getConnections(): Task<uint32> {

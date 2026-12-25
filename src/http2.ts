@@ -1,3 +1,4 @@
+import { CloseWait } from "./net/closed";
 import { ListenerHold } from "./events/transport";
 import { EventSubscription } from "./events";
 import { Headers, HeaderSnapshot } from "./http/headers";
@@ -191,6 +192,13 @@ export class Server {
     }
 
     address(): AddressInfo | null { return addressInfo(serverAddressFields(this.handle.native())); }
+    async closed(): Task<void> {
+        if (this.address() === null) return;
+        const wait = new CloseWait();
+        const signal = copy(wait.ready);
+        await wait.wait(this.onClose(move((): void => { signal.wake(); })));
+    }
+
     close(): Task<void> { return this.closeTask(); }
     setTimeout(milliseconds: uint32): void { setServerTimeout(this.handle.native(), milliseconds); }
 
@@ -285,6 +293,8 @@ export class SecureServer {
     address(): AddressInfo | null {
         return this.server.address();
     }
+    closed(): Task<void> { return this.server.closed(); }
+
     close(): Task<void> {
         return this.server.close();
     }

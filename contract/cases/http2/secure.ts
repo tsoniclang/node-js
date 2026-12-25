@@ -56,5 +56,8 @@ export async function main(): Task<void> {
     }
     listener.close();
     if (!listener.isClosed()) throw new Error("subscription");
+    const done = server.closed();
     await server.close();
+    await move(done);
+    await server.closed();
 }

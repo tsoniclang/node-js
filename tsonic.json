@@ -46,6 +46,7 @@
         "net/addresses",
         "network/token",
         "net/blocklist",
+        "net/closed",
         "net/handles",
         "net/ip",
         "os/values",
