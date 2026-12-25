@@ -200,8 +200,10 @@ Imports used in signatures, not owned here: `EventSubscription` from `node:event
 Agent reuses connections under the configured limits. Each Agent
 constructor initializes the whole object; the no-argument constructor starts
 with null option fields. Scheduling is fifo or
-lifo. An invalid scheduling word fails with ERR_INVALID_ARG_VALUE. A socket
-limit below one fails with ERR_OUT_OF_RANGE. Destroy releases idle and active
+lifo. An invalid scheduling word fails with ERR_INVALID_ARG_VALUE. Node uses the defaults for
+`maxSockets` and `maxFreeSockets` when they are zero. A zero
+`maxTotalSockets` fails with ERR_OUT_OF_RANGE. Both HTTP and HTTPS pass
+non-null options to the platform agent for validation. Destroy releases idle and active
 sockets. A request using the global agent borrows the shared pool. STATUS_CODES
 returns an independent map and METHODS returns an independent array of
 uppercase method names. All timeout and delay fields and arguments in this
@@ -314,7 +316,15 @@ connection checks the server timeout listener.
 The HTTP listen operation uses the shared `finishOnce` in
 `src/events/transport.mjs` for completion after listener removal.
 
+A server uses the shared `node:net` address snapshot. Node supplies
+numeric status codes, timeout values and HTTP versions directly.
+Incoming header names and their arrays of values come from the same
+distinct header or trailer record. Tests check an explicit Host header,
+protocol, path, timeout values, server options and pool limits.
+
 ### Files of http
+
+- `contract/cases/http/request-options.out`, `contract/cases/http/request-options.ts`
 
 - `contract/cases/http/callbacks.out`, `contract/cases/http/callbacks.ts`
 - `contract/cases/http/client.out`, `contract/cases/http/client.ts`

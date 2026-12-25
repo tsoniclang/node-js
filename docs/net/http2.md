@@ -285,7 +285,13 @@ The HTTP/2 session handshake uses the shared `finishOnce` in
 stream reset before headers rejects the pending response. Native checks
 exercise server, session and stream timeouts and errors.
 
+Both listener types reuse the `node:net` address snapshot. Check the
+unbound address, repeated listen and close, the peer stream limit and
+both sides of the frame size and initial window limits.
+
 ### Files of http2
+
+- `contract/cases/http2/lifecycle.out`, `contract/cases/http2/lifecycle.ts`
 
 - `contract/cases/http2/cancel.out`, `contract/cases/http2/cancel.ts`
 - `contract/cases/http2/clear.out`, `contract/cases/http2/clear.ts`
