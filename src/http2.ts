@@ -196,12 +196,10 @@ export class Server {
     }
 
     listen(port: uint32, host: string): Task<AddressInfo> {
-        checkPort(port);
         return this.listenTask(port, host);
     }
 
     listen(port: uint32): Task<AddressInfo> {
-        checkPort(port);
         return this.listenTask(port, null);
     }
 
@@ -258,6 +256,7 @@ export class Server {
     }
 
     private async listenTask(port: uint32, host: string | null): Task<AddressInfo> {
+        checkPort(port);
         const handle = this.handle;
         if (handle.wasListened() && !handle.wasClosed()) {
             throw new Error("ERR_SERVER_ALREADY_LISTEN: Listen method has been called more than once without closing");
@@ -367,6 +366,7 @@ function buildSecureServer(options: owned<SecureServerOptions>): SecureServer {
 }
 
 async function connectTask(authority: string, options: ClientSessionOptions): Task<ClientHttp2Session> {
+    validateClientSessionOptions(options);
     const native = connectNode(
         authority,
         options.ca,
@@ -431,7 +431,6 @@ export function createSecureServer(options: owned<SecureServerOptions>): SecureS
 }
 
 export function connect(authority: string, options: ClientSessionOptions): Task<ClientHttp2Session> {
-    validateClientSessionOptions(options);
     return connectTask(authority, options);
 }
 

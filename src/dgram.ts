@@ -71,19 +71,15 @@ export class Socket {
     }
 
     bind(port: uint32, address: string): Task<void> {
-        checkPort(port);
         return this.bindTask(port, address);
     }
     bind(port: uint32): Task<void> {
-        checkPort(port);
         return this.bindTask(port, null);
     }
     connect(port: uint32, address: string): Task<void> {
-        checkPort(port);
         return this.connectTask(port, address);
     }
     connect(port: uint32): Task<void> {
-        checkPort(port);
         return this.connectTask(port, null);
     }
     disconnect(): void {
@@ -137,22 +133,18 @@ export class Socket {
         return this.sendBytesTask(move(message), null, null);
     }
     send(message: owned<uint8[]>, port: uint32): Task<uint32> {
-        checkPort(port);
         return this.sendBytesTask(move(message), port, null);
     }
     send(message: owned<uint8[]>, port: uint32, address: string): Task<uint32> {
-        checkPort(port);
         return this.sendBytesTask(move(message), port, address);
     }
     sendText(message: string): Task<uint32> {
         return this.sendBytesTask(Buffer.from(message), null, null);
     }
     sendText(message: string, port: uint32): Task<uint32> {
-        checkPort(port);
         return this.sendBytesTask(Buffer.from(message), port, null);
     }
     sendText(message: string, port: uint32, address: string): Task<uint32> {
-        checkPort(port);
         return this.sendBytesTask(Buffer.from(message), port, address);
     }
     close(): Task<void> {
@@ -272,6 +264,7 @@ export class Socket {
         port: uint32,
         address: string | null
     ): Task<void> {
+        checkPort(port);
         const state = copy(this.state);
         const native = this.socket;
         let closed = false;
@@ -311,6 +304,7 @@ export class Socket {
         }
     }
     private async connectTask(port: uint32, address: string | null): Task<void> {
+        checkPort(port);
         const state = copy(this.state);
         const native = this.socket;
         let closed = false;
@@ -350,6 +344,7 @@ export class Socket {
         port: uint32 | null,
         address: string | null
     ): Task<uint32> {
+        if (port !== null) checkPort(port);
         const state = copy(this.state);
         const native = this.socket;
         const sendWake = copy(this.sendWake);

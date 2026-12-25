@@ -122,12 +122,10 @@ export class Server {
     }
 
     listen(port: uint32, host: string): Task<AddressInfo> {
-        checkPort(port);
         return this.listenTcp(port, host);
     }
 
     listen(port: uint32): Task<AddressInfo> {
-        checkPort(port);
         return this.listenTcp(port, null);
     }
 
@@ -185,6 +183,7 @@ export class Server {
     }
 
     private async listenTcp(port: uint32, host: string | null): Task<AddressInfo> {
+        checkPort(port);
         const handle = this.handle;
         if (handle.wasListened() && !handle.wasClosed()) {
             throw new Error("ERR_SERVER_ALREADY_LISTEN: Listen method has been called more than once without closing");
@@ -364,15 +363,13 @@ export function createServer(options: owned<ServerOptions>): Server {
 }
 
 export function connect(options: ConnectOptions): Task<TLSSocket> {
-    validateConnectOptions(options);
     return connectOptionsTask(options);
 }
 
-export function connect(port: uint32, host: string): Task<TLSSocket> {
-    checkPort(port);
+export async function connect(port: uint32, host: string): Task<TLSSocket> {
     let options = new ConnectOptions(host, port);
     options.servername = isIP(host) === 0 ? host : null;
-    return connectOptionsTask(options);
+    return await connectOptionsTask(options);
 }
 
 export function createSecureContext(options: SecureContextOptions): SecureContext {
@@ -412,6 +409,7 @@ function buildServer(options: owned<ServerOptions>): Server {
 }
 
 async function connectOptionsTask(options: ConnectOptions): Task<TLSSocket> {
+    validateConnectOptions(options);
     const native = connectNode(
         options.host, options.port, options.servername, options.ca, options.cert,
         options.key, options.pfx, options.passphrase, options.ciphers, options.sigalgs,
