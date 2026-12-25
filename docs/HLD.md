@@ -11,6 +11,31 @@ stay the same. File names, clocks, available algorithms, networking conditions,
 scheduling and other unspecified host details follow the platform. No target
 emulates a second runtime.
 
+## Layers and dependencies
+
+The [module map](design.md#2-module-map) assigns decisions, imports,
+source paths, public entries and installed clients. Imports within a
+layer follow the map and cannot form a cycle. Each layer can use the
+preceding layers. A bare platform import goes to the host.
+
+1. Values define data and independent host operations.
+2. Delivery owns events, waiting and byte streams.
+3. Services own process resources, files, terminal I/O and data processing.
+4. Network builds the datagram, connection and request protocols on those facilities.
+
+The public catalogue groups related APIs. The dependency order above
+governs implementation. For example process streams depend on byte
+streams, while the terminal interface can depend on process state.
+
+
+The test layer runs installed programs and checks the package contract.
+Product modules never depend on it. Each source, test and design file
+has at most 600 lines, preferably at most 500. A folder holds at most
+20 units directly, preferably at most 15. An implementation, native file,
+rules and expected output with one stem count as one unit. Subfolders
+do not count. The exception is `src` with 28 units. Its public names
+are the import paths of the 28 top-level Node modules.
+
 ## Public surface
 
 [Scope](scope.md) and its group pages define the checked declarations.

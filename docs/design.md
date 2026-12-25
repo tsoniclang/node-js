@@ -32,44 +32,69 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
 | F5 | A platform that cannot provide an operation omits it from its own library and records the reason in its scope. Importing it there gives the ordinary missing-export finding. Implementation difficulty is no reason for omission. |
 | F6 | Every implemented signature is checked against the scope. A scope change precedes the corresponding implementation. |
 
-## 2. Directories
+## 2. Module map
 
-    node-js/
-        tsonic.json                 name node:, target js, private modules listed in internal
-        package.json                @tsonic/node-js
-        docs/
-            design.md               this file
-            scope.md                implemented declarations for the scope check
-            HLD.md                  module inventory, dependencies and exclusions
-            host/, io/, net/        interfaces, file paths and case requirements
-        src/                        one file for each module; the path is the name of the import
-            path.ts                 node:path
-            os.ts
-            process.ts
-            process.mjs             native calls for operations absent from descriptions
-            process.rules.json      what the compiler has to know about it
-            fs.ts                   node:fs, the functions that end in Sync, Stats and the options
-            fs/promises.ts          node:fs/promises
-            fs/stats.ts             Stats and Dirent, without a host import
-            fs/options.ts           portable option classes
-            fs/from-node.ts         one conversion for both stat operations
-            crypto.ts
-            timers/promises.ts
-        contract/                   what every library has to fulfil
-            cases/
-                fs/text-utf8.ts     a program that prints
-                fs/text-utf8.out    what it has to print
-                programs/           longer programs that use several parts together
-        test/
-            run.mjs                 builds and runs the cases, and compares their output
-            scope.mjs               compares docs/scope.md with the exports in src
-            paths.mjs               generates clients and direct Node path comparisons
-            os.mjs                  compares installed values with live Node controls
-            process.mjs             checks interface version and program exit status
+A row names the sole owner of a decision. The folders contain its source
+files. Public entries stay at their import paths, including subpaths.
+The linker resolves native calls and rules by replacing the same module's
+`.ts` suffix with `.mjs` and `.rules.json`. These companions must stay
+beside the declaration. All other Tsonic source files appear in
+`tsonic.json` under `internal`. Every part lists the full paths it owns.
+The test column names installed clients, grouped by module.
 
-- A file in `src` is a module of Node, or it is in `internal` of `tsonic.json`, so that no program can import it.
-- A type belongs to the module where Node declares it. Another module imports it from there with `./`.
-- A native file needs a reason. In [process](host/process.md), dynamically keyed environment access, event registration, warnings and terminal queries need `src/process.mjs`. The standard stream handles and raw mode use `src/process/native.mjs`. Each native operation has its declaration and rules.
+| Layer | Module | Owns | May import | Folders | Public entries | Part | Tests |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| values | assert | Assertions and expected failures | — | `src`, `src/assert` | `src/assert.ts`, `src/assert/strict.ts` | `docs/host/assert.md` | `contract/cases/assert` |
+| values | buffer | Byte text conversion and encoding names | — | `src`, `src/buffer` | `src/buffer.ts` | `docs/io/buffer.md` | `contract/cases/buffer` |
+| values | dns | Name lookup and DNS records | — | `src`, `src/dns` | `src/dns.ts`, `src/dns/promises.ts` | `docs/net/dns.md` | `contract/cases/dns` |
+| values | os | Host information and constant records | — | `src`, `src/os` | `src/os.ts` | `docs/host/os.md` | `contract/cases/os` |
+| values | path | Platform, POSIX and Windows paths | — | `src`, `src/path` | `src/path.ts`, `src/path/posix.ts`, `src/path/win32.ts` | `docs/host/path.md` | `contract/cases/path` |
+| values | string_decoder | Incremental decoding of byte chunks | — | `src` | `src/string_decoder.ts` | `docs/io/string_decoder.md` | `contract/cases/string_decoder` |
+| values | timers | Timer lifetimes and delayed completion | — | `src`, `src/timers` | `src/timers.ts`, `src/timers/promises.ts` | `docs/io/timers.md` | `contract/cases/timers` |
+| delivery | events | Subscriptions, waiter notifications and listener failures | — | `src`, `src/events` | `src/events.ts` | `docs/io/events.md` | `contract/cases/events` |
+| delivery | stream | Byte flow, backpressure and stream shutdown | events, string_decoder | `src`, `src/stream`, `src/stream/transform` | `src/stream.ts`, `src/stream/consumers.ts`, `src/stream/promises.ts` | `docs/io/stream.md` | `contract/cases/stream` |
+| services | process | Environment, process state and standard streams | events, stream | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
+| services | child_process | Child options, process launch and termination | events, process, stream, string_decoder | `src`, `src/child_process` | `src/child_process.ts` | `docs/host/child_process.md` | `contract/cases/child_process` |
+| services | worker_threads | Worker lifetime and message transfer | events, process, stream | `src`, `src/worker_threads` | `src/worker_threads.ts` | `docs/host/worker_threads.md` | `contract/cases/worker_threads` |
+| services | tty | Terminal detection and mode queries | process | `src` | `src/tty.ts` | `docs/io/tty.md` | `contract/cases/tty` |
+| services | fs | Files, directories, watchers and open handles | events, stream | `src`, `src/fs` | `src/fs.ts`, `src/fs/promises.ts` | `docs/io/fs.md` | `contract/cases/fs` |
+| services | readline | Line editing, questions and prompt lifetime | events, stream | `src`, `src/readline` | `src/readline.ts`, `src/readline/promises.ts` | `docs/io/readline.md` | `contract/cases/readline` |
+| services | util | Formatting, parsing and inspection | process | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
+| services | console | Console formatting, groups and output | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
+| services | perf_hooks | Performance records, timing and observers | events | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
+| services | crypto | Hash, signature, cipher and random operations | buffer, events | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
+| services | zlib | Compression and decompression | stream | `src` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
+| services | url | URL parsing and query parameters | events | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
+| services | querystring | Legacy query parsing and serialization | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
+| network | net | Socket addresses, TCP and local sockets | events, stream | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |
+| network | dgram | Datagram sockets and multicast | buffer, events, net | `src`, `src/dgram` | `src/dgram.ts` | `docs/net/dgram.md` | `contract/cases/dgram` |
+| network | tls | Secure socket and handshake options | events, net, stream | `src`, `src/tls` | `src/tls.ts` | `docs/net/tls.md` | `contract/cases/tls` |
+| network | http | HTTP requests, responses and servers | events, net, stream, string_decoder | `src`, `src/http` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
+| network | http2 | HTTP/2 sessions and streams | events, http, net, stream, string_decoder, tls | `src`, `src/http2` | `src/http2.ts` | `docs/net/http2.md` | `contract/cases/http2` |
+| network | https | HTTP requests and servers over TLS | events, http, net, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
+| tests | contract | Package structure, signatures and checked client uses | — | `test/contract` | — | `docs/design.md` | `test/contract` |
+| tests | support | Installed builds, fixtures and Node controls | contract | `test/support` | — | `docs/design.md` | `test/support` |
+
+### Structure check
+
+`test/contract/structure.mjs` reads this map and the file lists below
+each module heading in the parts. Check files and folders in both
+directions, including clients, rules, native files and outputs. No
+file has two owners. Compare all package imports and re-exports against
+the allowed module edges. Reject cycles, including cycles in the map.
+The public entries must be exactly the files outside the private list.
+
+Use the limits in [the high-level design](HLD.md). The folder count
+groups companions by stem, including diagnostic expectations. Give
+every folder a subject. Reject `internal`, `misc`, `common` and
+`helpers` as folder names. Only the test runner and its tools can live
+in `test/support`. Group three units starting with one word under a
+folder named for that word and omit it from the unit names. Keep
+tests below `test` in their subject folders. The installed clients
+stand under `contract/cases`. Their module name matches the map.
+
+Only the public module folder `src` has a higher limit, 28 units.
+The import name of each public Node module determines its path.
 
 ## 3. Rules for the code
 
