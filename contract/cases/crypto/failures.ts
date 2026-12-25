@@ -1,7 +1,7 @@
 import {
     createHash, createHmac, createSign, createVerify, hash, createCipheriv, createDecipheriv,
     createPublicKey, createSecretKey, sign, verify, KeyPairOptions, generateKeyPairSync,
-    generateKeyPair, diffieHellman, randomBytes, hkdfSync, pbkdf2Sync, ScryptOptions, scryptSync
+    generateKeyPair, diffieHellman, randomBytes, hkdfSync, pbkdf2, pbkdf2Sync, ScryptOptions, scryptSync
 } from "node:crypto";
 import { stdout } from "node:process";
 
@@ -144,6 +144,9 @@ export async function main(): Task<void> {
     const pending = generateKeyPair("ec", empty);
     try { await move(pending); throw new Error("accepted missing curve"); }
     catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_TYPE:")) throw move(error); }
+    const unsuitable = pbkdf2([1], [2], 1, 1, "shake128");
+    try { await move(unsuitable); throw new Error("accepted a variable-length digest"); }
+    catch (error) { if (!error.message.startsWith("ERR_OSSL_XOF_DIGESTS_NOT_ALLOWED:")) throw move(error); }
     const tooSmall = generateKeyPair("rsa", new KeyPairOptions(1));
     try { await move(tooSmall); throw new Error("provider accepted a one-bit modulus"); }
     catch (error) { if (!error.message.startsWith("ERR_OSSL_KEY_SIZE_TOO_SMALL:")) throw move(error); }
