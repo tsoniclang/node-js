@@ -51,6 +51,15 @@ export function main(): void {
         try { truncateSync(path, -1); throw new Error("negative truncate accepted"); }
         catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error); stdout().write("negative truncate\n"); }
 
+        let byMethod: uint8[] = [91, 0, 0, 0, 93];
+        if (handle.readSync(byMethod.slice(1, 4), 0) !== 3 || byMethod[1] !== 0x5A || byMethod[3] !== 0x78) {
+            throw new Error("method read");
+        }
+        if (byMethod[0] !== 91 || byMethod[4] !== 93) throw new Error("read outside slice");
+        if (handle.writeSync("Z", 0) !== 1 || handle.writeSync(byMethod.slice(1, 4), 0) !== 3) {
+            throw new Error("method write");
+        }
+        handle.closeSync();
         closeSync(handle);
         if (!handle.isClosed()) throw new Error("closed state");
         const bytes = readFileSync(path);

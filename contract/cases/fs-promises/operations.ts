@@ -1,8 +1,8 @@
-import { constants, CopyOptions, ReadDirectoryOptions, accessSync, chmodSync, chownSync, cpSync, globSync,
-    lchownSync, lutimesSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmdirSync, statSync, symlinkSync,
+import { constants, CopyOptions, GlobOptions, ReadDirectoryOptions, accessSync, chmodSync, chownSync, cpSync, globSync,
+    lchownSync, lutimesSync, mkdirSync, readFileSync, readdirEntriesSync, readdirSync, readlinkSync, realpathSync, rmdirSync, statSync, symlinkSync,
     utimesSync, writeFileSync } from "node:fs";
 import { access, appendFile, chmod, chown, cp, glob, lchown, link, lstat, lutimes, readlink, readdir, readdirEntries,
-    rmdir, stat, symlink, truncate, utimes } from "node:fs/promises";
+    rm, rmdir, stat, symlink, truncate, utimes } from "node:fs/promises";
 import { stdout } from "node:process";
 
 export async function main(): Task<void> {
@@ -82,6 +82,19 @@ export async function main(): Task<void> {
         seen += 1;
     }
     if (seen !== 1) throw new Error("glob count");
+    if (readdirSync("nested").count !== 1 || readdirEntriesSync("nested").count !== 1) throw new Error("nonrecursive");
+    if (realpathSync("original/link") !== realpathSync(path)) throw new Error("resolved path");
+    mkdirSync("nested/box");
+    if (globSync("nested/**").count !== 3 || globSync("nested/*/").count !== 1) throw new Error("directory glob");
+    let excluded = new GlobOptions();
+    excluded.exclude = ["nested"];
+    if (globSync("nested/**/*", excluded).count !== 0) throw new Error("excluded prefix");
+    symlinkSync("missing", "nested/dangling");
+    try { cpSync("nested/dangling", "dangling-copy"); throw new Error("copied missing target"); }
+    catch (error) { if (!error.message.startsWith("ENOENT")) throw move(error); }
+    await cp("nested/dangling", "dangling-copy");
+    if (readlinkSync("dangling-copy") !== realpathSync("nested") + "/missing") throw new Error("retained link");
+    await rm("dangling-copy");
     mkdirSync("empty");
     rmdirSync("empty");
     mkdirSync("empty");
