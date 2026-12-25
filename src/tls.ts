@@ -69,7 +69,6 @@ declare function socketProtocol(socket: NodeTLSSocket): string | null;
 declare function socketAlpnProtocol(socket: NodeTLSSocket): string | null;
 declare function socketServername(socket: NodeTLSSocket): string | null;
 declare function socketAuthorized(socket: NodeTLSSocket): boolean | null;
-declare function setServernameNative(socket: NodeTLSSocket, name: string): void;
 declare function checkServerIdentityNative(
     hostname: string, subject: string, issuer: string, subjectAltName: string,
     validFrom: string, validTo: string, fingerprint256: string
@@ -101,7 +100,6 @@ declare function onSecureConnection(server: NodeServer, sink: owned<(socket: Nod
 declare function onServerListening(server: NodeServer, sink: owned<() => void>): origins<() => void, sink>;
 declare function onServerError(server: NodeServer, sink: owned<(error: Error) => void>): origins<() => void, sink>;
 declare function onServerClose(server: NodeServer, sink: owned<() => void>): origins<() => void, sink>;
-declare function onSecureConnect(socket: NodeTLSSocket, sink: owned<() => void>): origins<() => void, sink>;
 declare function onSocketTimeout(socket: NodeTLSSocket, sink: owned<() => void>): origins<() => void, sink>;
 declare function onSocketDrain(socket: NodeTLSSocket, sink: owned<() => void>): origins<() => void, sink>;
 declare function onSocketError(socket: NodeTLSSocket, sink: owned<(error: Error) => void>): origins<() => void, sink>;
@@ -280,7 +278,6 @@ export class TLSSocket implements ReadableSource, WritableSink, StreamStage, Str
 
     getServername(): string | null { return socketServername(this.handle.native()); }
 
-    setServername(name: string): void { setServernameNative(this.handle.native(), name); }
 
     remoteAddress(): AddressInfo | null {
         const native = this.handle.native();
@@ -294,12 +291,6 @@ export class TLSSocket implements ReadableSource, WritableSink, StreamStage, Str
 
     bytesRead(): int64 { return int64(socketBytesRead(this.handle.native())); }
     bytesWritten(): int64 { return int64(socketBytesWritten(this.handle.native())); }
-
-    onSecureConnect(handler: owned<() => Task<void>>): origins<EventSubscription, handler> {
-        const sink = tlsTaskSink(this.handle.native(), move(handler));
-        const remove = onSecureConnect(this.handle.native(), move(sink));
-        return new EventSubscription(move(remove));
-    }
 
     onTimeout(handler: owned<() => Task<void>>): origins<EventSubscription, handler> {
         const sink = tlsTaskSink(this.handle.native(), move(handler));

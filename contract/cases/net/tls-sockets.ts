@@ -47,7 +47,6 @@ export async function main(): Task<void> {
     const client = await connect(opts);
     const drain = client.onDrain(async (): Task<void> => { throw new Error("drain on short write"); });
     const errorLink = client.onError((error: Error): void => { throw new Error(error.message); });
-    const handshake = client.onSecureConnect(async (): Task<void> => { throw new Error("second handshake"); });
     const timeout = client.onTimeout(async (): Task<void> => { throw new Error("timeout"); });
     const clientClosed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
     const clientBadClose = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
@@ -64,7 +63,6 @@ export async function main(): Task<void> {
         client.setTimeout(30000);
         client.pause();
         client.resume();
-        client.setServername("localhost");
         const cipher = client.getCipherName();
         const protocol = client.getProtocol();
         if (cipher === null || cipher.isEmpty || protocol === null || protocol.isEmpty) throw new Error("tls info");
@@ -83,7 +81,6 @@ export async function main(): Task<void> {
         await client.finished();
     } finally {
         drain.close();
-        handshake.close();
         errorLink.close();
         timeout.close();
         client.close();

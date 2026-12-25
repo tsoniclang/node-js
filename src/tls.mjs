@@ -178,17 +178,6 @@ export function socketAuthorized(socket) {
     return socket.authorized === true;
 }
 
-export function setServernameNative(socket, name) {
-    try {
-        if (typeof socket.setServername !== "function") {
-            throw new Error("ERR_METHOD_NOT_IMPLEMENTED: setServername is not available");
-        }
-        socket.setServername(name);
-    } catch (error) {
-        throw coded(error);
-    }
-}
-
 function parseSubject(text) {
     if (typeof text === "string" && text.startsWith("{")) {
         try {
@@ -260,10 +249,6 @@ export function guardSecureConnections(server) {
 
 export function onSecureConnection(server, sink) {
     return subscribe(server, "secureConnection", (socket) => sink(socket));
-}
-
-export function onSecureConnect(socket, sink) {
-    return subscribe(socket, "secureConnect", () => sink());
 }
 
 export {
