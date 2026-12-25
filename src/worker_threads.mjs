@@ -19,7 +19,7 @@ function endpoint(port) {
     let handle = port[endpointState];
     if (handle === undefined) {
         handle = { port, closed: false };
-        Object.defineProperty(port, endpointState, { value: handle });
+        port[endpointState] = handle;
         port.once("close", () => { handle.closed = true; });
     }
     return handle;
