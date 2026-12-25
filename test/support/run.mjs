@@ -30,7 +30,7 @@ if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) throw new Error("S
 const clients = !parts.length && !platform ? [] : null;
 const pending = new Map();
 if (driver && !platform) {
-    const list = JSON.parse(readFileSync(join(provider, "test/pending.json"), "utf8"));
+    const list = JSON.parse(readFileSync(join(provider, "test/contract/pending.json"), "utf8"));
     if (!Array.isArray(list)) throw new Error("Expected a pending client list");
     for (const pair of list) {
         if (!Array.isArray(pair) || pair.length !== 2) throw new Error("Expected a client and its missing module");
