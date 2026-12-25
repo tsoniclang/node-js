@@ -14,7 +14,7 @@ export class Reader {
     readonly events: EventEmitter<Delivery>;
     readonly reading: Atomic<boolean>;
     readonly iterating: Atomic<boolean>;
-    readonly ended: Atomic<boolean>;
+    readonly ended: Shared<Atomic<boolean>>;
 
     constructor(input: owned<ReadableSource>, output: owned<Shared<Writer> | null>, editor: Editor) {
         this.input = move(input);
@@ -23,11 +23,12 @@ export class Reader {
         this.events = new EventEmitter<Delivery>();
         this.reading = new Atomic<boolean>(false);
         this.iterating = new Atomic<boolean>(false);
-        this.ended = new Atomic<boolean>(false);
+        this.ended = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
     }
 
     @drop
     release(this: mut<Reader>): void {
+        this.ended.value.store(true);
         this.editor.close();
     }
 
@@ -36,13 +37,13 @@ export class Reader {
     }
 
     checkOpen(): void {
-        if (this.ended.load()) throw new Error(CLOSE_MESSAGE);
+        if (this.ended.value.load()) throw new Error(CLOSE_MESSAGE);
     }
 
     render(): void {
         const text = this.editor.output();
         const output = copy(this.output);
-        if (output !== null) send(move(output), move(text));
+        if (output !== null) send(move(output), move(text), this.ended);
     }
 
     deliver(lines: string[]): void {
@@ -54,8 +55,8 @@ export class Reader {
     }
 
     finish(error: string | null): void {
-        if (this.ended.load()) return;
-        this.ended.store(true);
+        if (this.ended.value.load()) return;
+        this.ended.value.store(true);
         this.editor.close();
         this.events.emit("line", new Delivery(null, error));
     }
@@ -64,9 +65,9 @@ export class Reader {
 // The task holds only the reader. Its owner can cancel it on pause or drop.
 export async function pump(reader: owned<Shared<Reader>>): Task<void> {
     try {
-        while (!reader.value.ended.load() && reader.value.events.listenerCount("line") > 0) {
+        while (!reader.value.ended.value.load() && reader.value.events.listenerCount("line") > 0) {
             const chunk = await reader.value.read();
-            if (reader.value.ended.load()) return;
+            if (reader.value.ended.value.load()) return;
             const lines = reader.value.editor.read(chunk);
             reader.value.deliver(lines);
         }

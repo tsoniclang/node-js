@@ -1,4 +1,5 @@
 import type { WritableSink } from "../stream/contracts";
+import { isPrematureClose, destroyedMessage } from "../stream/state";
 import { observeTask } from "./transport";
 import { reportUncaught } from "./readline-platform";
 
@@ -33,7 +34,7 @@ export class Writer {
     }
 }
 
-export function send(writer: owned<Shared<Writer>>, text: owned<string>): void {
+export function send(writer: owned<Shared<Writer>>, text: owned<string>, ended: Shared<Atomic<boolean>>): void {
     if (text.isEmpty) return;
     const queue = copy(writer.value.queue);
     {
@@ -42,6 +43,7 @@ export function send(writer: owned<Shared<Writer>>, text: owned<string>): void {
         if (guard.value.active) return;
         guard.value.active = true;
     }
+    const finished = copy(ended);
     const task = flush(move(writer));
     observeTask(move(task), move((error: Error): void => {
         {
@@ -49,6 +51,7 @@ export function send(writer: owned<Shared<Writer>>, text: owned<string>): void {
             guard.value.entries.clear();
             guard.value.active = false;
         }
+        if (finished.value.load() && (isPrematureClose(error.message) || error.message === destroyedMessage())) return;
         reportUncaught(error.message);
     }));
 }
