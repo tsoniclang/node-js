@@ -163,6 +163,10 @@ and closes a port or channel during delivery to a second listener.
 The constructor without options always has null standard input. Only
 the constructor with options needs to inspect the returned input stream.
 
+An accepted Node worker termination resolves on exit or immediately
+after exit. The wrapper rejects a repeated outstanding termination
+before calling Node. Exiting with a nonzero status still resolves.
+
 ### Files of worker_threads
 
 - `contract/cases/worker_threads/broadcast.out`, `contract/cases/worker_threads/broadcast.ts`

@@ -297,6 +297,12 @@ test targets only the client itself.
 A signal-zero existence check for an absent process on Linux must
 report ESRCH without delivering a signal.
 
+The status client is run a second time in a Linux child with core dumps
+disabled. Its abort path must terminate with SIGABRT. Text writes report
+failures on the standard streams. The warning inputs are restricted to
+text, Error and string options, so there is no invalid options branch.
+Reading the current mask uses the no-argument form, also in a worker.
+
 ### Files of process
 
 - `contract/cases/process/env.out`, `contract/cases/process/env.ts`

@@ -334,6 +334,11 @@ With both watch options absent a missing path still reports ENOENT.
 The native iterator cancels an outstanding read on return. Both the
 pending and subsequent reads then report completion.
 
+The final close of a live private descriptor supplies a valid descriptor
+number and callback. Node reports I/O failure through that callback.
+Native checks cover operating system errors after a descriptor has gone
+away and rejected operations on a closed handle.
+
 ### Files of fs
 
 - `contract/cases/fs/promises/options.out`, `contract/cases/fs/promises/options.ts`

@@ -354,8 +354,15 @@ read at EOF returns null. Subscribing after a failed request never
 delivers a response. Trailer names and values have passed HTTP validation
 when Node receives the snapshot, so adding them cannot fail validation.
 
+A Node request reports a response before close or a failure without a
+response. On early exit from the byte sequence an incomplete response
+is aborted. Check the first byte and the aborted state. The native
+write test also checks a strict content length mismatch and a close
+after the bytes have drained.
+
 ### Files of http
 
+- `contract/cases/http/break.out`, `contract/cases/http/break.ts`
 - `contract/cases/http/tail.out`, `contract/cases/http/tail.ts`
 - `contract/cases/http/request-errors.out`, `contract/cases/http/request-errors.ts`
 - `contract/cases/http/fields.out`, `contract/cases/http/fields.ts`

@@ -219,7 +219,7 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 
 9. `test/support/os.mjs` supplies `os/platform.ts`. Compare the full sets of names and values for signals, errno and priorities. Check the sorted network interface names, address counts, MAC and IP fields against Node on the host. Compare total memory exactly. Use tolerances for free memory, uptime and load averages.
 
-10. `test/support/process.mjs` checks the declared version against the running Node interpreter. Check the process status after a normal return, a file read task, clearing a previously assigned status and an uncaught error, with the status set to 3. Compare every byte of a write larger than a pipe buffer through ordinary return.
+10. `test/support/process.mjs` checks the declared version against the running Node interpreter. Check the process status after a normal return, a file read task, clearing a previously assigned status and an uncaught error, with the status set to 3. Compare every byte of a write larger than a pipe buffer through ordinary return. On Linux run the exit client again with the abort argument and core dumps disabled. Require SIGABRT from this child.
 
 Check both missing files and paths through a regular file. With
 `throwIfNoEntry` false, ENOENT gives null for `statSync`, `lstatSync`

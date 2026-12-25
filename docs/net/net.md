@@ -261,8 +261,19 @@ that the decoder emits `a` and one replacement character and a second
 read at EOF returns null. Native checks cover a saved socket error at close
 and a close after the final write has finished.
 
+A local path must name a socket. Passing an empty path to Node's
+options form selects its TCP defaults, which would open the wrong
+transport. The typed path operations reject that ambiguity. With a
+nonempty string Node reports connection failures on the socket. Typed
+writes use only text or bytes and end takes no payload. Both report
+errors through callbacks and events. A close callback receives either
+success or ERR_SERVER_NOT_RUNNING, both of which mean the listener has
+stopped. An early exit from socket values closes the connection. Check
+the first byte and await the close without an explicit socket close.
+
 ### Files of net
 
+- `contract/cases/net/break.out`, `contract/cases/net/break.ts`
 - `contract/cases/net/tail.out`, `contract/cases/net/tail.ts`
 - `contract/cases/net/connection-errors.out`, `contract/cases/net/connection-errors.ts`
 - `contract/cases/net/lifecycle.out`, `contract/cases/net/lifecycle.ts`

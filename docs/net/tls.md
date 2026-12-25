@@ -268,8 +268,14 @@ with both a DNS name and a numeric address. The calls client throws
 from two callbacks before a task exists. These failures reach the same
 listeners as failures after the callbacks return tasks.
 
+Destroying a Node TLS socket reports failures by event. A user error
+listener may throw and the connection guard must contain that exception.
+Check a reader which breaks after the first byte while the server still
+has the connection open. Socket close must follow the break.
+
 ### Files of tls
 
+- `contract/cases/tls/break.out`, `contract/cases/tls/break.ts`
 - `contract/cases/tls/tail.out`, `contract/cases/tls/tail.ts`
 - `contract/cases/tls/calls.out`, `contract/cases/tls/calls.ts`
 - `contract/cases/tls/subjects.out`, `contract/cases/tls/subjects.ts`

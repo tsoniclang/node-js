@@ -321,8 +321,13 @@ read at EOF returns null. The installed client also checks that an
 empty request path fails the stream. Native checks queue twelve pings
 together. With the default limit ten succeed and two report cancellation.
 
+Check that an early break after the first byte closes the HTTP/2
+stream without closing the session. The same session must still
+acknowledge a ping.
+
 ### Files of http2
 
+- `contract/cases/http2/break.out`, `contract/cases/http2/break.ts`
 - `contract/cases/http2/tail.out`, `contract/cases/http2/tail.ts`
 - `contract/cases/http2/lifecycle.out`, `contract/cases/http2/lifecycle.ts`
 - `contract/cases/http2/cancel.out`, `contract/cases/http2/cancel.ts`
