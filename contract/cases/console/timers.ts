@@ -1,7 +1,8 @@
 import { Console, ConsoleOptions } from "node:console";
 import { PassThrough, Writable } from "node:stream";
 import { text } from "node:stream/consumers";
-import { stdout } from "node:process";
+import { setImmediate } from "node:timers/promises";
+import { stdout, onWarning } from "node:process";
 
 export async function main(): Task<void> {
     const captured = new PassThrough();
@@ -10,15 +11,27 @@ export async function main(): Task<void> {
     options.stdout = copy(out);
     options.colorMode = "always";
     const client = new Console(options);
+    const messages = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const observed = copy(messages);
+    const subscription = onWarning(move((warning: Error, kind: string, code: string | null, detail: string | null): void => {
+        const at = observed.value.load();
+        if (kind !== "Warning") throw new Error(kind);
+        if (at === 0 && warning.message !== "Count for 'missing' does not exist") throw new Error(warning.message);
+        if (at === 1 && warning.message !== "No such label 'missing' for console.timeLog()") throw new Error(warning.message);
+        if (at === 2 && warning.message !== "Label 'work' already exists for console.time()") throw new Error(warning.message);
+        if (at === 3 && warning.message !== "No such label 'work' for console.timeEnd()") throw new Error(warning.message);
+        observed.value.store(at + 1);
+    }));
+    client.countReset("missing");
+    await client.timeLog("missing", "part");
+    client.time("work");
     client.time("work");
     await client.timeLog("work", "phase %s", "two");
     await client.timeEnd("work");
-    try {
-        await client.timeEnd("work");
-        throw new Error("removed timer was found");
-    } catch (error) {
-        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
-    }
+    await client.timeEnd("work");
+    await setImmediate();
+    subscription.close();
+    if (messages.value.load() !== 4) throw new Error("warnings");
     await client.clear();
     await client.dir("bright");
     await client.group("group");

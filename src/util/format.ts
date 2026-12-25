@@ -46,7 +46,6 @@ declare function integerPrefix(text: string): float64;
 declare function floatingPrefix(text: string): float64;
 
 function resolveOptions(options: FormatOptions): ResolvedOptions {
-    validateFormatOptions(options);
     return {
         colors: options.colors,
         depth: options.depth,
@@ -59,17 +58,6 @@ function resolveOptions(options: FormatOptions): ResolvedOptions {
         getters: options.getters,
         numericSeparator: options.numericSeparator
     };
-}
-
-function validateFormatOptions(options: FormatOptions): void {
-    const depth = options.depth;
-    if (depth !== null && depth < -1) {
-        throw new Error("ERR_OUT_OF_RANGE: The value of \"depth\" is out of range. It must be >= -1");
-    }
-    const breakLength = options.breakLength;
-    if (breakLength !== null && breakLength < 1) {
-        throw new Error("ERR_OUT_OF_RANGE: The value of \"breakLength\" is out of range. It must be >= 1");
-    }
 }
 
 export function formatParts(template: string, parts: Slice<string>): string {

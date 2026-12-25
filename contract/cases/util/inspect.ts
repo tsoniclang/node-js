@@ -1,19 +1,6 @@
 import { inspect, FormatOptions } from "node:util";
 import { stdout } from "node:process";
 
-function expectCode(run: () => void, prefix: string, label: string): void {
-    try {
-        run();
-    } catch (error) {
-        if (error.message.startsWith(prefix)) {
-            stdout().write(label + "\n");
-            return;
-        }
-        throw move(error);
-    }
-    throw new Error("expected error: " + label);
-}
-
 export function main(): void {
     const text = inspect("hello");
     if (text !== "'hello'") throw new Error("text");
@@ -67,7 +54,11 @@ export function main(): void {
     if (colored !== "\u001b[32m'hi'\u001b[39m") throw new Error("colors");
     stdout().write("colors\n");
 
-    let bad = new FormatOptions();
-    bad.depth = -2;
-    expectCode(() => { inspect("x", bad); }, "ERR_OUT_OF_RANGE:", "range");
+    let options = new FormatOptions();
+    options.depth = -2;
+    if (inspect(bytes, options) !== "[Uint8Array]") throw new Error("depth");
+    options.depth = null;
+    options.breakLength = 0;
+    if (inspect(bytes, options) !== "Uint8Array(3) [\n  0,\n  10,\n  255\n]") throw new Error("break length");
+    stdout().write("layout\n");
 }

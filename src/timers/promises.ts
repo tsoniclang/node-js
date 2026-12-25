@@ -1,4 +1,3 @@
-import { checkTimeoutRange } from "./handles";
 import type { CancelHandle, IntervalHandle } from "./handles";
 
 declare function createCancel(): CancelHandle;
@@ -31,7 +30,6 @@ class CancelGuard {
 }
 
 async function timeoutWait(milliseconds: uint32, ref: boolean): Task<void> {
-    checkTimeoutRange(milliseconds);
     const guard = new CancelGuard(createCancel());
     await wait(milliseconds, ref, guard.handle);
 }
@@ -65,13 +63,11 @@ export function setImmediate(): Task<void> {
 }
 
 export function setInterval(milliseconds: uint32, options: TimerOptions): AsyncSequence<uint32> {
-    checkTimeoutRange(milliseconds);
     const ref = options.ref ?? true;
     return intervalTicks(milliseconds, ref);
 }
 
 export function setInterval(milliseconds: uint32): AsyncSequence<uint32> {
-    checkTimeoutRange(milliseconds);
     return intervalTicks(milliseconds, true);
 }
 

@@ -17,7 +17,8 @@ export async function main(): Task<void> {
     }
     if (count !== 3) throw new Error("interval");
     const pending = setTimeout(2147483648);
-    try { await move(pending); } catch (error) { stdout().write("range\n"); }
+    await move(pending);
+    stdout().write("short delay\n");
     await schedulerWait(1);
     stdout().write("done\n");
 }

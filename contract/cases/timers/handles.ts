@@ -20,5 +20,13 @@ export async function main(): Task<void> {
     const timed = setTimeout((): void => { stdout().write("timer\n"); }, 0);
     await delay(10);
     if (!timed.isClosed()) throw new Error("timeout");
-    try { timed.refresh(); } catch (error) { stdout().write("closed\n"); }
+    timer.refresh();
+    timed.refresh();
+    timer.ref();
+    timed.unref();
+    if (!timer.isClosed() || !timed.isClosed() || timed.hasRef()) throw new Error("reopened");
+    next.ref();
+    next.unref();
+    if (next.hasRef()) throw new Error("late ref");
+    stdout().write("closed\n");
 }

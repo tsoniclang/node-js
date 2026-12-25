@@ -1,4 +1,4 @@
-import { checkTimeoutRange, TimeoutHandle, ImmediateHandle } from "./timers/handles";
+import type { TimeoutHandle, ImmediateHandle } from "./timers/handles";
 
 declare function setTimeoutNative(callback: owned<() => void>, delay: uint32, repeat: boolean): TimeoutHandle;
 declare function setImmediateNative(callback: owned<() => void>): ImmediateHandle;
@@ -29,10 +29,7 @@ export class Timeout {
     }
 
     refresh(): void {
-        if (isClosedTimeoutNative(this.handle)) {
-            throw new Error("ERR_INVALID_STATE: The timer is closed");
-        }
-        refreshNativeTimer(this.handle);
+        if (!isClosedTimeoutNative(this.handle)) refreshNativeTimer(this.handle);
     }
 
     ref(): void {
@@ -115,13 +112,11 @@ export function setImmediate(callback: owned<() => void>): Immediate {
 }
 
 export function setInterval(callback: owned<() => void>, milliseconds: uint32): Timeout {
-    checkTimeoutRange(milliseconds);
     const handle = setTimeoutNative(move(callback), milliseconds, true);
     return new Timeout(move(handle));
 }
 
 export function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timeout {
-    checkTimeoutRange(milliseconds);
     const handle = setTimeoutNative(move(callback), milliseconds, false);
     return new Timeout(move(handle));
 }

@@ -91,9 +91,15 @@ export function main(): void {
     }
     let negative = new MeasureOptions();
     negative.duration = -1.0;
+    const beforeNegative = perf.now();
+    const alone = perf.measure("negative alone", negative);
+    if (alone.startTime !== 0.0 || alone.duration < beforeNegative || alone.duration > perf.now()) {
+        throw new Error("ignored duration");
+    }
+    negative.end = 10.0;
     try { perf.measure("negative", negative); }
     catch (error) {
-        if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error);
+        if (!error.message.startsWith("ERR_PERFORMANCE_INVALID_TIMESTAMP")) throw move(error);
         stdout().write("negative duration\n");
     }
 }

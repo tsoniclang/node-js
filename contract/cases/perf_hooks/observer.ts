@@ -89,9 +89,16 @@ export async function main(): Task<void> {
     const silent = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
         throw new Error("unexpected observer callback");
     }));
-    try { silent.observe(new PerformanceObserverOptions([])); }
-    catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error); else stdout().write("empty types\n"); }
-    try { silent.observe(new PerformanceObserverOptions(["resource"])); }
-    catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error); else stdout().write("invalid type\n"); }
+    silent.observe(new PerformanceObserverOptions([]));
+    perf.mark("ignored");
+    if (silent.takeRecords().count !== 0) throw new Error("empty types");
+    silent.observe(new PerformanceObserverOptions(["unavailable"]));
+    perf.mark("still ignored");
+    if (silent.takeRecords().count !== 0) throw new Error("unknown type");
+    silent.observe(new PerformanceObserverOptions(["unavailable", "mark"]));
+    perf.mark("selected");
+    const selected = silent.takeRecords();
+    if (selected.count !== 1 || selected[0].name !== "selected") throw new Error("mixed types");
+    stdout().write("filters\n");
     silent.disconnect();
 }

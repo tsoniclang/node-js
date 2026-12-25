@@ -13,12 +13,6 @@ export async function main(): Task<void> {
     await info("information %s", "x");
     await debug("debug %s", "y");
 
-    try {
-        await timeLog("unscheduled", "part");
-        throw new Error("nonexistent timer");
-    } catch (error) {
-        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
-    }
     await log("head %s", "a");
     await group("block");
     await count("x");
@@ -29,10 +23,4 @@ export async function main(): Task<void> {
     await dir("text");
     await groupEnd();
     await count("x");
-    try {
-        await timeEnd("running");
-        throw new Error("nonexistent label");
-    } catch (error) {
-        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
-    }
 }
