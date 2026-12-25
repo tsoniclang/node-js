@@ -239,8 +239,20 @@ listen, unstarted close, repeated close and signed limits. The platform
 checks in `test/platform/network.mjs` verify completed, destroyed and failed
 sockets, pending writes, finish and listener cleanup.
 
+The TCP server adapter also owns the listener operations for the HTTP
+families. `listenServer` starts a listener and waits for its ready event.
+`closeServer` treats a second simultaneous close after successful listen
+as complete. The public wrapper diagnoses a first close before listen.
+`getConnectionsNative` reports Node's active count. All three use the
+platform error code. Server creation only stores typed options. A socket
+or server returned by Node supports idempotent destruction or close.
+Test refusal on a released loopback port, queued accepts without handlers,
+TCP and local listener errors, and delivery of a synchronous callback
+failure to the error handler.
+
 ### Files of net
 
+- `contract/cases/net/connection-errors.out`, `contract/cases/net/connection-errors.ts`
 - `contract/cases/net/lifecycle.out`, `contract/cases/net/lifecycle.ts`
 - `contract/cases/net/tcp-options.out`, `contract/cases/net/tcp-options.ts`
 - `contract/cases/net/prefixes.out`, `contract/cases/net/prefixes.ts`

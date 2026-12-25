@@ -237,8 +237,20 @@ uses the local certificate with verification enabled, a named protocol,
 a version range and explicit server and client settings. Check empty
 context creation, parser failures and both ticket-key length checks.
 
+The peer subject and issuer are Node certificate records. Their fields
+are strings or arrays of strings. The common-name check also accepts
+plain text and `CN=` names supplied by the application. The platform
+returns no certificate on an unauthenticated peer and can omit a subject
+alternative name. Cipher, protocol and negotiated names can be absent
+on a closed or unnegotiated socket. Check these cases, default SNI,
+construction failures, listener state and a rejected second listen
+using only local fixtures. A ticket key buffer is checked for length
+before Node receives a copy. The native TLS callback disposes an
+unclaimed socket once.
+
 ### Files of tls
 
+- `contract/cases/tls/listener.out`, `contract/cases/tls/listener.ts`
 - `contract/cases/tls/negotiation.out`, `contract/cases/tls/negotiation.ts`
 - `contract/cases/tls/failures.out`, `contract/cases/tls/failures.ts`
 - `contract/cases/tls/callback.out`, `contract/cases/tls/callback.ts`

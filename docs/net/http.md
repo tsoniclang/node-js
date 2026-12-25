@@ -322,8 +322,27 @@ Incoming header names and their arrays of values come from the same
 distinct header or trailer record. Tests check an explicit Host header,
 protocol, path, timeout values, server options and pool limits.
 
+The HTTP listener shares `listenServer` and `closeServer` with TCP.
+The platform supplies a typed information event with status and headers,
+and supplies a Buffer for the head on connect and upgrade. Header arrays
+are copied and numeric values become text. Server timeout fields and
+status assignment use the typed properties of Node. Outgoing header
+operations check token, value and send state before native access.
+On request close store the error if there is no response or earlier
+failure. A response waiter sees that failure or the saved response.
+Only the first response is delivered. Late registrations on a closed
+request do not start. A call of a handler may throw before producing its
+task. Report both that failure and a failed task through the owner.
+
+Test empty, invalid and repeated fields, the tab and Latin-1 value
+ranges, late header mutation, response waiter cancellation, late and
+removed handlers, early hints, duplicate listen, invalid request and
+server options and failure before and after a task is created.
+
 ### Files of http
 
+- `contract/cases/http/fields.out`, `contract/cases/http/fields.ts`
+- `contract/cases/http/delivery.out`, `contract/cases/http/delivery.ts`
 - `contract/cases/http/request-options.out`, `contract/cases/http/request-options.ts`
 - `contract/cases/http/callbacks.out`, `contract/cases/http/callbacks.ts`
 - `contract/cases/http/client.out`, `contract/cases/http/client.ts`

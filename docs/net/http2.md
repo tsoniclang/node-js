@@ -289,6 +289,14 @@ Both listener types reuse the `node:net` address snapshot. Check the
 unbound address, repeated listen and close, the peer stream limit and
 both sides of the frame size and initial window limits.
 
+HTTP/2 shares TCP listener startup and close. Node supplies a complete
+settings record while the session is live. After teardown there may be
+no settings, so retain nullable fields. A stream may not have an id before
+it is ready. A received request without a registered listener is closed
+immediately. Test pseudo-header constraints on requests, responses and
+trailers, connection failure, dropping a pending connection, a second
+close, and both forms of handler failure.
+
 ### Files of http2
 
 - `contract/cases/http2/lifecycle.out`, `contract/cases/http2/lifecycle.ts`

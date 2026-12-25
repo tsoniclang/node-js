@@ -135,8 +135,15 @@ sending to a second destination, TTL limits and operations after close.
 Each accepted send increments the pending count and releases it once,
 including on failure. Closing waits for those sends.
 
+Test UDP bind without an explicit host, address and connect failures,
+send with the implicit loopback destination, oversize datagrams and a
+message handler that throws at the call. A socket error does not leave
+a listener or pending-send count behind. The platform reports the
+endpoint through its live address methods.
+
 ### Files of dgram
 
+- `contract/cases/dgram/delivery.out`, `contract/cases/dgram/delivery.ts`
 - `contract/cases/dgram/lifecycle.out`, `contract/cases/dgram/lifecycle.ts`
 - `contract/cases/dgram/close.out`, `contract/cases/dgram/close.ts`
 - `contract/cases/dgram/options.out`, `contract/cases/dgram/options.ts`

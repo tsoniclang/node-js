@@ -219,8 +219,16 @@ headers, context replacement, handshake failures and shutdown.
 An error in the secure connection task reaches the HTTPS server error
 listener and closes the accepted TLS socket.
 
+The HTTPS layer uses TCP's connection count and socket destruction.
+The platform pool destroys only Node sockets. Set optional server timeouts
+and limits on construction and check request method, path, host, status
+and body on loopback. The client trusts only the local test certificate.
+Check credentials and synchronous callback failure separately from a
+failed handler task.
+
 ### Files of https
 
+- `contract/cases/https/configured.out`, `contract/cases/https/configured.ts`
 - `contract/cases/https/callback-failure.out`, `contract/cases/https/callback-failure.ts`
 - `contract/cases/https/handshake.out`, `contract/cases/https/handshake.ts`
 - `contract/cases/https/pool.out`, `contract/cases/https/pool.ts`
