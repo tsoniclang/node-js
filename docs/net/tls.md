@@ -226,8 +226,12 @@ The handle inputs of factory-created classes belong to the private module
 `src/tls/handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
+The failure client checks rejected server and timeout tasks, error
+listeners on the appropriate owner and shutdown without a final payload.
+
 ### Files of tls
 
+- `contract/cases/tls/failures.out`, `contract/cases/tls/failures.ts`
 - `contract/cases/tls/callback.out`, `contract/cases/tls/callback.ts`
 - `contract/cases/tls/roundtrip.out`, `contract/cases/tls/roundtrip.ts`
 - `contract/cases/tls/settings.out`, `contract/cases/tls/settings.ts`

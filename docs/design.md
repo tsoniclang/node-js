@@ -74,6 +74,7 @@ The test column names installed clients, grouped by module.
 | network | https | HTTP requests and servers over TLS | events, http, net, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
 | tests | contract | Package structure, signatures and checked client uses | — | `test/contract` | — | `docs/design.md` | `test/contract` |
 | tests | support | Installed builds, fixtures and Node controls | contract | `test/support` | — | `docs/design.md` | `test/support` |
+| tests | platform | Native event ordering and resource lifetime | child_process, dgram, fs, http, http2, net, process, stream, tls, worker_threads, zlib | `test/platform` | — | `docs/design.md` | `test/platform` |
 
 ### Structure check
 
@@ -224,6 +225,28 @@ Check both missing files and paths through a regular file. With
 `throwIfNoEntry` false, ENOENT gives null for `statSync`, `lstatSync`
 and task `lstat`. ENOTDIR gives null for `statSync` and remains an
 error for both `lstat` forms. Task `stat` takes no options.
+
+### Native event checks
+
+The platform tests use real Node handles. Deliver events at the native
+boundary when public clients cannot determine the order of a close,
+cancellation or failure. Check the error code, listener removal and
+completion of each outstanding operation. These checks supplement the
+installed clients. They supply no credit for a public declaration.
+
+- `test/platform/network.mjs` checks pending socket connects, sends, shutdown,
+  datagram waits and TLS and HTTP/2 handshakes.
+- `test/platform/http.mjs` checks timeout, abort and close delivery on
+  HTTP servers, messages, responses and requests.
+- `test/platform/streams.mjs` checks pending writes and ends, cancellation of
+  a file open, watcher cleanup and refusal of an unknown codec.
+- `test/platform/process.mjs` checks standard stream events, process
+  diagnostics, unavailable worker operations and message delivery errors.
+
+The Linux runner uses `script` and `stty` for a client with all three
+descriptors attached to one 80 by 24 terminal. It checks the exact cursor
+sequences and the restored input mode. Pipe clients retain separate output
+and error channels. Their input ends after any fixture bytes.
 
 ### Installed clients
 
@@ -385,3 +408,11 @@ Only a class with no public construction path uses a private constructor.
 - `test/support/paths.mjs`
 - `test/support/process.mjs`
 - `test/support/run.mjs`
+
+
+### Files of platform
+
+- `test/platform/http.mjs`
+- `test/platform/network.mjs`
+- `test/platform/process.mjs`
+- `test/platform/streams.mjs`

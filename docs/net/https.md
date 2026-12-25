@@ -214,8 +214,12 @@ The cases `https/pool.ts`, `https/post.ts` and
 `https/handshake.ts` exercise the selected pool, trust, body length,
 headers, context replacement, handshake failures and shutdown.
 
+An error in the secure connection task reaches the HTTPS server error
+listener and closes the accepted TLS socket.
+
 ### Files of https
 
+- `contract/cases/https/callback-failure.out`, `contract/cases/https/callback-failure.ts`
 - `contract/cases/https/handshake.out`, `contract/cases/https/handshake.ts`
 - `contract/cases/https/pool.out`, `contract/cases/https/pool.ts`
 - `contract/cases/https/post.out`, `contract/cases/https/post.ts`

@@ -306,8 +306,14 @@ The handle inputs of factory-created classes belong to the private module
 `src/http/handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
+The callback client checks deregistration before response delivery.
+Failures in request, response, upgrade and timeout tasks reach their
+respective error listeners and close the affected transport. An idle
+connection checks the server timeout listener.
+
 ### Files of http
 
+- `contract/cases/http/callbacks.out`, `contract/cases/http/callbacks.ts`
 - `contract/cases/http/client.out`, `contract/cases/http/client.ts`
 - `contract/cases/http/failure.out`, `contract/cases/http/failure.ts`
 - `contract/cases/http/get.out`, `contract/cases/http/get.ts`

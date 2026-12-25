@@ -276,6 +276,10 @@ its own Headers value. A cancelled wait removes its registration.
 [Node HTTP/2 stream operations](https://nodejs.org/api/http2.html#http2streamadditionalheadersheaders)
 distinguish informational headers and trailers.
 
+Check rejection of a response pseudo-header on a request before opening
+a stream, client stream destruction, and delivery of a rejected session
+handler to the server error listener.
+
 ### Files of http2
 
 - `contract/cases/http2/cancel.out`, `contract/cases/http2/cancel.ts`

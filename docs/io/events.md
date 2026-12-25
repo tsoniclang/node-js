@@ -119,6 +119,11 @@ appears in an outer snapshot. Its shared fired flag prevents a second call.
 An ordinary removal leaves existing snapshots intact. Build the snapshot in
 one pass. No transfer by repeated removal from the front of a list.
 
+Error subscriptions are persistent. Emit the snapshot in order, outside
+the lock. Only ordinary named events need a one-shot claim and removal.
+Closing the error subscription twice removes the listener once. The next
+error with no listener is thrown.
+
 ### Files of events
 
 - `contract/cases/events/dispatch.out`, `contract/cases/events/dispatch.ts`

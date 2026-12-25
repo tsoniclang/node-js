@@ -208,8 +208,13 @@ The handle inputs of factory-created classes belong to the private module
 `src/net/handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
+The callback client checks a timeout handler that fails on an idle
+loopback connection. The error reaches the socket listener and the
+connection is destroyed. Reconnect after close checks the connect event.
+
 ### Files of net
 
+- `contract/cases/net/callbacks.out`, `contract/cases/net/callbacks.ts`
 - `contract/cases/net/addresses.out`, `contract/cases/net/addresses.ts`
 - `contract/cases/net/busy.out`, `contract/cases/net/busy.ts`
 - `contract/cases/net/cancel-read.out`, `contract/cases/net/cancel-read.ts`

@@ -202,6 +202,11 @@ The installed cases `stream/compose/pipeline.ts`, `stream/compose/close.ts` and
 failure, closing a pending read, last-owner release, and reverse-order
 cleanup when an intermediate stage throws.
 
+The host adapter borrows individual process readers and writers. A duplex
+owns its native endpoint. The installed clients verify repeated end,
+write after end, sequence failure after a chunk and the closed state
+of a transform backed by a duplex.
+
 ### Files of stream
 
 - `contract/cases/stream/aliases.out`, `contract/cases/stream/aliases.ts`

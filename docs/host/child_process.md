@@ -192,6 +192,9 @@ The handle inputs of factory-created classes belong to the private module
 `src/child_process/native.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
+A client stops only a child that it starts, verifies the exit signal,
+and checks that a repeated kill after exit reports false.
+
 ### Files of child_process
 
 - `contract/cases/child_process/execfile.out`, `contract/cases/child_process/execfile.ts`
