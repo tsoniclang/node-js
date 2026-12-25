@@ -1,3 +1,5 @@
+import { token } from "../network/token";
+
 class HeaderEntry {
     readonly name: string;
     values: string[];
@@ -13,7 +15,7 @@ export function validateHeaderNameStrict(name: string): void {
         throw new Error("ERR_INVALID_HTTP_TOKEN: Header name must be a valid HTTP token");
     }
     for (const code of name) {
-        if (!isTokenCode(code)) {
+        if (!token(code)) {
             throw new Error("ERR_INVALID_HTTP_TOKEN: Header name must be a valid HTTP token");
         }
     }
@@ -32,7 +34,7 @@ function validateHeaderNamePseudo(name: string): void {
             pseudo = true;
             continue;
         }
-        if (!isTokenCode(code)) {
+        if (!token(code)) {
             throw new Error("ERR_INVALID_HTTP_TOKEN: Header name must be a valid HTTP token");
         }
         first = false;
@@ -55,15 +57,6 @@ export function validateHeaderValueText(name: string, value: string): void {
             "ERR_INVALID_CHAR: Invalid character in header content [\"" + name + "\"]"
         );
     }
-}
-
-function isTokenCode(code: uint32): boolean {
-    if ((code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)) {
-        return true;
-    }
-    return code === 33 || code === 35 || code === 36 || code === 37 || code === 38
-        || code === 39 || code === 42 || code === 43 || code === 45 || code === 46
-        || code === 94 || code === 95 || code === 96 || code === 124 || code === 126;
 }
 
 export type HeaderSnapshot = { names: string[], values: string[][] };

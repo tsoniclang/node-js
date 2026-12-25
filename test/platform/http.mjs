@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer, IncomingMessage, ServerResponse, request as createRequest } from "node:http";
 import { Socket } from "node:net";
 import { abortRequest, emitServerError, writeEarlyHints } from "../../src/http/messages-native.mjs";
 import { guardResponse, guardServer, listenServer, writeHead } from "../../src/http/messages-native.mjs";
 import { onMessageAborted, onMessageError, onMessageTimeout, onResponseError, onResponseTimeout } from "../../src/http/events-native.mjs";
 import { sendText, finishedOutgoing, finishedMessage } from "../../src/http/stream-native.mjs";
+
+// globals-mojo 89ab0a3d34cd00bf26b6c683014146e2b6d96c90 src/network/token.ts
+const token = readFileSync(new URL("../../src/network/token.ts", import.meta.url));
+assert.equal(createHash("sha256").update(token).digest("hex"), "4f08cec1bae0bdc6fd3a161bf9931eff76575ca47b31f12fcff92cbb635a9142");
 
 const failure = Object.assign(new Error("port busy"), { code: "EADDRINUSE" });
 for (const event of ["error", "close"]) {

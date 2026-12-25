@@ -44,6 +44,7 @@
         "https/options",
         "https/server",
         "net/addresses",
+        "network/token",
         "net/blocklist",
         "net/handles",
         "net/ip",
