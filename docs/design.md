@@ -78,7 +78,7 @@ The test column names installed clients, grouped by module.
 | network | https | HTTP requests and servers over TLS | events, http, net, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
 | tests | contract | Package structure, signatures and checked client uses | — | `test/contract` | — | `docs/design.md` | `test/contract` |
 | tests | support | Installed builds, fixtures and Node controls | contract | `test/support` | — | `docs/design.md` | `test/support` |
-| tests | platform | Native event ordering and resource lifetime | child_process, dgram, events, fs, http, http2, net, process, stream, timers, tls, worker_threads, zlib | `test/platform` | — | `docs/design.md` | `test/platform` |
+| tests | platform | Native event ordering and resource lifetime | child_process, dgram, events, fs, http, http2, net, process, readline, stream, timers, tls, worker_threads, zlib | `test/platform` | — | `docs/design.md` | `test/platform` |
 
 ### Structure check
 
