@@ -40,7 +40,7 @@ function checkFamilies(): void {
         || text[2] !== "Range: IPv6 2001:db8::1-2001:db8::2") throw new Error("rule text");
     const ip = new SocketAddress("2001:db8::1", "IPv6", 0, 0);
     if (!rules.check(ip) || !rules.check(ip, "ipv4")) throw new Error("typed address family");
-    if (rules.check("2001:db8::1", "unknown") || rules.check("bad")) throw new Error("invalid lookup");
+    if (!rules.check("2001:db8::1", "unknown") || rules.check("bad")) throw new Error("invalid lookup");
     refused(() => { let b = new BlockList(); b.addAddress("::1", "bad"); }, "ERR_INVALID_ARG_VALUE");
     refused(() => { let b = new BlockList(); b.addAddress("::1", "ipv4"); }, "ERR_INVALID_ADDRESS");
     refused(() => { let b = new BlockList(); b.addSubnet("bad", 33); }, "ERR_INVALID_ADDRESS");
@@ -49,7 +49,30 @@ function checkFamilies(): void {
     refused(() => { let b = new BlockList(); b.addRange("10.1.1.2", "10.1.1.1"); }, "ERR_INVALID_ARG_VALUE");
 }
 
+function checkOrder(): void {
+    let list = new BlockList();
+    list.addRange("192.0.2.1", "192.0.2.6");
+    list.addSubnet("10.0.0.0", 8);
+    list.addAddress("::ffff:1.2.3.4", "ipv6");
+    list.addRange("2001:db8::1", "2001:db8::f", "ipv6");
+    list.addAddress("127.0.0.1");
+    list.addSubnet("fe80::", 64, "ipv6");
+    list.addAddress("127.0.0.1");
+    const text = list.rules();
+    if (list.check("127.0.0.1", "unknown") || !list.check("::ffff:127.0.0.1", "unknown")) throw new Error("lookup family");
+    if (text.count !== 6) throw new Error("duplicate address");
+    const a = "Address: IPv4 127.0.0.1";
+    const b = "Address: IPv6 ::ffff:1.2.3.4";
+    if (!((text[0] === a && text[1] === b) || (text[0] === b && text[1] === a))) {
+        throw new Error("exact address set");
+    }
+    if (text[2] !== "Subnet: IPv6 fe80::/64" || text[3] !== "Subnet: IPv4 10.0.0.0/8"
+        || text[4] !== "Range: IPv6 2001:db8::1-2001:db8::f"
+        || text[5] !== "Range: IPv4 192.0.2.1-192.0.2.6") throw new Error("group order");
+}
+
 export function main(): void {
+    checkOrder();
     checkFamilies();
     let all = new BlockList();
     all.addSubnet("0.0.0.0", 0);

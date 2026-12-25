@@ -52,3 +52,10 @@ export class SocketHandle {
         return this.#decoder.end();
     }
 }
+
+export { BlockList as BlockListHandle } from "net";
+export { coded } from "../events/transport.mjs";
+
+export function blockRules(handle) {
+    return handle.rules;
+}
