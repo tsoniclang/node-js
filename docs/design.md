@@ -63,6 +63,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
         test/
             run.mjs                 builds and runs the cases, and compares their output
             scope.mjs               compares docs/scope.md with the exports in src
+            paths.mjs               generates clients and direct Node path comparisons
 
 - A file in `src` is a module of Node, or it is in `internal` of `tsonic.json`, so that no program can import it.
 - A type belongs to the module where Node declares it. Another module imports it from there with `./`.
@@ -185,7 +186,7 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 4. Each signature requires a case for the ordinary way, for the empty or largest input, and for each error that the scope names.
 5. Compare behavior directly with Node, subject to the documented differences. Use the same inputs for the host control and the installed clients, including path syntax, file contents and coded errors. Check variable results by their promised properties.
 6. The case of an error checks the whole code, and that the function did throw.
-7. The cases for paths expect a system with `/`.
+7. The cases for paths expect a system with `/`. `test/paths.mjs` supplies two generated clients, `path/many.ts` and `path/windows.ts`. Use Node's POSIX and Windows path operations on the same inputs in the client's working directory. Keep these cases in the full inventory for every target.
 8. `test/scope.mjs` follows named exports in each provider and compares its public modules and signatures in both directions with the same checked `scope.md` and linked pages. Check each overload, constructors, field order, access, ownership, origins and abilities under LINK08. Reject duplicate entries and helpers exposed as public modules. Native checks verify thread, retention, failure and cleanup rules. Only documented F5 omissions qualify as platform limits.
 
 ### Installed clients
