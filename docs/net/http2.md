@@ -209,7 +209,7 @@ All timeout and delay fields and arguments in this module are milliseconds.
 
 ## errors
 
-Invalid setting values, header names/values or pseudo-header combinations throw `ERR_HTTP2_INVALID_SETTING_VALUE`, `ERR_INVALID_HTTP_TOKEN` or `ERR_HTTP2_INVALID_HEADER_VALUE` at the call. Runtime failures are task failures or events with codes preserved at the start: `ECONNREFUSED`, `ECONNRESET`, `ERR_HTTP2_STREAM_ERROR`, `ERR_HTTP2_STREAM_CANCEL`, `ERR_HTTP2_SESSION_ERROR`, `ERR_HTTP2_GOAWAY_SESSION`, `ERR_HTTP2_PING_CANCEL`, `ERR_STREAM_PREMATURE_CLOSE`, `ERR_SERVER_NOT_RUNNING`. Closing or destroying fails pending tasks once; handler failures never crash the process.
+Invalid settings, headers and pseudo-header combinations in synchronous operations throw at the call. The codes include `ERR_HTTP2_INVALID_SETTING_VALUE`, `ERR_INVALID_HTTP_TOKEN` and `ERR_HTTP2_INVALID_HEADER_VALUE`. The `connect` task reports invalid settings and TLS versions. The `listen` task reports invalid ports with `ERR_SOCKET_BAD_PORT`. Validation precedes any connection or listener state change. Runtime failures are task failures or events with codes preserved at the start: `ECONNREFUSED`, `ECONNRESET`, `ERR_HTTP2_STREAM_ERROR`, `ERR_HTTP2_STREAM_CANCEL`, `ERR_HTTP2_SESSION_ERROR`, `ERR_HTTP2_GOAWAY_SESSION`, `ERR_HTTP2_PING_CANCEL`, `ERR_STREAM_PREMATURE_CLOSE`, `ERR_SERVER_NOT_RUNNING`. Closing or destroying fails pending tasks once; handler failures never crash the process.
 
 ## omissions
 
@@ -235,7 +235,7 @@ The installed cases under `contract/cases/net/` exercise the following paths.
 - `http2-secure.ts` tests a failed trust check, a trusted connection, peer
   settings, a ping payload, informational headers, byte output, a closed
   subscription and a ping after graceful close.
-- `http2-failure.ts` tests invalid settings, handler failure, stream closure,
+- `http2-failure.ts` checks synchronous server settings errors and task failures at `await` for client settings and listen ports. It also tests handler failure, stream closure,
   successful reuse of the session and connection refusal.
 - `http2-trailers.ts` checks premature trailers, ordered writes across the
   flow-control window and a final trailer.

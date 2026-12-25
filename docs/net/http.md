@@ -246,34 +246,39 @@ A synchronous operation throws at the call. A task delivers validation failures 
 
 ## files and tests
 
-Product paths: `src/http.ts`, `src/http.mjs`, `src/http.rules.json`. Tests are contract cases under `contract/cases/net/`:
+Product paths: `src/http.ts`, `src/http.mjs`, `src/http.rules.json`.
 
-- `http-server-get.ts` / `.out`: GET server with status, header and text body via `end("text")`; client reads status, headers and full body.
-- `http-post-bytes.ts` / `.out`: POST with `end(bytes)`, server echoes `Content-Length` and bytes.
-- `http-headers-roundtrip.ts` / `.out`: duplicate values, case-insensitive get, append, remove, `Headers` copy isolation.
-- `http-trailers.ts` / `.out`: chunked request trailers after `read()` returns `null`.
-- `http-chunked-backpressure.ts` / `.out`: many awaited `write` calls arrive in order; `end()` after them.
-- `http-empty-end.ts` / `.out`: response with headers and empty `end()`; request with empty `end()`.
-- `http-status-and-headers-sent.ts` / `.out` (caught code): header change after `writeHead` fails `ERR_HTTP_HEADERS_SENT`.
-- `http-connection-refused.ts` / `.out` (caught code): closed port fails `onError` and pending `end` task with `ECONNREFUSED`.
-- `http-abort-request.ts` / `.out` (caught code): `abort` fails pending response/write tasks; `onAbort` and `onClose` fire once.
-- `http-client-close.ts` / `.out` (caught code): `close` fails pending reads with `ERR_STREAM_PREMATURE_CLOSE`.
-- `http-handler-error.ts` / `.out`: failing `onRequest` task reaches `onError`, response closes, server serves the next request.
-- `http-response-handler-error.ts` / `.out`: failing `onResponse` task reaches request `onError`, response and request close.
-- `http-keep-alive-close.ts` / `.out`: `close()` waits for the active response, then resolves; `closeAllConnections` fails it.
-- `http-listen-error.ts` / `.out` (caught code): `EADDRINUSE` rejects `listen` and reaches `onError` with no unhandled rejection.
-- `http-invalid-header.ts` / `.out` (caught code): invalid header name/value throws at the call.
-- `http-upgrade.ts` / `.out`: upgrade hands a `Duplex` to the handler; handler echoes bytes and closes it.
-- `http-subscription-close.ts` / `.out`: closed `EventSubscription` receives no further calls; `isClosed()` is true.
-- `http-response-availability.ts` / `.out`: a response awaited after `end` with no listener registered is still available and its body is read.
-- `http-response-finished.ts` / `.out`: `writableEnded()` is false before `end` and true after; `finished()` resolves on completion and rejects on premature close.
-- `http-continue.ts` / `.out`: a request with `Expect: 100-continue` reaches `onCheckContinue`; `writeContinue()` sends the interim response and the body follows.
-- `http-expectation.ts` / `.out`: a non-100 Expect header reaches `onCheckExpectation` and the handler responds.
-- `http-early-hints.ts` / `.out`: `writeEarlyHints` delivers copied headers through `onInformation` before final headers.
-- `http-flush-headers.ts` / `.out`: `flushHeaders()` sends headers before the body and the client sees them early.
-- `http-response-trailers.ts` / `.out`: `addTrailers` delivers response trailers through `trailers()` after EOF; request trailers round-trip too.
-- `http-no-delay-keep-alive.ts` / `.out`: `setNoDelay` and `setSocketKeepAlive` configure the connection and the request completes.
-- `http-methods.ts` / `.out`: `METHODS()` is independent and contains common methods; mutating it does not affect later calls.
+Installed clients under `contract/cases/net/` include `http-failure.ts`, `http-get.ts`, `http-options.ts`, `http-post.ts`, `http-trailers.ts`.
+
+The following scenarios are test requirements.
+
+- GET server with status, header and text body via `end("text")`; client reads status, headers and full body.
+- POST with `end(bytes)`, server echoes `Content-Length` and bytes.
+- duplicate values, case-insensitive get, append, remove, `Headers` copy isolation.
+- chunked request trailers after `read()` returns `null`.
+- many awaited `write` calls arrive in order; `end()` after them.
+- response with headers and empty `end()`; request with empty `end()`.
+- header change after `writeHead` fails `ERR_HTTP_HEADERS_SENT`.
+- closed port fails `onError` and pending `end` task with `ECONNREFUSED`.
+- an invalid listen port, closing a server that never listened and a write to a closed request or response return tasks. Their failures are observed at `await` with the respective error codes.
+- `abort` fails pending response/write tasks; `onAbort` and `onClose` fire once.
+- `close` fails pending reads with `ERR_STREAM_PREMATURE_CLOSE`.
+- failing `onRequest` task reaches `onError`, response closes, server serves the next request.
+- failing `onResponse` task reaches request `onError`, response and request close.
+- `close()` waits for the active response, then resolves; `closeAllConnections` fails it.
+- `EADDRINUSE` rejects `listen` and reaches `onError` with no unhandled rejection.
+- invalid header name/value throws at the call.
+- upgrade hands a `Duplex` to the handler; handler echoes bytes and closes it.
+- closed `EventSubscription` receives no further calls; `isClosed()` is true.
+- a response awaited after `end` with no listener registered is still available and its body is read.
+- `writableEnded()` is false before `end` and true after; `finished()` resolves on completion and rejects on premature close.
+- a request with `Expect: 100-continue` reaches `onCheckContinue`; `writeContinue()` sends the interim response and the body follows.
+- a non-100 Expect header reaches `onCheckExpectation` and the handler responds.
+- `writeEarlyHints` delivers copied headers through `onInformation` before final headers.
+- `flushHeaders()` sends headers before the body and the client sees them early.
+- `addTrailers` delivers response trailers through `trailers()` after EOF; request trailers round-trip too.
+- `setNoDelay` and `setSocketKeepAlive` configure the connection and the request completes.
+- `METHODS()` is independent and contains common methods; mutating it does not affect later calls.
 
 ## JavaScript implementation
 

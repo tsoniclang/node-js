@@ -9,11 +9,11 @@ Product tree:
     src/process/native.mjs       stream handles and platform records
     src/process/native.rules.json   contracts for the internal operations
     src/process/values.ts        snapshot values and validation
-    src/process.mjs              existing native bridge: environment reads and stdio writes; additions below
-    src/process.rules.json       facts for every native declaration
+    src/process.mjs              environment, warnings, signals and standard stream helpers
+    src/process.rules.json       contracts for declarations in process.ts
     docs/host/process.md
 
-`src/process/streams.ts`, `events.ts`, `values.ts` and `native.ts` are listed in `tsonic.json` `internal`. `node:stream` supplies `Readable`/`Writable` and `node:events` supplies `EventSubscription`. Task/Promise conversion at the native boundary follows the common JavaScript backend design; no runtime is added here and native waits return Promises. Existing exports keep their names and signatures.
+`src/process/streams.ts`, `events.ts`, `values.ts` and `native.ts` are listed in `tsonic.json` `internal`. `node:stream` supplies `Readable`/`Writable` and `node:events` supplies `EventSubscription`. Task/Promise conversion at the native boundary follows the common JavaScript backend design; no runtime is added here and native waits return Promises.
 
 ```ts
 export class WriteStream implements WritableSink, StreamCompletion {
@@ -182,14 +182,19 @@ export function umask(mask: uint32): uint32;
 
 ### JavaScript implementation
 
-`src/process.mjs` keeps the three existing exports and adds only the names below. Each is justified because the operation is a live process environment map keyed by arbitrary text or a typed subscription over Node event argument arrays that the reader exposes as `Unknown[]`:
+`src/process.mjs` adapts the live environment, process events, warnings
+and terminal data. The environment, event and warning declarations in
+`src/process.ts` use `src/process.rules.json`. The stream declarations in
+`src/process/native.ts` use `src/process/native.rules.json`.
+`src/process/native.mjs` re-exports their implementations from
+`src/process.mjs`.
 
 | Native export | Why it is not expressible by the description | Rules facts |
 | --- | --- | --- |
-| `readEnvironment(name)` (existing) | Reads a live arbitrary-key environment entry without exposing the environment object | `fails: false`, `reenters: false`, `thread: "program"` |
-| `writeOut(text)` / `writeError(text)` (existing) | Synchronous text to process stdout/stderr; preserves `WriteStream.write(text): void` | `fails: true`, `reenters: false`, `thread: "program"` |
+| `readEnvironment(name)` | Reads a live arbitrary-key environment entry without exposing the environment object | `fails: false`, `reenters: false`, `thread: "program"` |
+| `writeOut(text)` / `writeError(text)` | Synchronous text to process stdout/stderr for `WriteStream.write(text): void` | `fails: true`, `reenters: false`, `thread: "program"` |
 | `environmentNames()` | Returns a copied key list; the environment object is not in the public form | `fails: false`, `reenters: false`, `thread: "program"` |
-| `setEnvironment(name, value)` / `removeEnvironment(name)` | Assigns/deletes arbitrary text keys in the live environment; descriptions have no dynamic keyed mutation form | `fails: true`, `reenters: false`, `thread: "program"`, `writes` contents on success |
+| `setEnvironment(name, value)` / `removeEnvironment(name)` | Assigns/deletes arbitrary text keys in the live environment; descriptions have no dynamic keyed mutation form | `fails: true`, `reenters: false`, `thread: "program"` |
 | `onExitNative` / `onBeforeExitNative` / `onUncaughtNative` / `onUnhandledNative` / `onSignalNative(signal, listener)` | Node event argument arrays are `Unknown[]`; bridge extracts typed code/message and returns an unsubscribe closure | `fails: true` for signal registration, false otherwise, `reenters: false`, `thread: "program"`, `calls` later, `accepts: native` |
 | `stdoutIsTTY()` / `stderrIsTTY()`, `stdoutColumns()` / `stdoutRows()`, `stderrColumns()` / `stderrRows()` | Reads live platform terminal flags and dimensions; absence maps to `null` | `fails: false`, `reenters: false`, `thread: "program"` |
 | `stdinIsTTY()` | Reads the platform input terminal flag | `fails: false`, `reenters: false`, `thread: "program"` |
@@ -203,13 +208,13 @@ host functions and exposes the live standard streams. It keeps no duplicate
 terminal state. The standard output sink borrows the descriptor. Its close
 and end operations detach the wrapper. Both views share the same Writable
 and `writableEnded()` reads the stream's end request flag. A callback
-subscription uses the existing EventSubscription and its native remover.
+subscription uses EventSubscription and its native remover.
 An existing signal can still reject listener registration. The adapter
 preserves the platform error code, including EINVAL. Nothing runs at import.
 
 ### Behavior and contract
 
-- `env`, `environment`, `argv`, `cwd`, `pid`, `platform`, `stdout` and `stderr` keep their existing names. `WriteStream.write(text): void` remains for existing programs; asynchronous writers use the byte overload with `Task<void>` and `writable()` returns the shared `node:stream` `Writable` over the same process output. `write` takes `owned<uint8[]>` because the platform may keep the buffer until flush; the shared stream adapter retains the owned bytes until completion.
+- `WriteStream.write(text): void` is synchronous. Asynchronous writers use the byte overload with `Task<void>` and `writable()` returns the shared `node:stream` `Writable` over the same process output. `write` takes `owned<uint8[]>` because the platform may keep the buffer until flush; the shared stream adapter retains the owned bytes until completion.
 - **No process-wide close on stdio.** `WriteStream.close()` and `end()` affect only that wrapper: they stop new writes after pending work, `isClosed()`/`writableEnded()` report the wrapper state, and the process's own stdout/stderr descriptors stay open for the rest of the program. A shared `Writable` obtained from `writable()` follows the same rule; closing it does not close process stdout/stderr. `stdin()` returns a `ReadStream` wrapper over the shared `Readable`; closing that wrapper does not close process stdin. Writing after close fails with `ERR_STREAM_DESTROYED`. `close()` is synchronous and idempotent.
 - `stdin()` is lazy and creates no handle at import. `ReadStream`'s constructor accepts only the internal handle type from `src/process/native.ts`. `ReadStream.read(): Task<uint8[] | null>` returns `null` only at EOF; `readText()` decodes UTF-8 incrementally across chunks. `stdout()`/`stderr()` return `WriteStream` wrappers; `writable()` yields the shared stream type and `readable()` yields the shared readable.
 - `WriteStream.isTTY()` is true when the underlying output is a terminal. `columns()` and `rows()` return the live terminal width and height in cells as `uint32`, or `null` when the output is not a TTY or reports no size. `onResize` subscribes to the output stream's `resize` event and returns `EventSubscription`; closing the subscription stops future calls. Non-TTY outputs emit no resize.
@@ -223,9 +228,9 @@ preserves the platform error code, including EINVAL. Nothing runs at import.
 - `getuid`, `geteuid`, `getgid`, `getegid` return current `uint32` ids and `getgroups` returns a copied `uint32[]`. `setuid`, `seteuid`, `setgid`, `setegid` accept a `uint32` id or a user/group name, `setgroups` accepts ids or names, and `initgroups` accepts a user id or name plus a group id or name. Each changes the process credentials or throws Node's or the platform's `Error` with its code at the start; no wrapper-invented `ENOSYS` is promised.
 - `abort()` follows the `exit` thread rule: outside the first thread it fails with `ERR_WORKER_UNSUPPORTED_OPERATION`; on the first thread it terminates the program with the platform abort signal and never returns.
 - Signalling uses text names from the fixed list (`SIGINT`, `SIGTERM`, `SIGKILL`, `SIGHUP`, `SIGQUIT`, `SIGUSR1`, `SIGUSR2`, `SIGBREAK`, `SIGWINCH`, `SIGSTOP`, `SIGCONT`). Any other text fails with `ERR_INVALID_ARG_VALUE`. A platform that does not support the named signal fails with `ERR_UNKNOWN_SIGNAL`.
-- `exit` keeps the existing rule: calling it outside the first thread fails with `ERR_WORKER_UNSUPPORTED_OPERATION`. It terminates the program and never returns. `setExitCode(null)` clears the value; `exitCode()` reads it.
+- Calling `exit` outside the first thread fails with `ERR_WORKER_UNSUPPORTED_OPERATION`. On the first thread it terminates the program and never returns. `setExitCode(null)` clears the value; `exitCode()` reads it.
 - `hrtime()` returns nanoseconds as `int64` from an arbitrary monotonic origin; the value fits `int64` for a process lifetime and is not truncated. `memoryUsage()` values are bytes as `int64`; `cpuUsage()` values are microseconds as `int64`; `cpuUsage(previous)` subtracts the previous snapshot as Node does. A value beyond the `int64` checked range fails with `ERR_OUT_OF_RANGE`.
-- `versions()` is a copied `Map`; changing it does not change the process. `environment()` returns the live environment through `ProcessEnv`: `get` returns `null` when absent, `has` checks presence including an empty value, `set` stores text, `unset` removes it, and `names()` returns a copied key list. Keys and values are text; NUL in either fails with `ERR_INVALID_ARG_VALUE`. `env(name)` is the compatible read of the same live environment.
+- `versions()` is a copied `Map`; changing it does not change the process. `environment()` returns the live environment through `ProcessEnv`: `get` returns `null` when absent, `has` checks presence including an empty value, `set` stores text, `unset` removes it, and `names()` returns a copied key list. Keys and values are text; NUL in either fails with `ERR_INVALID_ARG_VALUE`. `env(name)` reads the same live environment.
 - Event registration returns `EventSubscription`; `close()` removes only the registered listener and is idempotent; `isClosed()` reports it. `onSignal` accepts the same fixed signal list. There is no shared emitter object, no string event dispatch and no `Unknown[]` argument. Listeners are `owned` callbacks that run on the program thread and are not called after their subscription is closed. `onUncaughtException` installs a listener and delivers the error message and code; Node's process behavior when no listener is installed is unchanged.
 - `umask()` reads the current mask and `umask(mask)` sets it, returning the previous mask as Node does. On Windows the result or error is Node's; no wrapper-invented `ENOSYS` is promised.
 - Errors are `Error` values whose message starts with the Node or platform code (`ENOENT`, `EACCES`, `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`, `ERR_OUT_OF_RANGE`, `ERR_WORKER_UNSUPPORTED_OPERATION`, `ERR_UNKNOWN_SIGNAL`, `ERR_INVALID_STATE`, `ERR_TTY_INIT_FAILED`, `ENOTTY`). No message text is parsed to build codes.
@@ -243,8 +248,28 @@ preserves the platform error code, including EINVAL. Nothing runs at import.
 
 ### Tests
 
-`process-argv` (shape and text entries), `process-cwd-chdir` (round trip and `ENOENT`), `process-env-get` (present, absent, empty value), `process-env-set-unset` (visible in child), `process-env-names-copy`, `process-env-invalid-nul`, `process-exit-code` (`setExitCode` visible to a child), `process-exit-worker-error`, `process-stdout-text`, `process-stdout-bytes`, `process-stdout-write-after-close-error`, `process-stdout-close-not-process-wide`, `process-stderr-text`, `process-stderr-close-not-process-wide`, `process-stdin-read-eof`, `process-stdin-close-not-process-wide`, `process-pid-ppid-platform`, `process-version-map-copy`, `process-hrtime-monotonic`, `process-memory-usage-shape`, `process-cpu-usage-shape`, `process-cpu-usage-previous`, `process-signal-invalid`, `process-signal-self-ignored`, `process-exit-event-subscription`, `process-event-subscription-close`, `process-uncaught-exception-listener`, `process-unhandled-rejection-listener`, `process-umask-roundtrip` (POSIX), `process-umask-windows-node-result` (Windows), `process-no-import-side-effect`, `process-stdout-tty-shape` (or skip report on non-TTY), `process-stdout-resize-subscription` (pseudo-terminal or skip), `process-stdin-tty-raw-mode` (pseudo-terminal or skip), `process-stdin-raw-mode-non-tty-error`, `process-warning-emit`, `process-warning-options`, `process-warning-subscription-close`, `process-resource-usage-shape`, `process-available-constrained-memory`, `process-thread-cpu-usage-shape`, `process-user-group-read`, `process-user-group-invalid`, `process-abort-worker-error`, `process-abort-child-signal` (child process checks abort termination without killing the runner).
+The installed clients in `contract/cases/process/` are `env.ts`,
+`handles.ts` and `snapshots.ts`. The test requirements include the
+following checks.
 
+- Check argv text, cwd and chdir round trips and ENOENT. Exercise absent
+  and empty environment values, arbitrary names, child visibility of
+  updates and removals, copied name lists and NUL refusal.
+- Observe exit codes from a child, worker rejection of exit and abort,
+  and the abort signal in a separate child. Verify process and parent
+  identifiers, platform, immutable version snapshots and import behavior.
+- Write text and bytes to the standard outputs, read input to EOF and
+  check errors after closing. Closing each wrapper leaves the process
+  descriptor available. Exercise terminal dimensions, resize unsubscribe,
+  raw mode and non-terminal errors. Record a skip when a pseudo-terminal
+  is unavailable.
+- Verify monotonic time, memory and resource usage, available and
+  constrained memory, CPU snapshots and differences, thread CPU time
+  and user and group lookup failures.
+- Exercise signal rejection and ignored signals, exit notification,
+  uncaught exceptions, unhandled rejections, warning options and
+  subscription removal. Compare the POSIX mask round trip and the
+  Windows result with Node.
 
 ### Construction boundary
 

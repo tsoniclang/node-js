@@ -12,14 +12,14 @@ import { getEventListeners } from "events";
 import { coded, subscribe } from "./internal/transport.mjs";
 
 // Aliases of one endpoint share its closed state, including during a transfer.
-let endpoints;
+let endpointState;
 
 function endpoint(port) {
-    endpoints ??= new WeakMap();
-    let handle = endpoints.get(port);
+    endpointState ??= Symbol("endpoint");
+    let handle = port[endpointState];
     if (handle === undefined) {
         handle = { port, closed: false };
-        endpoints.set(port, handle);
+        port[endpointState] = handle;
         port.once("close", () => { handle.closed = true; });
     }
     return handle;

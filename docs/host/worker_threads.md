@@ -98,8 +98,9 @@ typed options to Worker, reads the three stream handles at construction and retu
 the effective resource limits by value. Node clones the borrowed message or worker
 data while the call is active. Tsonic passes through text and byte lists directly.
 The event callback owns its message and its list of transferred endpoints. Each
-additional owner receives separate bytes. The port handles share the same close
-and transfer state for one endpoint. Each registration owns a listener through
+additional owner receives separate bytes. A private symbol on the native endpoint identifies its one handle.
+Every alias reads the same close and transfer state. A single native close
+listener updates the handle. The receiver of a transfer gets a new endpoint. Each registration owns a listener through
 its removal closure, accepts failure at the native boundary and runs on the
 program thread. Termination returns a promise for the target to convert.
 
@@ -132,7 +133,7 @@ a port without exposing a getter. Clients cannot supply that input.
 - `receiveMessageOnPort`, `moveMessagePortToContext`, `MessageEvent` objects and `once` helpers: `receiveMessageOnPort` returns dynamic event records with transfer lists; `moveMessagePortToContext` requires JS contexts excluded by `docs/scope.md` (`vm`); `once` duplicates the single `EventSubscription` form.
 - `workerData` and `postMessage` numeric/boolean/array primitives beyond text and bytes, and `worker.on('message')` string dispatch: the closed value union is `string | uint8[]` plus transferred ports; the form has no `Unknown` or string event dispatch.
 
-### Tests
+### Required scenarios for `contract/cases/threads`
 
 `worker-is-main-thread`, `worker-thread-id-meaning`, `worker-spawn-text-message`, `worker-spawn-bytes-message`, `worker-message-copy-safety`, `worker-message-union-shape`, `worker-message-error-is-error`, `worker-data-text`, `worker-data-bytes`, `worker-data-both-error`, `worker-options-env`, `worker-options-argv`, `worker-options-exec-argv`, `worker-options-name`, `worker-options-resource-limits-null-defaults`, `worker-resource-limits-read`, `worker-resource-limits-copy`, `worker-thread-name`, `worker-options-stdin-null`, `worker-terminate-code`, `worker-terminate-twice-error`, `worker-exit-event`, `worker-error-event-missing-file`, `worker-stdin-write`, `worker-stdout-read`, `worker-stderr-read`, `worker-stdio-close-not-process-wide`, `worker-broadcast-text`, `worker-broadcast-bytes`, `worker-broadcast-name`, `worker-broadcast-close-error`, `worker-broadcast-is-closed`, `worker-channel-ports-present`, `worker-channel-port-transfer`, `worker-channel-close-alias`, `worker-channel-transfer-sender-closed`, `worker-port-on-message-ports`, `worker-parent-port-null-main`, `worker-parent-port-close-idempotent`, `worker-event-subscription-close`, `worker-no-import-side-effect`.
 

@@ -2,7 +2,10 @@
 
 Product tree:
 
-    src/crypto.ts        public node:crypto (existing exports plus the surface below)
+    src/crypto.ts        public node:crypto
+    src/crypto.mjs, src/crypto.rules.json
+    src/internal/crypto-handles.ts, src/internal/crypto-handles.rules.json
+    src/internal/encoding.ts
     docs/host/crypto.md
 
 Use the bare crypto library and the host provider. The private native file src/crypto.mjs with src/crypto.rules.json covers missing overloads. Native asynchronous calls return Promises.
@@ -136,9 +139,10 @@ export function getCiphers(): string[];
 
 ### Values and failures
 
-Use standard host library operations. The existing hash overloads produce
-lowercase hex. Accept the existing algorithms and SHA-3 variants supported
-by the provider. Unsupported names fail with ERR_INVALID_ARG_VALUE.
+Use standard host library operations. Both `hash` overloads produce
+lowercase hex. The hash names are `md5`, `sha1`, `sha256`, `sha384`,
+`sha512`, `sha3-224`, `sha3-256`, `sha3-384` and `sha3-512`, subject
+to provider availability. Other names fail with `ERR_INVALID_ARG_VALUE`.
 Hash and cipher state changes through the mutable receiver. Update consumes
 the current input during the call. A final result closes that state. A
 second hash digest fails with ERR_CRYPTO_HASH_FINALIZED. A second HMAC
@@ -165,7 +169,7 @@ typed overloads. Only Hash offers a state copy when the provider supports it.
 
 ### Cases
 
-Compare digest, streaming and one-shot results with host-library controls,
+The installed clients are in `contract/cases/crypto/`. Compare digest, streaming and one-shot results with host-library controls,
 including SHA-3 and unsupported names. Exercise round trips with freshly
 generated test keys, agreement of the two endpoints, RFC HKDF vectors,
 authentication failure, signature mismatch, repeated finalization, invalid

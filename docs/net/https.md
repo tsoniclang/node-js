@@ -167,26 +167,28 @@ Same argument and header errors as `node:http`. TLS configuration errors throw a
 
 ## files and tests
 
-Product paths: `src/https.ts`, `src/https.mjs`, `src/https.rules.json`. Tests under `contract/cases/net/`:
+Product paths: `src/https.ts`, `src/https.mjs`, `src/https.rules.json`.
 
-- `https-server-client.ts` / `.out`: trusted self-signed server handles GET text and POST bytes; client reads status, headers and body.
-- `https-untrusted.ts` / `.out` (caught code): client without CA fails with a certificate verification error.
-- `https-reject-false.ts` / `.out`: `rejectUnauthorized: false` connects; `authorized()` is false.
-- `https-server-handshake-error.ts` / `.out`: non-TLS client is rejected on `onClientError`/`onError`; server keeps serving.
-- `https-close-waits.ts` / `.out`: `close()` resolves after the in-flight response and refuses new connections.
-- `https-close-all.ts` / `.out` (caught code): `closeAllConnections()` fails an in-flight response with premature close.
-- `https-timeouts.ts` / `.out`: configured keep-alive, headers and idle timeouts apply.
-- `https-invalid-key.ts` / `.out` (caught code): malformed PEM throws at `createServer`.
-- `https-handler-error.ts` / `.out`: failing request handler reaches `onError`; a later request succeeds.
-- `https-upgrade.ts` / `.out`: upgrade over TLS hands a `Duplex` to the handler; handler echoes bytes and closes it.
-- `https-headers-shared.ts` / `.out`: `Headers` and `RequestOptions.headers` behave exactly as in `node:http`.
-- `https-pfx.ts` / `.out`: a server created with `pfx` bytes and passphrase accepts a verified client.
-- `https-tls-options.ts` / `.out`: `sigalgs`, `ecdhCurve`, `ciphers` and min/max version options configure a handshake; invalid values throw at the call.
-- `https-ticket-keys.ts` / `.out` (caught code): `setTicketKeys` with 48 bytes round-trips through `getTicketKeys`; other lengths throw `ERR_INVALID_ARG_VALUE`.
-- `https-response-availability.ts` / `.out`: a response awaited after `end` with no listener registered is still available.
-- `https-continue.ts` / `.out`: `onCheckContinue` with `writeContinue()` handles Expect 100-continue.
-- `https-methods-status.ts` / `.out`: `METHODS()` and `STATUS_CODES()` return independent copies.
-- `https-alpn-callback.ts` / `.out`: `alpnCallback` selects an offered protocol and reports it through `getAlpnProtocol()`.
+The following scenarios are test requirements.
+
+- trusted self-signed server handles GET text and POST bytes; client reads status, headers and body.
+- client without CA fails with a certificate verification error.
+- `rejectUnauthorized: false` connects; `authorized()` is false.
+- non-TLS client is rejected on `onClientError`/`onError`; server keeps serving.
+- `close()` resolves after the in-flight response and refuses new connections.
+- `closeAllConnections()` fails an in-flight response with premature close.
+- configured keep-alive, headers and idle timeouts apply.
+- malformed PEM throws at `createServer`.
+- failing request handler reaches `onError`; a later request succeeds.
+- upgrade over TLS hands a `Duplex` to the handler; handler echoes bytes and closes it.
+- `Headers` and `RequestOptions.headers` behave exactly as in `node:http`.
+- a server created with `pfx` bytes and passphrase accepts a verified client.
+- `sigalgs`, `ecdhCurve`, `ciphers` and min/max version options configure a handshake; invalid values throw at the call.
+- `setTicketKeys` with 48 bytes round-trips through `getTicketKeys`; other lengths throw `ERR_INVALID_ARG_VALUE`.
+- a response awaited after `end` with no listener registered is still available.
+- `onCheckContinue` with `writeContinue()` handles Expect 100-continue.
+- `METHODS()` and `STATUS_CODES()` return independent copies.
+- `alpnCallback` selects an offered protocol and reports it through `getAlpnProtocol()`.
 
 ## JavaScript implementation
 

@@ -152,7 +152,7 @@ All timeout and delay fields and arguments in this module are milliseconds.
 
 ## errors
 
-Argument checks throw at the call: `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`, `ERR_SOCKET_BAD_PORT`, `ERR_OUT_OF_RANGE` for numbers outside their range. Runtime failures appear in tasks or events with the platform code at the start: `ECONNREFUSED`, `ECONNRESET`, `ETIMEDOUT`, `EADDRINUSE`, `EADDRNOTAVAIL`, `ENOTFOUND`, `EPIPE`, `ERR_STREAM_PREMATURE_CLOSE`, `ERR_SERVER_ALREADY_LISTEN`, `ERR_SERVER_NOT_RUNNING`.
+A synchronous constructor or setter throws at the call. For `listen`, `listenPath`, `connect`, `connectPath` and `createConnection`, including the socket methods, argument checks fail the returned task before changing socket state. The error code is `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`, `ERR_SOCKET_BAD_PORT` or `ERR_OUT_OF_RANGE`. Runtime failures appear in tasks or events with the platform code at the start: `ECONNREFUSED`, `ECONNRESET`, `ETIMEDOUT`, `EADDRINUSE`, `EADDRNOTAVAIL`, `ENOTFOUND`, `EPIPE`, `ERR_STREAM_PREMATURE_CLOSE`, `ERR_SERVER_ALREADY_LISTEN`, `ERR_SERVER_NOT_RUNNING`.
 
 ## omissions
 
@@ -163,34 +163,38 @@ Argument checks throw at the call: `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALU
 
 ## files and tests
 
-Product paths: `src/net.ts`, `src/net.mjs`, `src/net.rules.json`. Tests under `contract/cases/net/`:
+Product paths: `src/net.ts`, `src/net.mjs`, `src/net.rules.json`.
 
-- `net-server-echo.ts` / `.out`: server on port 0; connect, write bytes and text, read back, end and close.
-- `net-server-address.ts` / `.out`: `address()` port matches `listen(0)`, family is IPv4 or IPv6.
-- `net-listen-path.ts` / `.out`: local path listen and connect on a system with local sockets.
-- `net-refused.ts` / `.out` (caught code): connection refused rejects the task with `ECONNREFUSED`.
-- `net-eaddrinuse.ts` / `.out` (caught code): second server on the same port rejects with `EADDRINUSE`.
-- `net-listen-error-event.ts` / `.out` (caught code): bind error also reaches `onError` without unhandled rejection.
-- `net-close-pending-read.ts` / `.out` (caught code): `close()` fails a waiting `read` with `ERR_STREAM_PREMATURE_CLOSE`.
-- `net-backpressure.ts` / `.out`: many large awaited writes arrive intact in order.
-- `net-timeout.ts` / `.out`: idle `setTimeout` fires once; `setTimeout(0)` clears it.
-- `net-half-close.ts` / `.out`: `end()` flushes and the peer observes EOF; `end(text)` and `end(bytes)` work.
-- `net-invalid-port.ts` / `.out` (caught code): port above 65535 throws `ERR_SOCKET_BAD_PORT`.
-- `net-max-connections.ts` / `.out`: limit refuses extra connections without closing the listener.
-- `net-connection-handler-error.ts` / `.out`: failing connection handler reaches server `onError`; socket closes; server stays up.
-- `net-subscription-close.ts` / `.out`: closed `EventSubscription` receives no further connections; `isClosed()` is true.
-- `net-create-connection.ts` / `.out`: `createConnection` overloads match `connect` for options, port/host and local path.
-- `net-blocklist.ts` / `.out` (caught code): IPv4 and IPv6 addresses, subnets and ranges are checked; `rules()` is an independent copy; invalid types throw `ERR_INVALID_ARG_VALUE`.
-- `net-socket-address.ts` / `.out`: `SocketAddress` copies address, family, port and flowlabel and works with `BlockList.check`.
-- `net-reset-and-destroy.ts` / `.out` (caught code): `resetAndDestroy` fails a pending read once and later operations fail.
-- `net-auto-select-family.ts` / `.out`: defaults round-trip for family selection and attempt timeout; `autoSelectFamily: true` connects on loopback; invalid timeout throws.
+Installed clients under `contract/cases/net/` include `addresses.ts`, `busy.ts`, `cancel-read.ts`, `echo.ts`, `ip-comparison.ts`.
+
+The following scenarios are test requirements.
+
+- server on port 0; connect, write bytes and text, read back, end and close.
+- `address()` port matches `listen(0)`, family is IPv4 or IPv6.
+- local path listen and connect on a system with local sockets.
+- connection refused rejects the task with `ECONNREFUSED`.
+- second server on the same port rejects with `EADDRINUSE`.
+- bind error also reaches `onError` without unhandled rejection.
+- `close()` fails a waiting `read` with `ERR_STREAM_PREMATURE_CLOSE`.
+- many large awaited writes arrive intact in order.
+- idle `setTimeout` fires once; `setTimeout(0)` clears it.
+- `end()` flushes and the peer observes EOF; `end(text)` and `end(bytes)` work.
+- a port above 65535 fails at `await` with `ERR_SOCKET_BAD_PORT`. Empty paths and an invalid address family fail at `await` with `ERR_INVALID_ARG_VALUE`.
+- limit refuses extra connections without closing the listener.
+- failing connection handler reaches server `onError`; socket closes; server stays up.
+- closed `EventSubscription` receives no further connections; `isClosed()` is true.
+- `createConnection` overloads match `connect` for options, port/host and local path.
+- IPv4 and IPv6 addresses, subnets and ranges are checked; `rules()` is an independent copy; invalid types throw `ERR_INVALID_ARG_VALUE`.
+- `SocketAddress` copies address, family, port and flowlabel and works with `BlockList.check`.
+- `resetAndDestroy` fails a pending read once and later operations fail.
+- defaults round-trip for family selection and attempt timeout; `autoSelectFamily: true` connects on loopback; the default timeout setter throws for an invalid timeout and a bad per-connection timeout fails the connection task.
 
 ## JavaScript implementation
 
 Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Native helpers only adapt uncopied Node option objects, dynamic address records and typed events.
 
 `src/net.mjs` with `src/net.rules.json`:
-- `createServer(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay): native net.Server` and `connect(host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout): native net.Socket`, `connectPath(path): native net.Socket` build Node's plain options objects (a description cannot pass plain data that is not copied) and call `net.createServer`/`net.connect`. `createConnection` reuses the same builders. `server.listen` calls with a port/host or path use the typed descriptions directly. `BlockList` matching, address parsing and `SocketAddress` copying are platform-independent algorithms in Tsonic and need no native helper. `resetAndDestroy` and the default auto-select accessors call the described Node operations directly.
+- `createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay): native net.Server` and `connectNode(host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout): native net.Socket`, `connectPathNode(path): native net.Socket` build Node's plain options objects (a description cannot pass plain data that is not copied) and call `net.createServer`/`net.connect`. `createConnection` reuses the same builders. `server.listen` calls with a port/host or path use the typed descriptions directly. `BlockList` matching, address parsing and `SocketAddress` copying are platform-independent algorithms in Tsonic and need no native helper. `resetAndDestroy` and the default auto-select accessors call the described Node operations directly.
 - `serverAddressText(server): string | null`, `serverAddressFamily(server): string | null`, `serverAddressPort(server): uint32 | null`, and the same three for `socketRemote...` and `socketLocal...` read Node's dynamic address records into strings and numbers. `null` means no address. They never return a native address object.
 - Typed event helpers taking the native object and a void-returning sink, returning a remover `() => void`: `onConnection`, `onServerListening`, `onServerError`, `onServerClose`, `onSocketConnect`, `onSocketClose`, `onSocketError`, `onSocketTimeout`, `onSocketDrain`. Node's event arguments are one `Unknown[]`; each helper fixes the event name and argument shape. The wrapper starts and observes the returned `Task`; the sink returns `void`.
 - Each entry in `net.rules.json` fixes inputs, `thread: "program"`, `requires: "nothing"`, whether the synchronous Node call can throw and reentry according to actual listener invocation. No state, cache, timers or second socket implementation.

@@ -89,9 +89,9 @@ export function toNamespacedPath(path: string): string;
 
 ### Behavior and contract
 
-- `join` and `resolve` each have one signature, the rest parameter `...parts: Slice<string>`. The former one-to-eight overloads and a separate `parts: Slice<string>` overload are removed. Calls with one or more text arguments keep working through the rest form. Dependency: the upcoming language rest parameter `...parts: Slice<string>`; the signatures are not implementable before it lands.
+- `join` and `resolve` each take zero or more text arguments through `...parts: Slice<string>`.
 - `node:path` uses the host platform rules; `node:path/posix` and `node:path/win32` use those platform rules regardless of host. The three modules have identical exports and signatures. `delimiter()` is `":"` under POSIX rules and `";"` under Windows rules; `sep()` is `"/"` under POSIX rules and `"\\"` under Windows rules. Values are functions because a module runs nothing at import.
-- `parse` returns a `ParsedPath` value copied at construction. `format(parse(x))` is **not** a byte-for-byte round trip: repeated separators are normalized to one and a trailing separator is dropped when the last component is not the root, as Node's `parse` and `format` do. For example under POSIX `format(parse("a//b/"))` is `"a/b"` and `format(parse("/"))` is `"/"`. The design promises Node's result, not identity.
+- `parse` returns a `ParsedPath` snapshot. `format(parse(x))` follows Node. Parsing strips a trailing separator from a non-root component and preserves repeated separators in the directory prefix. Under POSIX, `format(parse("a//b/"))` is `"a//b"` and `format(parse("/"))` is `"/"`.
 - `matchesGlob` returns Node's match result for the module's platform rules. The pattern text is passed unchanged to Node; the wrapper does not add its own glob parser and does not promise a particular validation code for malformed patterns. Invalid pattern syntax is whatever Node's `path.matchesGlob` returns or throws; a non-match is `false`.
 - `toNamespacedPath` is identity under POSIX rules and applies Node's Windows namespaced-path conversion under Windows rules.
 - `ParsedPath` has no platform fields and no methods; `format` accepts only this class. `parse` accepts only text.
@@ -101,10 +101,16 @@ export function toNamespacedPath(path: string): string;
 
 - `path.posix` and `path.win32` namespace properties on `node:path`: the same capability is provided as the subpath modules `node:path/posix` and `node:path/win32`, so no platform-namespace object or mixed-platform default is exposed.
 - `path._makeLong` and other raw Node internals: not public operations.
-- `Buffer` and `URL` path inputs: paths are text only, as in the existing form.
+- `Buffer` and `URL` path inputs: paths are text only.
 - Glob pattern options, `PathObject`-shaped plain object results and `parse` fields not listed in `ParsedPath`: Node's `ParsedPath` has exactly these five fields.
-- A `format(parse(x))` round-trip guarantee: Node itself normalizes repeated and trailing separators; adding a wrapper rule to preserve them would change Node's result.
+- A `format(parse(x))` round-trip guarantee: Node can drop trailing separators.
 
 ### Tests
 
-`path-parse-format-roundtrip-normalizes` (repeated and trailing separators), `path-parse-root-ext-name`, `path-delimiter-sep`, `path-matches-glob-basic`, `path-matches-glob-nonmatch`, `path-to-namespaced-path`, `path-join-slice-rest`, `path-resolve-slice-rest`, `path-join-absolute-part`, `path-relative-empty`, `path-normalize-edge`, `path-empty-dirname`, `path-posix-sep-on-any-host`, `path-win32-sep-on-any-host`, `path-posix-vs-win32-is-absolute`, `path-posix-parse-format`, `path-win32-parse-format`, `path-posix-drive-not-root`, `path-win32-drive-root`, `path-no-import-side-effect`.
+The installed clients under `contract/cases/path/` include `host-variants.ts`,
+`variadic.ts`, `basename-whole.ts`, `join-absolute.ts`, `relative-equal.ts`
+and `normalize.ts`. Exercise parsed fields, repeated and trailing separators,
+glob matches and misses, namespaced paths, both variadic operations,
+later absolute parts, equal relative paths and empty inputs. Check delimiters,
+separators, absolute paths, drive roots and parsed parts under both rule sets
+on every host. Import must have no side effects.

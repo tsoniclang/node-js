@@ -1,4 +1,4 @@
-import { createServer, connect, ServerHttp2Stream, ServerOptions, Settings } from "node:http2";
+import { createServer, connect, ServerHttp2Stream, ServerOptions, ClientSessionOptions, Settings } from "node:http2";
 import { Headers } from "node:http";
 import { stdout } from "node:process";
 
@@ -23,6 +23,18 @@ export async function main(): Task<void> {
         if (error.message.startsWith("ERR_HTTP2_INVALID_SETTING_VALUE")) stdout().write("settings\n");
     }
     const server = createServer();
+    let clientSettings = new Settings();
+    clientSettings.maxFrameSize = 12;
+    let clientOptions = new ClientSessionOptions();
+    clientOptions.settings = move(clientSettings);
+    let rejected: uint32 = 0;
+    const listen = server.listen(65536);
+    try { await move(listen); }
+    catch (error) { if (error.message.startsWith("ERR_SOCKET_BAD_PORT:")) rejected += 1; else throw move(error); }
+    const open = connect("http://127.0.0.1:1", clientOptions);
+    try { await move(open); }
+    catch (error) { if (error.message.startsWith("ERR_HTTP2_INVALID_SETTING_VALUE:")) rejected += 1; else throw move(error); }
+    if (rejected !== 2) throw new Error("expected validation at await");
     const errors = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
     const target = copy(errors);
     const monitor = server.onError(move((error: Error): void => {

@@ -6,13 +6,13 @@
 | --- | --- | --- | --- |
 | `node-js` | JavaScript | Node | this repository, built |
 | `node-cil` | .NET, NativeAOT | `System.IO` and the other libraries of .NET | later |
-| `node-mojo`, `node-rust` | Mojo, Rust | their standard libraries | later |
+| `node-mojo` | Mojo | native modules and the system libraries | partial |
 
 The rules of the language for such libraries are in [part 16 of the design of the compiler](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md). A missing installed `node:` library is LINK07 on every target. See the [module inventory](HLD.md).
 
 ## 1. The form is common, the code is not
 
-**Form:** the modules, exports, types and rules that a program can see. It is the same in every library. **Code:** what stands in the bodies. It is written for each platform.
+**Form:** the modules, exports, types and rules that a program can see. It is common to all libraries, subject to F5. **Code:** what stands in the bodies. It is written for each platform.
 
     // node-js/src/crypto.ts                          // node-cil/src/crypto.ts, later
     import { randomUUID as uuid } from "crypto";      import { Guid } from "System";
@@ -27,10 +27,10 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
 | --- | --- |
 | F1 | **No type of a platform is in the form**, also not in a constructor. `Stats` is a class of this library and not the one of Node. A constructor that a program can call is a part of the form and takes only values that every platform has. |
 | F2 | The names, the order of inputs and the meaning are those of Node. Names of types are those of `@types/node`, for example `RmOptions`. |
-| F3 | Where the language cannot say something in the way of Node, section 4 decides, and nobody else. |
+| F3 | Section 4 defines common adaptations to the language. The module page records and justifies each specific difference from Node. Every implementation observes the same differences. |
 | F4 | `node-js` defines the form. A change of the form is a change of its version, and the other libraries name the version that they fulfil. |
-| F5 | What one platform cannot have is in none of the libraries. |
-| F6 | Every implemented signature is checked against the scope. Module proposals specify changes before implementation. |
+| F5 | A platform that cannot provide an operation omits it from its own library and records the reason in its scope. Importing it there gives the ordinary missing-export finding. Implementation difficulty is no reason for omission. |
+| F6 | Every implemented signature is checked against the scope. A scope change precedes the corresponding implementation. |
 
 ## 2. Directories
 
@@ -39,10 +39,9 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
         package.json                @tsonic/node-js
         docs/
             design.md               this file
-            platforms.md            feasibility notes for the original modules
             scope.md                implemented declarations for the scope check
             HLD.md                  module inventory, dependencies and exclusions
-            host/, io/, net/        interfaces, file paths and cases for the expansion
+            host/, io/, net/        interfaces, file paths and case requirements
         src/                        one file for each module; the path is the name of the import
             path.ts                 node:path
             os.ts
@@ -57,24 +56,17 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
             crypto.ts
             timers/promises.ts
         contract/                   what every library has to fulfil
-            form.txt                all modules with their exports and types (not written yet)
             cases/
-                fs/read-text.ts     a program that prints
-                fs/read-text.out    what it has to print
+                fs/text-utf8.ts     a program that prints
+                fs/text-utf8.out    what it has to print
                 programs/           longer programs that use several parts together
         test/
             run.mjs                 builds and runs the cases, and compares their output
             scope.mjs               compares docs/scope.md with the exports in src
 
-    node-cil/                       later: the same paths in src, other bodies
-        tsonic.json                 { "name": "node:", "targets": ["cil"] }
-        node-cil.csproj
-        src/path.ts, src/fs.ts, …
-        test/                       runs contract/ of the version of node-js that it fulfils
-
 - A file in `src` is a module of Node, or it is in `internal` of `tsonic.json`, so that no program can import it.
 - A type belongs to the module where Node declares it. Another module imports it from there with `./`.
-- A native file needs a reason. `process.env` of Node is an object with any keys, and a description has no form for that. `stdout` has a type that is computed. So `process.mjs` has three small functions: read a variable, write to the output, write to the error output. Each additional native file has its own declaration and rules.
+- A native file needs a reason. In [process](host/process.md), dynamically keyed environment access, event registration, warnings and terminal queries need `src/process.mjs`. The standard stream handles and raw mode use `src/process/native.mjs`. Each native operation has its declaration and rules.
 
 ## 3. Rules for the code
 
@@ -110,6 +102,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
 
 | Case | Text begins with |
 | --- | --- |
+| a write to a closed pipe, socket or standard stream that reports a broken pipe | `EPIPE`, never program termination by signal |
 | a path that has to exist is missing | `ENOENT` |
 | `mkdir` or `symlink` for something that exists | `EEXIST` |
 | the system refuses the access | `EACCES` or `EPERM`, as the system says |
@@ -118,7 +111,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
 | a text that is not in the list of allowed ones | `ERR_INVALID_ARG_VALUE` |
 | a number outside of its range | `ERR_OUT_OF_RANGE` |
 
-Every other text is that of the platform, for example for `rm` of a directory without `recursive`. A library finds the code from the structured error of its platform and never from the end of a message. Node writes the code at the beginning of the text already, so `node-js` passes it on.
+Every other text is that of the platform, for example for `rm` of a directory without `recursive`. A library finds the code from the structured error of its platform and never from the end of a message. Pass a leading code through unchanged. Otherwise put the platform code first, as in `src/dns.mjs`.
 
 **When an error arrives.** A function that returns a `Task` never throws at the call. Every error is in the task, also for an input that is not allowed.
 
@@ -186,11 +179,11 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 
 ## 6. Tests
 
-1. **Cases.** A case is a program that prints, with its expected output beside it. The same cases run with every library.
+1. **Cases.** A case is a program that prints, with its expected output beside it. Module test lists are required scenarios. The executable programs are under `contract/cases`.
 2. A case makes its files in a new folder below a folder that it is given, and leaves nothing behind.
 3. A case does not print what differs between systems: absolute paths, times, sizes of memory.
-4. Each signature has a case for the ordinary way, for the empty or largest input, and for each error that the scope names.
-5. Not written yet: `form.txt` is made from the checked headers with the comparison of LINK08, with origins, access, abilities and constructors. It is changed only on purpose, in a commit of its own, and a test compares the library with it. The form of another library is compared with the same file.
+4. Each signature requires a case for the ordinary way, for the empty or largest input, and for each error that the scope names.
+5. Phase A requires a comparison of both checked scopes in both directions under LINK08. Compare all signatures including constructors, origins, ownership, access and abilities. Verify thread, retention and failure rules at the native boundary. Only documented F5 omissions are allowed. Run the same clients and fixtures against each installed library, choosing the target and installation independently of the cases. Compare behavior directly with Node subject to the documented differences. The JavaScript runner alone does not perform those comparisons.
 6. The case of an error checks the whole code, and that the function did throw.
 7. The cases for paths expect a system with `/`.
 8. `scope.md` and the exports are the same list, in both directions. `test/scope.mjs` compares the modules, the signatures and the members of the classes.
@@ -252,16 +245,16 @@ No host import, native declaration or host-only field belongs there.
 
 | Source | Contents |
 | --- | --- |
-| src/fs/stats.ts | Stats and Dirent |
+| src/fs/stats.ts | Stats, StatFs and Dirent |
 | src/fs/options.ts | File, directory, stream and watch options |
 | src/os/values.ts | CPU, network, user and constant snapshots |
 | src/path/parts.ts | The single ParsedPath used by all three path modules |
 | src/url/parts.ts | QueryEntry, LegacyUrl and HttpUrlOptions |
 | src/querystring/options.ts | ParseOptions and StringifyOptions |
 
-An implementation helper is private as well. The list in tsonic.json
-is the exact inventory of the private files that have landed. The scope
-test follows named re-exports and compares public members in both directions.
+The internal list in `tsonic.json` names the private modules, including
+implementation helpers. The scope test follows named re-exports and
+compares public members in both directions.
 
 ## 10. Compiler requirements
 
@@ -269,7 +262,6 @@ Every class member repeated with different parameter types requires method
 overload selection. The same applies to a repeated static name. Repeated
 constructors require constructor selection. Each constructor initializes the
 whole object. Rest inputs and class constants also require the corresponding
-language support. These declarations describe the planned form. Wait for
-the compiler to support the affected group without introducing extra names.
+language support. The overload sets in the scope use one name per operation.
 An internal handle parameter is visible only to the package that owns it.
 Only a class with no public construction path uses a private constructor.

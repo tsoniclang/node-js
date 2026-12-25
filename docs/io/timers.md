@@ -73,7 +73,7 @@ export function setInterval(milliseconds: uint32, options: TimerOptions): AsyncS
 export function schedulerWait(milliseconds: uint32): Task<void>;
 ```
 
-**Behavior.** This is the task form of the same timers; `setTimeout(milliseconds)` is unchanged from `docs/scope.md` except that the `Error` is delivered by the returned `Task`, never thrown at the call, including `ERR_OUT_OF_RANGE` above 2147483647. `setImmediate` resolves on the next turn; `TimerOptions.ref` is a boolean (`false` lets the program exit without waiting, `null` means Node's default `true`). `setInterval` yields a monotonically increasing `uint32` tick count starting at 0, one per tick; each `for await` next waits for the following tick. The `AsyncSequence<uint32>` is produced by a Tsonic async generator in `src/timers/promises.ts` over the bridge's repeated tick wait; the native file never constructs an `AsyncSequence`. Closing the `AsyncSequence` clears the interval and cannot fail; the sequence ends only when closed or when a native wait fails. `schedulerWait` uses the same timer wait as `setTimeout`. A full `scheduler` as a Node `Scheduler` object with `wait`/`yield` methods is not exposed because its methods are dynamic; `schedulerWait` is its useful operation. All inputs are values; no block is kept by the library except the timer itself.
+**Behavior.** The returned task delivers errors at `await`, including `ERR_OUT_OF_RANGE` for delays above 2147483647. `setImmediate` resolves on the next turn; `TimerOptions.ref` is a boolean (`false` lets the program exit without waiting, `null` means Node's default `true`). `setInterval` yields a monotonically increasing `uint32` tick count starting at 0, one per tick; each `for await` next waits for the following tick. The `AsyncSequence<uint32>` is produced by a Tsonic async generator in `src/timers/promises.ts` over the bridge's repeated tick wait; the native file never constructs an `AsyncSequence`. Closing the `AsyncSequence` clears the interval and cannot fail; the sequence ends only when closed or when a native wait fails. `schedulerWait` uses the same timer wait as `setTimeout`. A full `scheduler` as a Node `Scheduler` object with `wait`/`yield` methods is not exposed because its methods are dynamic; `schedulerWait` is its useful operation. All inputs are values; no block is kept by the library except the timer itself.
 
 **JavaScript implementation.** `src/timers/promises.mjs` calls the Node
 promise timers. A Tsonic guard holds an AbortController handle for each
@@ -85,8 +85,10 @@ in `src/internal/timers-handles.ts`.
 
 **Omissions.** `setInterval` payload `value` generic argument (Node yields arbitrary values): the form yields the tick count only, because a generic value could be a non-copyable owner; wrap your own value. `AbortSignal` in `TimerOptions`: no abort signal type; close the returned task/sequence or use `node:timers` `Timeout.close`. `scheduler` object and `scheduler.yield()`: omitted as above; `schedulerWait` covers waiting. `setTimeout` concurrency with `ref: false` and process exit: behavior follows Node's event loop and is not fixed across platforms except that `unref` does not keep the program alive.
 
-**Tests** (`contract/cases/timers/`): `timeout-task`, `timeout-range`, `immediate-task`, `timeout-ref-unref`, `timeout-close-refresh`, `interval-sequence-ticks`, `interval-break-clears`, `timer-options-ref-false`, `callback-timeout-basic`, `callback-interval-clear`, `callback-error-native` (documented uncaught behavior). Case paths use the product names above (`contract/cases/timers/` for both modules, with promises cases prefixed `promises-`).
-
+The installed clients in `contract/cases/timers/` are `handles.ts`,
+`ticks.ts` and `wait.ts`. Exercise delay checks, immediate and timeout
+tasks, ref, unref, close and refresh. Check ticks, early exit, disabled ref,
+callback scheduling, interval cancellation and native callback errors.
 
 ### Construction boundary
 

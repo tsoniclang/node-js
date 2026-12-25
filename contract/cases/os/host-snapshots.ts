@@ -31,5 +31,9 @@ export function main(): void {
     try { setPriority(20); }
     catch (error) { denied = error.message.startsWith("ERR_OUT_OF_RANGE:"); }
     requireValue(denied);
+    denied = false;
+    try { setPriority(0, -21); }
+    catch (error) { denied = error.message.startsWith("ERR_OUT_OF_RANGE:"); }
+    requireValue(denied && getPriority() === priority);
     stdout().write("os snapshots ok\n");
 }

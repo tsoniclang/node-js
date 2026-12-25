@@ -14,7 +14,6 @@ import type {
 import type { Resolver as NodeResolver } from "dns/promises";
 import {
     getDefaultResultOrder as nodeGetDefaultResultOrder,
-    getServers as nodeGetServers,
     setDefaultResultOrder as nodeSetDefaultResultOrder
 } from "dns/promises";
 import {
@@ -99,6 +98,7 @@ declare function resolveTlsaNative(hostname: string): Task<TlsaFields[]>;
 declare function resolveTxtNative(hostname: string): Task<string[][]>;
 declare function resolveAnyNative(hostname: string): Task<NodeAnyRecord[]>;
 declare function reverseNative(ip: string): Task<string[]>;
+declare function getServersNative(): string[];
 declare function setServersNative(servers: string[]): void;
 declare function createResolverNative(timeout: int32 | null, tries: uint32 | null): NodeResolver;
 declare function resolverSetLocalAddressNative(resolver: NodeResolver, ipv4: string, ipv6: string | null): void;
@@ -271,7 +271,7 @@ export function getDefaultResultOrder(): string {
 }
 
 export function getServers(): string[] {
-    return nodeGetServers();
+    return getServersNative();
 }
 
 export function lookup(hostname: string): Task<LookupAddress> {
@@ -279,21 +279,17 @@ export function lookup(hostname: string): Task<LookupAddress> {
 }
 
 export function lookup(hostname: string, options: LookupOptions): Task<LookupAddress> {
-    const family = familyValue(options.family);
-    const hints = hintsValue(options.hints);
-    const order = orderValue(options.order);
-    const verbatim = options.verbatim;
-    return lookupTask(hostname, family, hints, verbatim, order);
+    return lookupTask(hostname, options.family, options.hints, options.verbatim, options.order);
 }
 
 async function lookupTask(
     hostname: string,
-    family: int32,
+    family: int32 | null,
     hints: uint32 | null,
     verbatim: boolean | null,
     order: string | null
 ): Task<LookupAddress> {
-    const found = await lookupOneNative(hostname, family, hints, verbatim, order);
+    const found = await lookupOneNative(hostname, familyValue(family), hintsValue(hints), verbatim, orderValue(order));
     return toLookupAddress(found);
 }
 
@@ -302,21 +298,17 @@ export function lookupAll(hostname: string): Task<LookupAddress[]> {
 }
 
 export function lookupAll(hostname: string, options: LookupOptions): Task<LookupAddress[]> {
-    const family = familyValue(options.family);
-    const hints = hintsValue(options.hints);
-    const order = orderValue(options.order);
-    const verbatim = options.verbatim;
-    return lookupAllTask(hostname, family, hints, verbatim, order);
+    return lookupAllTask(hostname, options.family, options.hints, options.verbatim, options.order);
 }
 
 async function lookupAllTask(
     hostname: string,
-    family: int32,
+    family: int32 | null,
     hints: uint32 | null,
     verbatim: boolean | null,
     order: string | null
 ): Task<LookupAddress[]> {
-    const found = await lookupAllNative(hostname, family, hints, verbatim, order);
+    const found = await lookupAllNative(hostname, familyValue(family), hintsValue(hints), verbatim, orderValue(order));
     return toLookupAddresses(found);
 }
 

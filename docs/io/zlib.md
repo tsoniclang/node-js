@@ -104,12 +104,12 @@ export function crc32(data: Slice<uint8>): uint32;
 export function crc32(data: Slice<uint8>, value: uint32): uint32;
 ```
 
-**Behavior.** Sync functions take a borrowed slice and return a fresh `uint8[]`; async functions take owned input kept until the native callback settles and return `Task<uint8[]>`; no error is thrown at the call. Async functions take options by value for the call and copy any option array (such as `dictionary`) into owned bytes before waiting, so no caller option or slice is borrowed across an await. Streams return the shared `node:stream` `Transform` handle (via the internal stream factory) over one private native zlib stream, with the same `read/write/end/close` contract; `close` destroys the native stream. `createGunzip`/`createInflate`/`createUnzip` fail a pending or later `write`/`end`/`read` task with Node's zlib error code. `ZlibOptions.strategy` is one of `"default"`, `"filtered"`, `"huffmanOnly"`, `"rle"`, `"fixed"`; another string is `ERR_INVALID_ARG_VALUE`. `BrotliOptions.mode` is `"generic"`, `"text"` or `"font"`. `level` is `-1..9` for zlib/deflate, `0..11` for Brotli, `-131072..22` for zstd; out of range is `ERR_OUT_OF_RANGE`. `dictionary` is copied into owned bytes for the task or borrowed only for the synchronous call. `chunkSize` must be at least 64; `maxOutputLength` bounds the result and overflow fails with `ERR_BUFFER_TOO_LARGE`. `crc32` is the standard IEEE CRC-32; with `value` it continues that checksum.
+**Behavior.** Sync functions take a borrowed slice and return a fresh `uint8[]`; async functions take owned input kept until the native callback settles and return `Task<uint8[]>`; no error is thrown at the call. Async functions take options by value for the call and copy any option array (such as `dictionary`) into owned bytes before waiting, so no caller option or slice is borrowed across an await. Streams return the shared `node:stream` `Transform` handle (via the internal stream factory) over one private native zlib stream, with the same `read/write/end/close` contract; `close` destroys the native stream. `createGunzip`/`createInflate`/`createUnzip` fail a pending or later `write`/`end`/`read` task with Node's zlib error code. `ZlibOptions.strategy` is one of `"default"`, `"filtered"`, `"huffmanOnly"`, `"rle"`, `"fixed"`; another string is `ERR_INVALID_ARG_VALUE`. `BrotliOptions.mode` is `"generic"`, `"text"` or `"font"`. `level` is `-1..9` for zlib/deflate or `-131072..22` for zstd. Brotli `quality` is `0..11`; out of range is `ERR_OUT_OF_RANGE`. `dictionary` is copied into owned bytes for the task or borrowed only for the synchronous call. `chunkSize` must be at least 64; `maxOutputLength` bounds the result and overflow fails with `ERR_BUFFER_TOO_LARGE`. `crc32` is the standard IEEE CRC-32; with `value` it continues that checksum.
 
 **Ownership and handles.** No native zlib stream, handle id or platform type crosses the module boundary; the only returned handle is `Transform` from `node:stream`. Sync results are owned by the caller; async inputs belong to the task even if the caller stops awaiting. Streams do not share a native object with another public handle. Every error is in the returned task for async functions and thrown as `Error` for sync functions and stream creation option validation.
 
-**JavaScript implementation.** The public wrapper validates the options and
-copies an optional dictionary before starting a task or creating a stream.
+**JavaScript implementation.** The task validates its options and copies an optional dictionary before
+its first wait. Stream creation does both during the synchronous call.
 Only a synchronous operation may borrow the caller's dictionary. The described
 Node routines take Node-specific option objects and return buffers or streams.
 The adapter in `src/zlib.mjs` builds those objects and exposes independent byte
@@ -130,10 +130,14 @@ src/zlib.rules.json
 ```
 
 **Omissions.**
-- `constants`: the numeric zlib/Brotli/zstd constant table is not exported as a platform object; `ZlibOptions.strategy` and `BrotliOptions.mode` use fixed strings and levels use exact integer ranges. Compiler request if raw constant codes are required: static constant classes with `values` facts.
+- `constants`: the numeric zlib/Brotli/zstd constant table is not exported as a platform object; `ZlibOptions.strategy` and `BrotliOptions.mode` use fixed strings and levels use exact integer ranges.
 - `inflateSync` with `info: true`, `params` for Brotli, `finishFlush`/`flush` float values beyond documented int32: these change the result shape or use platform constant objects; `info` returns `{ buffer, engine }` where `engine` is a platform handle and is omitted.
 - Callback forms `gzip(data, callback)`, `gunzip(data, callback)` and event-style zlib streams: replaced by `Task<uint8[]>` and the shared `Transform` wrapper; callback overloads would duplicate ownership and error delivery.
 - `ZlibBase`, `Gzip`, `Gunzip`, `Deflate`, `Inflate`, `BrotliCompress` subclass types and `zlib.createZstd*` options from newer Node not in `@types/node` 25.9.1: no platform classes in the form; zstd is included only through `ZstdOptions`/functions present in the installed declarations.
 - `maxOutputLength` above `int64` range and sizes above 9007199254740991 bytes: fail with `ERR_OUT_OF_RANGE` before conversion.
 
-**Tests** (`contract/cases/zlib/`): `gzip-roundtrip-sync`, `gzip-roundtrip-task`, `deflate-raw-unzip`, `brotli-roundtrip`, `zstd-roundtrip` (if Node built with zstd), `crc32-values`, `bad-data-error`, `bad-level-range`, `bad-strategy`, `max-output-length`, `stream-gzip-pipeline`, `stream-error-task`, `task-keeps-input`.
+The installed clients in `contract/cases/zlib/` are `codecs.ts`,
+`dictionary.ts` and `pipeline.ts`. Exercise synchronous and task gzip
+round trips, raw deflate, unzip, Brotli, zstd when available and CRC-32.
+Check invalid data, levels, strategy, maximum output length, pipeline
+delivery, stream failures in tasks and byte ownership through completion.

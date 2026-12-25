@@ -76,17 +76,14 @@ export class Server {
     }
 
     listen(port: uint32, host: string): Task<AddressInfo> {
-        checkPort(port);
         return this.listenTcp(port, host);
     }
 
     listen(port: uint32): Task<AddressInfo> {
-        checkPort(port);
         return this.listenTcp(port, null);
     }
 
     listenPath(path: string): Task<void> {
-        if (path.isEmpty) throw new Error("ERR_INVALID_ARG_VALUE: The path must not be empty");
         return this.listenPathTask(path);
     }
 
@@ -133,6 +130,7 @@ export class Server {
     }
 
     private async listenTcp(port: uint32, host: string | null): Task<AddressInfo> {
+        checkPort(port);
         const handle = this.handle;
         if (handle.wasListened() && !handle.wasClosed()) {
             throw new Error("ERR_SERVER_ALREADY_LISTEN: Listen method has been called more than once without closing");
@@ -153,6 +151,7 @@ export class Server {
     }
 
     private async listenPathTask(path: string): Task<void> {
+        checkPath(path);
         const handle = this.handle;
         if (handle.wasListened() && !handle.wasClosed()) {
             throw new Error("ERR_SERVER_ALREADY_LISTEN: Listen method has been called more than once without closing");
@@ -186,17 +185,14 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
     }
 
     connect(options: ConnectOptions): Task<void> {
-        validateConnect(options);
         return this.connectOptionsTask(options);
     }
 
     connect(port: uint32, host: string): Task<void> {
-        checkPort(port);
         return this.connectHostTask(port, host);
     }
 
     connectPath(path: string): Task<void> {
-        if (path.isEmpty) throw new Error("ERR_INVALID_ARG_VALUE: The path must not be empty");
         return this.connectPathTask(path);
     }
 
@@ -334,6 +330,7 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
     }
 
     private async connectOptionsTask(options: ConnectOptions): Task<void> {
+        validateConnect(options);
         const native = this.handle.native();
         connectSocketNode(native, options.host, options.port, options.localAddress, options.localPort, options.family, options.autoSelectFamily, options.autoSelectFamilyAttemptTimeout);
         try {
@@ -345,6 +342,7 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
     }
 
     private async connectHostTask(port: uint32, host: string): Task<void> {
+        checkPort(port);
         const native = this.handle.native();
         connectSocketNode(native, host, port, null, null, null, null, null);
         try {
@@ -356,6 +354,7 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
     }
 
     private async connectPathTask(path: string): Task<void> {
+        checkPath(path);
         const native = this.handle.native();
         connectSocketPathNode(native, path);
         try {
@@ -414,6 +413,10 @@ function taskSink(native: NodeSocket, handler: owned<() => Task<void>>): origins
             reportSocketFailure(captured, error);
         }
     });
+}
+
+function checkPath(path: string): void {
+    if (path.isEmpty) throw new Error("ERR_INVALID_ARG_VALUE: The path must not be empty");
 }
 
 function validateConnect(options: ConnectOptions): void {
@@ -503,6 +506,7 @@ function buildServer(options: ServerOptions): Server {
 }
 
 async function connectOptionsTask(options: ConnectOptions): Task<Socket> {
+    validateConnect(options);
     const native = connectNode(
         options.host,
         options.port,
@@ -523,6 +527,7 @@ async function connectOptionsTask(options: ConnectOptions): Task<Socket> {
 }
 
 async function connectHostTask(port: uint32, host: string): Task<Socket> {
+    checkPort(port);
     const native = connectNode(host, port, null, null, null, null, null);
     const socket = new Socket(new SocketHandle(native));
     try {
@@ -535,6 +540,7 @@ async function connectHostTask(port: uint32, host: string): Task<Socket> {
 }
 
 async function connectPathTask(path: string): Task<Socket> {
+    checkPath(path);
     const native = connectPathNode(path);
     const socket = new Socket(new SocketHandle(native));
     try {
@@ -567,17 +573,14 @@ export function createServer(): Server {
 }
 
 export function connect(options: ConnectOptions): Task<Socket> {
-    validateConnect(options);
     return connectOptionsTask(options);
 }
 
 export function connect(port: uint32, host: string): Task<Socket> {
-    checkPort(port);
     return connectHostTask(port, host);
 }
 
 export function connectPath(path: string): Task<Socket> {
-    if (path.isEmpty) throw new Error("ERR_INVALID_ARG_VALUE: The path must not be empty");
     return connectPathTask(path);
 }
 

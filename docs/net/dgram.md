@@ -84,7 +84,7 @@ export function createSocket(family: string): Socket;
 
 ## errors
 
-Argument checks throw `ERR_SOCKET_BAD_PORT`, `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE` or `ERR_OUT_OF_RANGE` at the call. Runtime failures are task failures or `onError` events with the platform code at the start: `EADDRINUSE`, `EADDRNOTAVAIL`, `EMFILE`, `EMSGSIZE`, `ENETUNREACH`, `EHOSTUNREACH`, `EACCES`, `ERR_SOCKET_DGRAM_NOT_RUNNING`, `ERR_SOCKET_ALREADY_BOUND`, `ERR_SOCKET_DGRAM_IS_CONNECTED`, `ERR_SOCKET_DGRAM_NOT_CONNECTED`. Handler failures never crash the process.
+`bind`, `connect`, `send` and `sendText` report an invalid port through the returned task before changing socket state. Synchronous operations throw at the call. Argument errors include `ERR_SOCKET_BAD_PORT`, `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE` and `ERR_OUT_OF_RANGE`. Runtime failures are task failures or `onError` events with the platform code at the start: `EADDRINUSE`, `EADDRNOTAVAIL`, `EMFILE`, `EMSGSIZE`, `ENETUNREACH`, `EHOSTUNREACH`, `EACCES`, `ERR_SOCKET_DGRAM_NOT_RUNNING`, `ERR_SOCKET_ALREADY_BOUND`, `ERR_SOCKET_DGRAM_IS_CONNECTED`, `ERR_SOCKET_DGRAM_NOT_CONNECTED`. Handler failures never crash the process.
 
 ## omissions
 
@@ -96,31 +96,31 @@ Argument checks throw `ERR_SOCKET_BAD_PORT`, `ERR_INVALID_ARG_TYPE`, `ERR_INVALI
 
 Product paths: `src/dgram.ts`, `src/dgram.mjs`, `src/dgram.rules.json`, `src/dgram/state.ts`, `src/internal/dgram-handles.ts` and the shared `src/internal/transport` adapter. Installed cases `net/dgram-roundtrip.ts` and `net/dgram-close.ts` cover connected and unconnected sends, delivery, addresses, buffer queries, duplicate bind, duplicate close and listener removal. The full test plan follows.
 
-- `dgram-udp4-roundtrip.ts` / `.out`: two sockets on port 0 send bytes and text; received bytes are copied and `RemoteInfo` address/port/size match.
-- `dgram-udp6-roundtrip.ts` / `.out`: IPv6 loopback round-trip when available; otherwise the runner records a clear skip outcome.
-- `dgram-port-zero.ts` / `.out`: `address()` reports a non-zero assigned port; binding twice rejects with `ERR_SOCKET_ALREADY_BOUND`.
-- `dgram-send-unbound.ts` / `.out`: send auto-binds and delivers a datagram.
-- `dgram-oversize.ts` / `.out` (caught code): oversized datagram rejects the send task with `EMSGSIZE`.
-- `dgram-close-stops-sends.ts` / `.out` (caught code): sends after close reject; `isClosed()` is true; second `close()` rejects.
-- `dgram-close-waits.ts` / `.out`: `close()` resolves after accepted sends complete and `onClose` fires.
-- `dgram-handler-error.ts` / `.out`: failing message handler reaches `onError`; a later datagram is still delivered.
-- `dgram-multicast-config.ts` / `.out` (or `.err` when multicast is unavailable): TTL/broadcast bounds are checked and invalid values throw.
-- `dgram-subscription-close.ts` / `.out`: closed `EventSubscription` receives no later datagram; `isClosed()` is true.
-- `dgram-invalid-port.ts` / `.out` (caught code): port above 65535 throws `ERR_SOCKET_BAD_PORT`.
-- `dgram-address-info-shared.ts` / `.out`: `address()` and `remoteAddress()` return `node:net` `AddressInfo` copies.
-- `dgram-connected-roundtrip.ts` / `.out`: `connect` resolves, `onConnect` fires, `remoteAddress()` matches the peer, connected `send`/`sendText` without a destination round-trip.
-- `dgram-connected-errors.ts` / `.out` (caught code): sending with a destination on a connected socket fails with `ERR_SOCKET_DGRAM_IS_CONNECTED`; sending without a destination on an unconnected socket fails with `ERR_SOCKET_DGRAM_NOT_CONNECTED`; `disconnect` restores unconnected sends.
-- `dgram-buffer-settings.ts` / `.out` (caught code): buffer getters and setters work while bound; queue counters are non-negative; calls before bind or after close throw `ERR_SOCKET_NOT_BOUND` or `ERR_SOCKET_DGRAM_NOT_RUNNING`.
+- two sockets on port 0 send bytes and text; received bytes are copied and `RemoteInfo` address/port/size match.
+- IPv6 loopback round-trip when available; otherwise the runner records a clear skip outcome.
+- `address()` reports a non-zero assigned port; binding twice rejects with `ERR_SOCKET_ALREADY_BOUND`.
+- send auto-binds and delivers a datagram.
+- oversized datagram rejects the send task with `EMSGSIZE`.
+- sends after close reject; `isClosed()` is true; second `close()` rejects.
+- `close()` resolves after accepted sends complete and `onClose` fires.
+- failing message handler reaches `onError`; a later datagram is still delivered.
+- TTL/broadcast bounds are checked and invalid values throw.
+- closed `EventSubscription` receives no later datagram; `isClosed()` is true.
+- a port above 65535 fails at `await` with `ERR_SOCKET_BAD_PORT` for binding, connecting and sending both text and bytes.
+- `address()` and `remoteAddress()` return `node:net` `AddressInfo` copies.
+- `connect` resolves, `onConnect` fires, `remoteAddress()` matches the peer, connected `send`/`sendText` without a destination round-trip.
+- sending with a destination on a connected socket fails with `ERR_SOCKET_DGRAM_IS_CONNECTED`; sending without a destination on an unconnected socket fails with `ERR_SOCKET_DGRAM_NOT_CONNECTED`; `disconnect` restores unconnected sends.
+- buffer getters and setters work while bound; queue counters are non-negative; calls before bind or after close throw `ERR_SOCKET_NOT_BOUND` or `ERR_SOCKET_DGRAM_NOT_RUNNING`.
 
 ## JavaScript implementation
 
 Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Native helpers adapt the uncopied socket options object, the callback-based `send` result, the dynamic bound-address record and fixed event shapes.
 
 `src/dgram.mjs` with `src/dgram.rules.json`:
-- `createSocket(family, reuseAddr, ipv6Only, recvBufferSize, sendBufferSize): native dgram.Socket` builds Node's plain options object and calls `dgram.createSocket`. `bind` and socket configuration use the typed descriptions directly.
+- `createSocketNative(family, reuseAddr, ipv6Only, recvBufferSize, sendBufferSize): native dgram.Socket` builds Node's plain options object and calls `dgram.createSocket`. `bind` and socket configuration use the typed descriptions directly.
 - The native send and connect operations return Promises directly. Node retains the transferred byte array until it completes the send. The adapter maps callback errors to rejections, and the socket tracks outstanding sends for close. A null port selects the connected overload.
 - `addressText(nativeSocket): string`, `addressFamily(nativeSocket): string`, `addressPort(nativeSocket): uint32` and the three `remoteAddress...` readers convert Node's dynamic address records into strings and numbers; `null` means no address. The wrapper builds the `node:net` `AddressInfo` copy.
-- `onMessage(nativeSocket, sink(message: native buffer, address: string, family: string, port: uint32, size: uint32): void): () => void` attaches the fixed `message` event and extracts the sender fields in native glue so no dynamic `RemoteInfo` record crosses the boundary. `onConnect`, `onListening`, `onError` and `onClose` use the same fixed-shape sink pattern. Each returns a remover `() => void`; the wrapper copies `message` into `uint8[]` and starts/observes the handler `Task`. Buffer size and queue methods call the described Node methods directly.
+- `onMessageNative(nativeSocket, sink(message: native buffer, address: string, family: string, port: uint32, size: uint32): void): () => void` attaches the fixed `message` event and extracts the sender fields in native glue so no dynamic `RemoteInfo` record crosses the boundary. `onConnectNative`, `onListeningNative`, `onErrorNative` and `onCloseNative` use the same fixed-shape sink pattern. Each returns a remover `() => void`; the wrapper copies `message` into `uint8[]` and starts/observes the handler `Task`. Buffer size and queue methods call the described Node methods directly.
 - Each entry in `dgram.rules.json` fixes inputs, `thread: "program"`, `requires: "nothing"`, whether the synchronous Node call can throw and reentry according to actual listener invocation. No caching, state, timers or second socket implementation.
 
 

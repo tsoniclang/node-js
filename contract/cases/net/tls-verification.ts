@@ -6,6 +6,19 @@ export async function main(): Task<void> {
     const cert = readFileSync("loopback.crt", "utf8");
     const key = readFileSync("loopback.key", "utf8");
     const server = createServer(new ServerOptions(key, cert));
+    let invalid = new ConnectOptions("127.0.0.1", 1);
+    invalid.port = 65536;
+    let rejected: uint32 = 0;
+    const listen = server.listen(65536);
+    try { await move(listen); }
+    catch (error) { if (error.message.startsWith("ERR_SOCKET_BAD_PORT:")) rejected += 1; else throw move(error); }
+    const open = connect(65536, "127.0.0.1");
+    try { await move(open); }
+    catch (error) { if (error.message.startsWith("ERR_SOCKET_BAD_PORT:")) rejected += 1; else throw move(error); }
+    const configured = connect(invalid);
+    try { await move(configured); }
+    catch (error) { if (error.message.startsWith("ERR_SOCKET_BAD_PORT:")) rejected += 1; else throw move(error); }
+    if (rejected !== 3) throw new Error("expected validation at await");
     const replacement = new ServerOptions(key, cert);
     server.setSecureContext(replacement);
     const addr = await server.listen(0, "127.0.0.1");

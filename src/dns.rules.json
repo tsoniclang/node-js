@@ -122,6 +122,13 @@
         "requires": "nothing",
         "inputs": [{}]
     },
+    "getServersNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    },
     "setServersNative": {
         "fails": true,
         "reenters": false,

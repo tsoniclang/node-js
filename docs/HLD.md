@@ -6,18 +6,17 @@ module directly. The target neither chooses this package nor rewrites its API.
 See Tsonic parts 13, 14 and 16.
 
 A program can change target by installing another implementation of the same
-library version. Names, types, ownership, failure points and specified behavior
+library version for the modules it offers. Names, types, ownership, failure points and specified behavior
 stay the same. File names, clocks, available algorithms, networking conditions,
 scheduling and other unspecified host details follow the platform. No target
 emulates a second runtime.
 
 ## Public surface
 
-[Scope](scope.md) lists the implemented starting point. [The common design](design.md)
-and these module documents specify the expansion. The documents add to the
-starting point or explicitly replace a signature. Overlapping unchanged
-declarations denote the same operation. Each implemented group moves into
-the checked scope. A proposed signature alone makes no availability claim.
+[Scope](scope.md) and its group pages define the checked declarations.
+[The common design](design.md) gives the portability and error rules.
+The module pages specify behavior, implementation boundaries and test
+requirements. A target can omit an operation only as specified by F5.
 
 | Owner | Modules and detailed interfaces |
 | --- | --- |
@@ -29,13 +28,9 @@ the checked scope. A proposed signature alone makes no availability claim.
 
 [Modules outside the portable library](scope.md#boundary-of-the-portable-library) are listed with their reasons.
 
-## Delivery and evidence
+## Evidence
 
-Each group has a separate worktree. The web group owns the independent
-`globals-js` package. A worker changes its assigned files only. Up to four
-workers run via pi with DeepSeek v4.1 Flash 1214 at high effort. The integrator
-reviews the designs, actual diffs, necessity and public boundaries, resolves
-dependencies, runs the cases on complete groups and integrates accepted commits.
-A missing language or reader feature goes to its owner with a minimal example.
-Design changes precede dependent code and require review. The compiler used
-for the last run is the final JavaScript build.
+`test/scope.mjs` compares declarations and exports in both directions.
+`test/run.mjs` builds clients from `contract/cases` against the installed
+library and compares their output. Section 6 of the common design specifies
+the phase A comparisons between targets and with Node.
