@@ -16,7 +16,7 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node test/contract/scope.mjs && node test/support/run.mjs"
+    "test": "node test/contract/structure.mjs && node test/contract/scope.mjs && node test/support/run.mjs"
   },
   "dependencies": {
     "@types/node": "25.9.1"
