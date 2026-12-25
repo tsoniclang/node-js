@@ -56,9 +56,6 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Copyable 
                 guard.value.disturbed = true;
                 return null;
             }
-            if (guard.value.closed) {
-                throw new Error(destroyedMessage());
-            }
             guard.value.busy = true;
             guard.value.disturbed = true;
         }
@@ -71,9 +68,6 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Copyable 
                 using guard = state.value.lock();
                 if (guard.value.errorText !== null) {
                     failureText = copy(guard.value.errorText);
-                } else if (guard.value.closed) {
-                    failureText = prematureCloseMessage();
-                    guard.value.errorText = copy(failureText);
                 } else if (result === null) {
                     guard.value.eof = true;
                     eof = true;
@@ -92,7 +86,6 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Copyable 
             {
                 using guard = state.value.lock();
                 guard.value.busy = false;
-                guard.value.disturbed = true;
             }
         }
         if (failureText !== null) {
@@ -111,7 +104,6 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Copyable 
         const endpoint = copy(this.endpoint);
         const completion = copy(this.completion);
         let errorText: string | null = null;
-        let shouldClose = false;
         {
             using guard = state.value.lock();
             if (guard.value.closed) {
@@ -125,10 +117,6 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Copyable 
             if (guard.value.errorText !== null) {
                 errorText = copy(guard.value.errorText);
             }
-            shouldClose = true;
-        }
-        if (!shouldClose) {
-            return;
         }
         if (errorText !== null) {
             completion.fail(errorText);

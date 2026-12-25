@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { Writable } from "node:stream";
+import { once } from "node:events";
+import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { hostAdopt, hostClose, hostEnd, hostWrite } from "../../src/stream/platform.mjs";
+import { hostAdopt, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause, hostEnded } from "../../src/stream/platform.mjs";
 import { FileOpenGuard } from "../../src/fs/handles.mjs";
 import { startWatchNative, watchChanges, watchErrors, closedWatchNative } from "../../src/fs/watch.mjs";
 import { compress } from "../../src/zlib.mjs";
@@ -63,3 +64,84 @@ stop();
 
 // A misspelled codec name must fail before a dynamic property lookup.
 await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^Error: ERR_INVALID_ARG_VALUE:/);
+
+{
+    const input = new Readable({ read() {} });
+    const port = hostAdopt(input, true);
+    const bytes = Buffer.of(1, 2, 3);
+    input.push(bytes);
+    hostPause(port, false);
+    hostPause(port, true);
+    assert.equal(hostTake(port), null);
+    const ready = hostWait(port);
+    assert.equal(input.listenerCount("readable"), 0);
+    hostPause(port, false);
+    await ready;
+    await hostWait(port);
+    const received = hostTake(port);
+    bytes.fill(0);
+    assert.deepEqual(received, Uint8Array.of(1, 2, 3));
+    input.push(null);
+    assert.equal(hostTake(port), null);
+    await hostWait(port);
+    assert(hostEnded(port));
+    input.destroy();
+    assert.equal(hostTake(port), null);
+    hostClose(port);
+    hostClose(port);
+    assert(input.destroyed);
+    assert.throws(() => hostTake(port), /ERR_STREAM_PREMATURE_CLOSE/);
+}
+
+{
+    const input = new Readable({ read() {} });
+    const port = hostAdopt(input, true);
+    const pending = hostWait(port);
+    hostClose(port);
+    await pending;
+    for (const event of ["error", "end", "close", "readable"]) assert.equal(input.listenerCount(event), 0);
+}
+
+{
+    const input = new Readable({ read() {} });
+    const before = hostAdopt(input, false);
+    const error = Object.assign(new Error("failed"), { code: "EIO" });
+    const event = once(input, "error");
+    input.destroy(error);
+    assert.throws(() => hostTake(before), /EIO: failed/);
+    await event;
+    const after = hostAdopt(input, false);
+    for (const port of [before, after]) {
+        assert.throws(() => hostTake(port), /EIO: failed/);
+        hostClose(port);
+    }
+}
+
+{
+    const writer = new Writable({ write(chunk, enc, cb) { cb(); } });
+    const port = hostAdopt(writer, false);
+    await hostEnd(port);
+    await hostEnd(port);
+    hostClose(port);
+    await assert.rejects(hostEnd(port), /ERR_STREAM_PREMATURE_CLOSE/);
+}
+
+{
+    const writer = new Writable({ autoDestroy: false, write(chunk, enc, cb) { cb(); } });
+    const port = hostAdopt(writer, false);
+    await hostEnd(port);
+    await assert.rejects(hostWrite(port, Uint8Array.of(13)), /ERR_STREAM_WRITE_AFTER_END/);
+    writer.emit("error", new Error("first failure"));
+    writer.emit("error", new Error("second failure"));
+    await assert.rejects(hostEnd(port), /first failure/);
+    hostClose(port);
+}
+
+{
+    const writer = new Writable({ write(chunk, enc, cb) { throw new Error("write failed"); } });
+    const port = hostAdopt(writer, true);
+    await assert.rejects(hostWrite(port, Uint8Array.of(9)), /write failed/);
+    writer.destroy();
+    await assert.rejects(hostEnd(port), /ERR_STREAM_PREMATURE_CLOSE/);
+    hostClose(port);
+}

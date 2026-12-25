@@ -5,102 +5,66 @@ import { WritableEndpoint } from "./endpoint";
 import {
     appendWakes,
     chooseError,
-    destroyedMessage,
-    isPrematureClose,
     prematureCloseMessage,
-    SerialGate,
     wakeAll,
     WaiterSet,
     WaitTicket,
-    writeAfterEndMessage
+    WriteQueue
 } from "./state";
 
 class WriteState {
-    gate: SerialGate;
+    queue: WriteQueue;
     closed: boolean;
-    endRequested: boolean;
     writeEnded: boolean;
     errorText: string | null;
     writeWaiters: WaiterSet;
 
     constructor() {
-        this.gate = new SerialGate();
+        this.queue = new WriteQueue();
         this.closed = false;
-        this.endRequested = false;
         this.writeEnded = false;
         this.errorText = null;
         this.writeWaiters = new WaiterSet();
     }
 }
 
+function reserve(state: Shared<Mutex<WriteState>>, ending: boolean): WaitTicket | null {
+    using guard = state.value.lock();
+    const closed = guard.value.closed;
+    const failure = copy(guard.value.errorText);
+    return guard.value.queue.reserve(ending, closed, failure);
+}
+
 async function waitForTurn(state: Shared<Mutex<WriteState>>, ticket: WaitTicket): Task<void> {
     const live = copy(state);
     const id = ticket.id;
-    const ticketWake = copy(ticket.wake);
+    const wake = copy(ticket.wake);
     while (true) {
-        let shouldWait = false;
-        let errorText: string | null = null;
-        let first = false;
         {
             using guard = live.value.lock();
-            if (guard.value.errorText !== null) {
-                errorText = copy(guard.value.errorText);
-            } else if (guard.value.closed) {
-                errorText = prematureCloseMessage();
-            } else if (guard.value.gate.isFirst(id)) {
-                first = true;
-            } else {
-                shouldWait = true;
-            }
+            if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+            if (guard.value.queue.tickets.isFirst(id)) return;
         }
-        if (errorText !== null) {
-            throw new Error(move(errorText));
-        }
-        if (first) {
-            return;
-        }
-        if (shouldWait) {
-            await ticketWake.wait();
-        }
+        await wake.wait();
     }
 }
 
 async function waitWriteEnded(state: Shared<Mutex<WriteState>>): Task<void> {
     const live = copy(state);
     while (true) {
-        let errorText: string | null = null;
-        let ready = false;
         let ticket: WaitTicket | null = null;
         {
             using guard = live.value.lock();
-            if (guard.value.errorText !== null) {
-                errorText = copy(guard.value.errorText);
-            } else if (guard.value.writeEnded) {
-                ready = true;
-            } else if (guard.value.closed) {
-                errorText = prematureCloseMessage();
-            } else {
-                ticket = guard.value.writeWaiters.add();
-            }
+            if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+            if (!guard.value.writeEnded) ticket = guard.value.writeWaiters.add();
         }
-        if (errorText !== null) {
-            throw new Error(move(errorText));
-        }
-        if (ready) {
-            return;
-        }
-        if (ticket !== null) {
-            const pending = copy(ticket);
-            const wake = copy(pending.wake);
-            const id = pending.id;
-            try {
-                await wake.wait();
-            } finally {
-                {
-                    using guard = live.value.lock();
-                    guard.value.writeWaiters.remove(id);
-                }
-            }
+        if (ticket === null) return;
+        const pending = copy(ticket);
+        try {
+            await pending.wake.wait();
+        } finally {
+            using guard = live.value.lock();
+            guard.value.writeWaiters.remove(pending.id);
         }
     }
 }
@@ -116,197 +80,67 @@ export class WritableCore implements WritableSink, StreamCompletion, Copyable {
         this.completion = copy(completion);
     }
 
-    async write(data: owned<uint8[]>): Task<void> {
-        const state = copy(this.state);
-        const endpoint = copy(this.endpoint);
-        const completion = copy(this.completion);
-        let ticket: WaitTicket | null = null;
-        {
-            using guard = state.value.lock();
-            if (guard.value.errorText !== null) {
-                let text = copy(guard.value.errorText);
-                if (guard.value.closed && isPrematureClose(text)) {
-                    text = destroyedMessage();
-                }
-                throw new Error(move(text));
-            }
-            if (guard.value.closed) {
-                throw new Error(destroyedMessage());
-            }
-            if (guard.value.endRequested) {
-                throw new Error(writeAfterEndMessage());
-            }
-            ticket = guard.value.gate.add();
-        }
-        if (ticket === null) {
-            throw new Error("ERR_INVALID_STATE: The write could not be queued");
-        }
-        const pending = copy(ticket);
-        let active = false;
-        let settled = false;
-        let failureText: string | null = null;
-        try {
-            await waitForTurn(state, pending);
-            active = true;
-            await endpoint.value.write(move(data));
-            let postError: string | null = null;
-            {
-                using guard = state.value.lock();
-                if (guard.value.errorText !== null) {
-                    postError = copy(guard.value.errorText);
-                } else if (guard.value.closed) {
-                    postError = prematureCloseMessage();
-                    guard.value.errorText = copy(postError);
-                }
-            }
-            if (postError !== null) {
-                throw new Error(move(postError));
-            }
-            settled = true;
-        } catch (error) {
-            const message = copy(error.message);
-            let chosen = message;
-            {
-                using guard = state.value.lock();
-                chosen = chooseError(guard.value.errorText, message);
-                guard.value.errorText = copy(chosen);
-            }
-            completion.fail(chosen);
-            failureText = chosen;
-        } finally {
-            let wakes: Wake[] = [];
-            let cancelFailure: string | null = null;
-            {
-                using guard = state.value.lock();
-                const leaveWakes = guard.value.gate.leave(pending.id);
-                appendWakes(wakes, move(leaveWakes));
-                if (guard.value.errorText !== null || guard.value.closed) {
-                    const rest = guard.value.gate.failAll();
-                    appendWakes(wakes, move(rest));
-                }
-                if (active && !settled && failureText === null && guard.value.errorText === null && !guard.value.closed) {
-                    guard.value.errorText = prematureCloseMessage();
-                    cancelFailure = copy(guard.value.errorText);
-                    const rest = guard.value.gate.failAll();
-                    appendWakes(wakes, move(rest));
-                }
-            }
-            wakeAll(move(wakes));
-            if (cancelFailure !== null) {
-                completion.fail(cancelFailure);
-            }
-        }
-        if (failureText !== null) {
-            throw new Error(move(failureText));
-        }
+    write(data: owned<uint8[]>): Task<void> {
+        return this.submit(move(data));
     }
 
-    async end(): Task<void> {
+    end(): Task<void> {
+        return this.submit(null);
+    }
+
+    private async submit(data: owned<uint8[] | null>): Task<void> {
         const state = copy(this.state);
         const endpoint = copy(this.endpoint);
         const completion = copy(this.completion);
-        let ticket: WaitTicket | null = null;
-        let already = false;
-        {
-            using guard = state.value.lock();
-            if (guard.value.errorText !== null) {
-                let text = copy(guard.value.errorText);
-                if (guard.value.closed && isPrematureClose(text)) {
-                    text = destroyedMessage();
-                }
-                throw new Error(move(text));
-            }
-            if (guard.value.closed) {
-                throw new Error(destroyedMessage());
-            }
-            if (guard.value.endRequested) {
-                already = true;
-            } else {
-                guard.value.endRequested = true;
-                ticket = guard.value.gate.add();
-            }
-        }
-        if (already) {
+        const ending = data === null;
+        const ticket = reserve(state, ending);
+        if (ticket === null) {
             await waitWriteEnded(state);
             return;
         }
-        if (ticket === null) {
-            throw new Error("ERR_INVALID_STATE: The end could not be queued");
-        }
         const pending = copy(ticket);
-        let active = false;
+        // Only a queued data write can leave without affecting the stream.
+        let responsible = ending;
         let settled = false;
-        let failureText: string | null = null;
+        let failure: string | null = null;
         try {
             await waitForTurn(state, pending);
-            active = true;
-            await endpoint.value.end();
-            let postError: string | null = null;
+            responsible = true;
+            if (data === null) await endpoint.value.end();
+            else await endpoint.value.write(move(data));
             {
                 using guard = state.value.lock();
-                if (guard.value.errorText !== null) {
-                    postError = copy(guard.value.errorText);
-                } else if (guard.value.closed) {
-                    postError = prematureCloseMessage();
-                    guard.value.errorText = copy(postError);
-                }
+                if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+                if (ending) guard.value.writeEnded = true;
             }
-            if (postError !== null) {
-                throw new Error(move(postError));
-            }
-            let wakes: Wake[] = [];
-            {
-                using guard = state.value.lock();
-                guard.value.writeEnded = true;
-                wakes = guard.value.writeWaiters.drain();
-            }
-            wakeAll(move(wakes));
             settled = true;
-            completion.completeWrite();
         } catch (error) {
-            const message = copy(error.message);
-            let chosen = message;
-            let wakes: Wake[] = [];
-            {
-                using guard = state.value.lock();
-                chosen = chooseError(guard.value.errorText, message);
-                guard.value.errorText = copy(chosen);
-                const waiting = guard.value.writeWaiters.drain();
-                appendWakes(wakes, move(waiting));
-            }
-            completion.fail(chosen);
-            failureText = chosen;
-            wakeAll(move(wakes));
+            failure = copy(error.message);
         } finally {
             let wakes: Wake[] = [];
-            let cancelFailure: string | null = null;
             {
                 using guard = state.value.lock();
-                const leaveWakes = guard.value.gate.leave(pending.id);
-                appendWakes(wakes, move(leaveWakes));
-                if (guard.value.errorText !== null || guard.value.closed) {
-                    const rest = guard.value.gate.failAll();
-                    appendWakes(wakes, move(rest));
-                    const waiting = guard.value.writeWaiters.drain();
-                    appendWakes(wakes, move(waiting));
-                }
-                if (active && !settled && failureText === null && guard.value.errorText === null && !guard.value.closed) {
+                if (failure !== null) {
+                    guard.value.errorText = chooseError(guard.value.errorText, failure);
+                } else if (responsible && !settled && guard.value.errorText === null) {
                     guard.value.errorText = prematureCloseMessage();
-                    cancelFailure = copy(guard.value.errorText);
-                    const rest = guard.value.gate.failAll();
-                    appendWakes(wakes, move(rest));
-                    const waiting = guard.value.writeWaiters.drain();
-                    appendWakes(wakes, move(waiting));
+                }
+                if (guard.value.errorText !== null) {
+                    failure = copy(guard.value.errorText);
+                    wakes = guard.value.queue.tickets.drain();
+                } else {
+                    wakes = guard.value.queue.tickets.leave(pending.id);
+                }
+                if (failure !== null || guard.value.writeEnded) {
+                    const others = guard.value.writeWaiters.drain();
+                    appendWakes(wakes, move(others));
                 }
             }
+            if (failure !== null) completion.fail(failure);
+            else if (ending) completion.completeWrite();
             wakeAll(move(wakes));
-            if (cancelFailure !== null) {
-                completion.fail(cancelFailure);
-            }
         }
-        if (failureText !== null) {
-            throw new Error(move(failureText));
-        }
+        if (failure !== null) throw new Error(move(failure));
     }
 
     close(): void {
@@ -327,7 +161,7 @@ export class WritableCore implements WritableSink, StreamCompletion, Copyable {
             if (guard.value.errorText !== null) {
                 errorText = copy(guard.value.errorText);
             }
-            const gateWakes = guard.value.gate.failAll();
+            const gateWakes = guard.value.queue.tickets.drain();
             appendWakes(wakes, move(gateWakes));
             const waiting = guard.value.writeWaiters.drain();
             appendWakes(wakes, move(waiting));
@@ -358,7 +192,7 @@ export class WritableCore implements WritableSink, StreamCompletion, Copyable {
 
     writableEnded(): boolean {
         using guard = this.state.value.lock();
-        return guard.value.endRequested;
+        return guard.value.queue.requested;
     }
 
     isClosed(): boolean {

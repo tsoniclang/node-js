@@ -22,23 +22,11 @@ export function getDefaultHighWaterMark(objectMode: boolean): uint32 {
     if (found < 0.0 || found > 4294967295.0) {
         throw new Error("ERR_OUT_OF_RANGE: The high-water mark is out of range");
     }
-    const converted = uint32(found);
-    if (float64(converted) !== found) {
-        throw new Error("ERR_OUT_OF_RANGE: The high-water mark must be an integer");
-    }
-    return converted;
+    return uint32(found);
 }
 
 export function setDefaultHighWaterMark(objectMode: boolean, value: uint32): void {
-    try {
-        hostSetDefaultHighWaterMark(objectMode, float64(value));
-    } catch (error) {
-        const text = copy(error.message);
-        if (text.startsWith("ERR_OUT_OF_RANGE")) {
-            throw new Error(move(text));
-        }
-        throw new Error("ERR_OUT_OF_RANGE: " + text);
-    }
+    hostSetDefaultHighWaterMark(objectMode, float64(value));
 }
 
 export function isDisturbed(stream: Readable): boolean {

@@ -76,59 +76,42 @@ export class WaiterSet {
         this.items.clear();
         return move(wakes);
     }
+
+    // A caller only waits for its turn while the stream has no error.
+    isFirst(id: uint64): boolean {
+        return this.items[0].id === id;
+    }
+
+    leave(this: mut<WaiterSet>, id: uint64): Wake[] {
+        const first = this.isFirst(id);
+        this.remove(id);
+        let wakes: Wake[] = [];
+        if (first && this.items.count > 0) wakes.add(copy(this.items[0].wake));
+        return move(wakes);
+    }
 }
 
-export class SerialGate {
-    private nextId: uint64;
-    private tickets: WaitTicket[];
+export class WriteQueue {
+    tickets: WaiterSet;
+    requested: boolean;
 
     constructor() {
-        this.nextId = 0;
-        this.tickets = [];
+        this.tickets = new WaiterSet();
+        this.requested = false;
     }
 
-    add(this: mut<SerialGate>): WaitTicket {
-        this.nextId += 1;
-        const ticket = new WaitTicket(this.nextId, new Wake());
-        this.tickets.add(copy(ticket));
-        return move(ticket);
-    }
-
-    isFirst(this: mut<SerialGate>, id: uint64): boolean {
-        if (this.tickets.count === 0) {
-            return false;
+    reserve(this: mut<WriteQueue>, ending: boolean, closed: boolean, failure: string | null): WaitTicket | null {
+        if (failure !== null) {
+            if (closed && isPrematureClose(failure)) throw new Error(destroyedMessage());
+            throw new Error(copy(failure));
         }
-        return this.tickets[0].id === id;
-    }
-
-    leave(this: mut<SerialGate>, id: uint64): Wake[] {
-        let wasFirst = false;
-        if (this.tickets.count > 0 && this.tickets[0].id === id) {
-            wasFirst = true;
+        if (closed) throw new Error(destroyedMessage());
+        if (this.requested) {
+            if (!ending) throw new Error(writeAfterEndMessage());
+            return null;
         }
-        let index: uint32 = 0;
-        while (index < this.tickets.count) {
-            if (this.tickets[index].id === id) {
-                this.tickets.remove(index);
-                break;
-            }
-            index += 1;
-        }
-        let wakes: Wake[] = [];
-        if (wasFirst && this.tickets.count > 0) {
-            wakes.add(copy(this.tickets[0].wake));
-        }
-        return move(wakes);
-    }
-
-    failAll(this: mut<SerialGate>): Wake[] {
-        let wakes: Wake[] = [];
-        wakes.reserve(this.tickets.count);
-        for (let i: uint32 = 0; i < this.tickets.count; i += 1) {
-            wakes.add(copy(this.tickets[i].wake));
-        }
-        this.tickets.clear();
-        return move(wakes);
+        if (ending) this.requested = true;
+        return this.tickets.add();
     }
 }
 
@@ -156,10 +139,7 @@ export class ByteQueue {
         this.chunks.add(move(chunk));
     }
 
-    take(this: mut<ByteQueue>): uint8[] | null {
-        if (this.head >= this.chunks.count) {
-            return null;
-        }
+    take(this: mut<ByteQueue>): uint8[] {
         let empty: uint8[] = [];
         const chunk = replace(this.chunks[this.head], move(empty));
         this.head += 1;

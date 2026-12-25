@@ -30,6 +30,7 @@ function reply(query) {
     const type = query.readUInt16BE(end + 1);
     const missing = name === "missing";
     const answers = missing ? [] : name === "alias" ? [[5, host("target")]]
+        : name === "pair" ? [[52, [3, 1, 0, 42]], [52, [3, 1, 0, 77]]]
         : name === "custom" ? [[257, [0, ...text("validation"), ...Buffer.from("example")]]]
         : records.filter(([kind]) => type === 255 || type === kind);
     // Return the original ID and question. Each owner is a pointer to the question name.
@@ -59,6 +60,8 @@ export async function withDns(client) {
         assert.equal(records.filter(Boolean).length, 11);
         assert.ok(records.some(record => record.certUsage === 3));
         assert.equal((await resolver.resolveCaa("custom.test"))[0].validation, "example");
+        const pair = await resolver.resolveTlsa("pair.test");
+        assert.deepEqual(pair.map(row => new Uint8Array(row.data)[0]), [42, 77]);
         return await client(server);
     } finally {
         socket.close();

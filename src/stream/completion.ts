@@ -25,33 +25,20 @@ export class Completion implements Copyable {
     }
 
     completeRead(): void {
-        const state = copy(this.state);
-        let wakes: Wake[] = [];
-        {
-            using guard = state.value.lock();
-            if (guard.value.errorText !== null || guard.value.readDone) {
-                return;
-            }
-            guard.value.readDone = true;
-            if (guard.value.writeDone) {
-                wakes = guard.value.waiters.drain();
-            }
-        }
-        wakeAll(move(wakes));
+        this.complete(true);
     }
 
     completeWrite(): void {
-        const state = copy(this.state);
+        this.complete(false);
+    }
+
+    private complete(reading: boolean): void {
         let wakes: Wake[] = [];
         {
-            using guard = state.value.lock();
-            if (guard.value.errorText !== null || guard.value.writeDone) {
-                return;
-            }
-            guard.value.writeDone = true;
-            if (guard.value.readDone) {
-                wakes = guard.value.waiters.drain();
-            }
+            using guard = this.state.value.lock();
+            if (reading) guard.value.readDone = true;
+            else guard.value.writeDone = true;
+            if (guard.value.readDone && guard.value.writeDone) wakes = guard.value.waiters.drain();
         }
         wakeAll(move(wakes));
     }
@@ -72,37 +59,19 @@ export class Completion implements Copyable {
     async finished(): Task<void> {
         const state = copy(this.state);
         while (true) {
-            let errorText: string | null = null;
-            let ready = false;
             let ticket: WaitTicket | null = null;
             {
                 using guard = state.value.lock();
-                if (guard.value.errorText !== null) {
-                    errorText = copy(guard.value.errorText);
-                } else if (guard.value.readDone && guard.value.writeDone) {
-                    ready = true;
-                } else {
-                    ticket = guard.value.waiters.add();
-                }
+                if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+                if (!guard.value.readDone || !guard.value.writeDone) ticket = guard.value.waiters.add();
             }
-            if (errorText !== null) {
-                throw new Error(move(errorText));
-            }
-            if (ready) {
-                return;
-            }
-            if (ticket !== null) {
-                const pending = copy(ticket);
-                const wake = copy(pending.wake);
-                const id = pending.id;
-                try {
-                    await wake.wait();
-                } finally {
-                    {
-                        using guard = state.value.lock();
-                        guard.value.waiters.remove(id);
-                    }
-                }
+            if (ticket === null) return;
+            const pending = copy(ticket);
+            try {
+                await pending.wake.wait();
+            } finally {
+                using guard = state.value.lock();
+                guard.value.waiters.remove(pending.id);
             }
         }
     }

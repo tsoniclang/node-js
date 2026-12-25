@@ -90,6 +90,8 @@ async function resolverQueries(resolver: owned<Resolver>): Task<Resolver> {
     check(srv[0].name === "server.test" && srv[0].weight === 7, "resolver SRV");
     const tlsa = await resolver.resolveTlsa("record.test");
     check(tlsa[0].data[1] === 2, "resolver TLSA");
+    const pair = await resolver.resolveTlsa("pair.test");
+    check(pair.count === 2 && pair[0].data[0] === 42 && pair[1].data[0] === 77, "TLSA order");
     const txt = await resolver.resolveTxt("record.test");
     check(txt[0][0] === "one", "resolver TXT");
     return move(resolver);
