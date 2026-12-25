@@ -214,7 +214,7 @@ described overload has a literal encoding parameter.
 The portable entry `src/fs/streams.ts` checks UTF-8, orders the range
 and supplies default flags. Require a positive read high-water mark
 as specified in [section 4](../design.md#4-how-the-form-differs-from-node).
-A write mark of zero is valid. It passes each option separately to
+A write mark of zero is valid. It passes the path, flags and options to
 `src/fs/stream-open.ts`. There, apply JavaScript bounds from
 `src/fs/from-node.ts` and build the options for `stream-open.mjs`.
 The open starts on construction. Deliver its one failure to waiting
