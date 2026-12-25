@@ -26,8 +26,7 @@ function configure(options, settings, peerMaxConcurrentStreams) {
 }
 
 export function createServerNode(settings, peers) {
-    try { return nodeCreateServer(configure({}, settings, peers)); }
-    catch (error) { throw coded(error); }
+    return nodeCreateServer(configure({}, settings, peers));
 }
 
 export function createSecureServerNode(
@@ -58,10 +57,6 @@ export function connectNode(
 
 export function waitConnectSession(session) {
     return new Promise((resolve, reject) => {
-        if (session.errored) {
-            reject(coded(session.errored));
-            return;
-        }
         if (session.destroyed) {
             reject(premature());
             return;
@@ -92,11 +87,7 @@ export function waitConnectSession(session) {
             finish(coded(error));
         }
         function onClose() {
-            if (session.errored) {
-                finish(coded(session.errored));
-            } else {
-                finish(premature());
-            }
+            finish(premature());
         }
         session.on("connect", onConnect);
         session.on("remoteSettings", onRemoteSettings);

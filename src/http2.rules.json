@@ -1,5 +1,5 @@
 {
-    "createServerNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "createServerNode": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
     "createSecureServerNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {"escapes": "no"}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}, {}, {}]},
     "connectNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]},
     "waitConnectSession": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},

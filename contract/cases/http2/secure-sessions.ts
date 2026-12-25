@@ -38,6 +38,7 @@ async function serve(session: owned<ServerHttp2Session>): Task<void> {
 
 async function exchange(authority: string, certificate: string | null): Task<void> {
     let options = new ClientSessionOptions();
+    options.rejectUnauthorized = true;
     if (certificate !== null) {
         options.ca = certificate;
         options.servername = "localhost";
@@ -129,6 +130,11 @@ async function destroy(session: owned<ServerHttp2Session>): Task<void> {
 }
 
 export async function main(): Task<void> {
+    try { createSecureServer(new SecureServerOptions("bad", "bad")); throw new Error("malformed credentials"); }
+    catch (error) { if (!error.message.startsWith("ERR_OSSL_PEM_NO_START_LINE:")) throw move(error); }
+    const invalid = connect("invalid");
+    try { await move(invalid); throw new Error("malformed authority"); }
+    catch (error) { if (!error.message.startsWith("ERR_INVALID_URL:")) throw move(error); }
     await plain();
     await secure();
     const server = createServer(destroy);

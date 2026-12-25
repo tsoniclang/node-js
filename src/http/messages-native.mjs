@@ -241,11 +241,5 @@ export function destroyDuplex(socket) {
 }
 
 export function abortRequest(request) {
-    try {
-        if (request.destroyed !== true && request.aborted !== true) {
-            request.abort();
-        }
-    } catch (error) {
-        throw coded(error);
-    }
+    if (!request.destroyed && !request.aborted) request.abort();
 }

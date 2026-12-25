@@ -46,11 +46,7 @@ export function closeStreamWithCode(stream, code) {
 }
 
 export function setStreamTimeout(stream, milliseconds) {
-    try {
-        stream.setTimeout(milliseconds);
-    } catch (error) {
-        throw coded(error);
-    }
+    stream.setTimeout(milliseconds);
 }
 
 export function streamId(stream) {

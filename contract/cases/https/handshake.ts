@@ -4,6 +4,13 @@ import { stdout } from "node:process";
 import { readFileSync } from "node:fs";
 
 export async function main(): Task<void> {
+    try { createServer(new ServerOptions("bad", "bad")); throw new Error("malformed server"); }
+    catch (error) { if (!error.message.startsWith("ERR_OSSL_PEM_NO_START_LINE:")) throw move(error); }
+    let wrong = new RequestOptions("127.0.0.1", 1);
+    wrong.key = "bad";
+    wrong.cert = "bad";
+    try { get(wrong); throw new Error("malformed client"); }
+    catch (error) { if (!error.message.startsWith("ERR_OSSL_PEM_NO_START_LINE:")) throw move(error); }
     const cert = readFileSync("loopback.crt", "utf8");
     const key = readFileSync("loopback.key", "utf8");
     let config = new ServerOptions(key, cert);

@@ -187,7 +187,9 @@ function hexGroup(group: uint32): string {
     let text = "";
     while (value !== 0) {
         const digit = value & 15;
-        text = (string.fromCode(digit < 10 ? 48 + digit : 87 + digit) ?? "") + text;
+        const character = string.fromCode(digit < 10 ? 48 + digit : 87 + digit);
+        if (character === null) throw new Error("An IPv6 digit must be ASCII");
+        text = character + text;
         value = value >> 4;
     }
     return text;

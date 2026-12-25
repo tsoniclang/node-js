@@ -94,6 +94,10 @@ export async function main(): Task<void> {
             if (live === null) throw new Error("lost client");
             let fields = new Headers();
             fields.set("x-done", "finished");
+            let bad = new Headers();
+            bad.set(":path", "/");
+            try { live.value.sendTrailers(bad); throw new Error("pseudo-header in trailer"); }
+            catch (error) { if (!error.message.startsWith("ERR_HTTP2_INVALID_HEADER_VALUE:")) throw move(error); }
             live.value.sendTrailers(fields);
         }));
         await stream.value.write("ab");

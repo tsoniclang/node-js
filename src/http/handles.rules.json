@@ -61,7 +61,7 @@
     "createRequestNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, { "escapes": "no" }, { "escapes": "no" }, {}, {}, {}] },
     "requestUrlNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
     "destroyRequest": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
-    "abortRequest": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "abortRequest": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "emitRequestError": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] },
     "onRequestResponse": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
     "onRequestInformation": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },

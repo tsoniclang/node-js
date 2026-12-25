@@ -51,6 +51,10 @@ export async function main(): Task<void> {
     await move(last);
     if (!client.isDestroyed()) throw new Error("failed socket still active");
     client.resetAndDestroy();
+    options.localAddress = "bad";
+    await check(connect(options), "ERR_INVALID_IP_ADDRESS:");
+    await reconnect(client.connect(options), "ERR_INVALID_IP_ADDRESS:");
+    options.localAddress = null;
     options.autoSelectFamilyAttemptTimeout = 0;
     await check(connect(options), "ERR_OUT_OF_RANGE:");
     try { setDefaultAutoSelectFamilyAttemptTimeout(0); throw new Error("accepted zero"); }

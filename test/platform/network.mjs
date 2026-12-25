@@ -3,7 +3,15 @@ import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { createServer as createH2Server, connect as connectH2 } from "node:http2";
 import { createServer, Socket } from "node:net";
-import { TLSSocket } from "node:tls";
+import { TLSSocket, createServer as createTlsServer } from "node:tls";
+import { guardServer as guardTls, guardSecureConnections } from "../../src/tls.mjs";
+import { buildServerOptions } from "../../src/tls/context.mjs";
+import { guardConnections } from "../../src/net.mjs";
+import { guardServer as guardH2, guardSecureServer } from "../../src/http2.mjs";
+import { remoteSettings, onSessionGoaway, sendPing } from "../../src/http2/sessions.mjs";
+import {
+    additionalHeaders, closeStreamWithCode, respond, streamId, onStreamResponse
+} from "../../src/http2/streams.mjs";
 import { waitListening as waitDatagram, disconnectNative, peerFields, boundFields,
     sendNative, connectNative, closeSocket } from "../../src/dgram.mjs";
 import { onServerSessionError, onServerTimeout, waitConnectSession } from "../../src/http2.mjs";
@@ -186,7 +194,114 @@ try {
     await waitConnectSession(session);
     await Promise.all([closeSession(session), closeSession(session)]);
     assert(session.destroyed);
+    assert.deepEqual(remoteSettings(session), {
+        headerTableSize: null, enablePush: null, maxConcurrentStreams: null,
+        initialWindowSize: null, maxFrameSize: null, maxHeaderListSize: null
+    });
     await closeSession(session);
     await assert.rejects(waitConnectSession(session), premature);
     await closeServer(server);
+}
+
+{
+    const tcp = createServer();
+    guardConnections(tcp);
+    await listenServer(tcp, 0, "127.0.0.1");
+    const client = new Socket();
+    try {
+        client.connect(tcp.address().port, "127.0.0.1");
+        client.resume();
+        await once(client, "end");
+        assert.equal(client.bytesRead, 0);
+    } finally {
+        client.destroy();
+        await closeServer(tcp);
+    }
+}
+
+{
+    const secure = createTlsServer();
+    guardTls(secure);
+    guardSecureConnections(secure);
+    const accepted = new TLSSocket();
+    secure.emit("secureConnection", accepted);
+    assert(accepted.destroyed);
+    for (const guard of [guardTls, guardSecureServer]) {
+        const target = createTlsServer();
+        guard(target);
+        const rejected = new TLSSocket();
+        const errors = [];
+        target.on("error", error => errors.push(error.message));
+        target.emit("tlsClientError", failure, rejected);
+        assert(rejected.destroyed);
+        assert.deepEqual(errors, ["ECONNRESET: reset"]);
+    }
+    const options = buildServerOptions(
+        null, null, null, null, null, null, null, null, null, null, null, null,
+        null, null, null, name => {
+            if (name === "invalid") throw failure;
+            return null;
+        }, name => {
+            assert.equal(name, "");
+            return null;
+        }
+    );
+    let calls = 0;
+    options.SNICallback("default", (error, context) => {
+        assert.equal(error, null);
+        assert.equal(context, undefined);
+        calls++;
+    });
+    options.SNICallback("invalid", error => {
+        assert.equal(error.message, "ECONNRESET: reset");
+        calls++;
+    });
+    assert.equal(calls, 2);
+    assert.equal(options.ALPNCallback({ protocols: ["h2"] }), undefined);
+}
+
+{
+    const target = createH2Server();
+    guardH2(target);
+    await listenServer(target, 0, "127.0.0.1");
+    const session = connectH2("http://127.0.0.1:" + target.address().port);
+    guardSession(session);
+    try {
+        const pending = session.request({ ":path": "/unhandled" });
+        assert.equal(streamId(pending), 0);
+        pending.resume();
+        await once(pending, "close");
+        assert(pending.closed);
+        closeStreamWithCode(pending, 0);
+        target.once("stream", stream => {
+            respond(stream, [":status", "set-cookie"], [["200"], ["a=1", "b=2"]], false, null);
+            assert.throws(() => respond(stream, [], [], true, null), /^Error: ERR_HTTP2_HEADERS_SENT:/);
+            assert.throws(() => additionalHeaders(stream, [":status"], [["103"]]),
+                /^Error: ERR_HTTP2_HEADERS_AFTER_RESPOND:/);
+            stream.end();
+        });
+        const client = session.request({ ":path": "/" });
+        let cookies;
+        const unsubscribe = onStreamResponse(client, headers => {
+            cookies = headers.values[headers.names.indexOf("set-cookie")];
+        });
+        client.resume();
+        await once(client, "end");
+        unsubscribe();
+        assert.deepEqual(cookies, ["a=1", "b=2"]);
+        let reason;
+        const stop = onSessionGoaway(session, (code, last, data) => { reason = [code, last, data]; });
+        const bytes = Buffer.from([5, 6]);
+        session.emit("goaway", 0, 3, bytes);
+        bytes.fill(0);
+        stop();
+        assert.deepEqual(reason, [0, 3, Uint8Array.of(5, 6)]);
+        await assert.rejects(sendPing(session, Uint8Array.of(2)), /^Error: ERR_HTTP2_PING_LENGTH:/);
+        const closing = closeSession(session);
+        session.emit("error", failure);
+        await assert.rejects(closing, /^Error: ECONNRESET:/);
+    } finally {
+        session.destroy();
+        await closeServer(target);
+    }
 }

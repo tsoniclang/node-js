@@ -4,7 +4,7 @@
     "additionalHeaders": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}]},
     "sendTrailers": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}]},
     "closeStreamWithCode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
-    "setStreamTimeout": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "setStreamTimeout": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
     "streamId": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "streamClosed": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "streamDestroyed": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},

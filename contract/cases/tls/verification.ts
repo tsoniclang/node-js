@@ -19,6 +19,15 @@ export async function main(): Task<void> {
     try { await move(configured); }
     catch (error) { if (error.message.startsWith("ERR_SOCKET_BAD_PORT:")) rejected += 1; else throw move(error); }
     if (rejected !== 3) throw new Error("expected validation at await");
+    const malformed = new ServerOptions("bad", "bad");
+    try { server.setSecureContext(malformed); throw new Error("invalid replacement"); }
+    catch (error) { if (!error.message.startsWith("ERR_OSSL_PEM_NO_START_LINE:")) throw move(error); }
+    let wrong = new ConnectOptions("127.0.0.1", 1);
+    wrong.key = "bad";
+    wrong.cert = "bad";
+    const attempt = connect(wrong);
+    try { await move(attempt); throw new Error("malformed context"); }
+    catch (error) { if (!error.message.startsWith("ERR_OSSL_PEM_NO_START_LINE:")) throw move(error); }
     const replacement = new ServerOptions(key, cert);
     server.setSecureContext(replacement);
     const addr = await server.listen(0, "127.0.0.1");

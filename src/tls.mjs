@@ -99,19 +99,11 @@ export function setSecureContextNode(
 }
 
 export function setTicketKeysNode(server, keys) {
-    try {
-        server.setTicketKeys(Buffer.from(keys));
-    } catch (error) {
-        throw coded(error);
-    }
+    server.setTicketKeys(Buffer.from(keys));
 }
 
 export function getTicketKeysNode(server) {
-    try {
-        return new Uint8Array(server.getTicketKeys());
-    } catch (error) {
-        throw coded(error);
-    }
+    return new Uint8Array(server.getTicketKeys());
 }
 
 export function peerCertificate(socket) {

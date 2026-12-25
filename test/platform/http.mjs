@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { createServer, IncomingMessage, ServerResponse } from "node:http";
+import { createServer, IncomingMessage, ServerResponse, request as createRequest } from "node:http";
 import { Socket } from "node:net";
+import { abortRequest, emitServerError, writeEarlyHints } from "../../src/http/messages-native.mjs";
 import { guardResponse, guardServer, listenServer, writeHead } from "../../src/http/messages-native.mjs";
 import { onMessageAborted, onMessageError, onMessageTimeout, onResponseError, onResponseTimeout } from "../../src/http/events-native.mjs";
 import { sendText, finishedOutgoing, finishedMessage } from "../../src/http/stream-native.mjs";
@@ -72,4 +73,32 @@ socket.destroy();
     const joined = finishedMessage(input);
     input.destroy(failure);
     await assert.rejects(joined, /^Error: EADDRINUSE:/);
+}
+
+{
+    const target = createServer();
+    target.on("error", () => { throw new Error("listener failed"); });
+    emitServerError(target, failure);
+    await listenServer(target, 0, "127.0.0.1");
+    try {
+        const outgoing = createRequest({ host: "127.0.0.1", port: target.address().port });
+        let count = 0;
+        outgoing.on("abort", () => count++);
+        abortRequest(outgoing);
+        abortRequest(outgoing);
+        await new Promise(resolve => outgoing.once("close", resolve));
+        assert.equal(count, 1);
+        assert(outgoing.destroyed);
+    } finally {
+        target.close();
+    }
+}
+{
+    const link = new Socket();
+    const reply = new ServerResponse(new IncomingMessage(link));
+    assert.throws(() => writeEarlyHints(reply, ["link"], [["not valid"]]), /^Error: ERR_INVALID_ARG_VALUE:/);
+    const ending = sendText(reply, "tail", true);
+    reply.emit("close");
+    await assert.rejects(ending, /^Error: ERR_STREAM_PREMATURE_CLOSE:/);
+    link.destroy();
 }
