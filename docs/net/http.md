@@ -311,6 +311,9 @@ Failures in request, response, upgrade and timeout tasks reach their
 respective error listeners and close the affected transport. An idle
 connection checks the server timeout listener.
 
+The HTTP listen operation uses the shared `finishOnce` in
+`src/events/transport.mjs` for completion after listener removal.
+
 ### Files of http
 
 - `contract/cases/http/callbacks.out`, `contract/cases/http/callbacks.ts`

@@ -124,6 +124,11 @@ the lock. Only ordinary named events need a one-shot claim and removal.
 Closing the error subscription twice removes the listener once. The next
 error with no listener is thrown.
 
+The native transport adapter supplies `finishOnce` for a wait on several
+events. The first completion removes the listeners before resolving or
+rejecting. Further completions have no effect. The calling module owns
+the event list, success condition and error selection.
+
 ### Files of events
 
 - `contract/cases/events/dispatch.out`, `contract/cases/events/dispatch.ts`

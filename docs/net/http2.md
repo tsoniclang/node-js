@@ -280,6 +280,11 @@ Check rejection of a response pseudo-header on a request before opening
 a stream, client stream destruction, and delivery of a rejected session
 handler to the server error listener.
 
+The HTTP/2 session handshake uses the shared `finishOnce` in
+`src/events/transport.mjs` for completion after listener removal. The installed failure client checks that an HTTP/2
+stream reset before headers rejects the pending response. Native checks
+exercise server, session and stream timeouts and errors.
+
 ### Files of http2
 
 - `contract/cases/http2/cancel.out`, `contract/cases/http2/cancel.ts`

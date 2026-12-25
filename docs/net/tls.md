@@ -229,6 +229,9 @@ transfers ownership without exposing a platform object.
 The failure client checks rejected server and timeout tasks, error
 listeners on the appropriate owner and shutdown without a final payload.
 
+The TLS handshake uses the shared `finishOnce` in
+`src/events/transport.mjs` for completion after listener removal.
+
 ### Files of tls
 
 - `contract/cases/tls/failures.out`, `contract/cases/tls/failures.ts`

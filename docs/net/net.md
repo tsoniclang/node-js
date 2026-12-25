@@ -212,6 +212,9 @@ The callback client checks a timeout handler that fails on an idle
 loopback connection. The error reaches the socket listener and the
 connection is destroyed. Reconnect after close checks the connect event.
 
+Connect, listen, write and end use the shared `finishOnce` in
+`src/events/transport.mjs` for completion after listener removal.
+
 ### Files of net
 
 - `contract/cases/net/callbacks.out`, `contract/cases/net/callbacks.ts`
