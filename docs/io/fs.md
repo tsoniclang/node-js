@@ -212,11 +212,15 @@ described overload has a literal encoding parameter.
 **JavaScript implementation.** Directly described functions handle simple file operations. The internal file handle owns its descriptor, pending operations and final close. A pending open has one cancellation guard until the descriptor reaches its owner. The public synchronous functions delegate to the corresponding methods on FileHandle. The private from-node module owns the shared stat, file system and directory-entry conversions, and Node-specific mode, position and length bounds. Options owns text encoding and time validation. A native descriptor operation either throws at the call or invokes its callback once. The handle accounts for that completion once and performs the deferred close after the last completion. A cancelled open closes both a later descriptor and one already delivered to the guard. File streams use the shared Readable and Writable factories. They carry bytes even when utf8 is selected. A caller who disables automatic close owns the explicit close of the stream. No descriptor leaves the private module.
 
 The portable entry `src/fs/streams.ts` checks UTF-8, orders the range
-and supplies default flags. It passes each option separately to
+and supplies default flags. Require a positive read high-water mark
+as specified in [section 4](../design.md#4-how-the-form-differs-from-node).
+A write mark of zero is valid. It passes each option separately to
 `src/fs/stream-open.ts`. There, apply JavaScript bounds from
 `src/fs/from-node.ts` and build the options for `stream-open.mjs`.
 The open starts on construction. Deliver its one failure to waiting
-operations. A close before completion closes the late file. If
+read, write and end calls. A JavaScript error event settles the pending
+operation even if automatic close is disabled and a native callback
+could otherwise wait for explicit destruction. A close before completion closes the late file. If
 `autoClose` is false, the caller closes explicitly, including after
 an I/O failure. The installed streams client checks all three paths.
 

@@ -136,6 +136,7 @@ The import name of each public Node module determines its path.
 | any number of inputs (`join`, `resolve`) | one rest parameter `...parts: Slice<string>` | preserves zero, one and many arguments |
 | a value that is known only at run time (`EOL`, `argv`, `pid`, `platform`, `sep`) | a function: `EOL()`, `argv()` | a module of Tsonic runs nothing when it is loaded |
 | `exit` in a worker ends the worker only | `exit` ends the program and can only be called on the thread on which the program began. Elsewhere it fails with `ERR_WORKER_UNSUPPORTED_OPERATION`. | the same meaning on every platform |
+| `createReadStream` accepts `highWaterMark: 0` | A supplied file read mark is at least 1. Refuse zero with `ERR_OUT_OF_RANGE` before opening. | Node 26.13.1 can leave a read waiting indefinitely or end with no bytes from a nonempty file. A file write mark of zero remains valid. |
 | the size of a file as `number` | `int64`. On JavaScript a file larger than 9007199254740991 bytes fails with `ERR_OUT_OF_RANGE`. | Node has rounded a larger number before it gives it to us |
 | the first two entries of `argv()` | the program that runs the code and the code; on a platform without that difference both are the program | |
 | `process.env.NAME` | `env(name): string \| null` | |
