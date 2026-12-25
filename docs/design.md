@@ -308,8 +308,12 @@ from the checked client. Other declarations require client uses. The
 closed bodies establish reachability. Ordinary, limit and error cases
 still have to run.
 
-Run the installed `test/platform/numbers.ts` with `--platform` only on
-JavaScript. Keep JavaScript-specific limits on file positions, modes,
+Run the provider's installed `test/platform/numbers.ts` with `--platform`.
+The same option runs two generated supplementary suffix comparisons in
+`test/support/paths.mjs`. On both path syntaxes JavaScript uses Node's
+UTF-16 control and Mojo applies its UTF-8 length rule. The shared path
+clients still cover all paths and all suffixes with common units. Each
+platform case must pass, without a pending list. Keep JavaScript-specific limits on file positions, modes,
 random and derived lengths, and the Node overflow warning on that side.
 Require its output and warning checks separately. No platform-only
 client receives common declaration credit.

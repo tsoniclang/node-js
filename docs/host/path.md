@@ -114,6 +114,10 @@ glob matches and misses, namespaced paths, both variadic operations,
 later absolute parts, equal relative paths and empty inputs. Check delimiters,
 separators, absolute paths, drive roots and parsed parts under both rule sets
 on every host. Import must have no side effects.
+Run the suffixes containing a supplementary character against every
+generated path in both platform suites. Node compares the suffix length
+in UTF-16 units. A native provider using bytes can have a different
+answer, for example `basename("///", "a😀")`.
 
 ### Files of path
 
