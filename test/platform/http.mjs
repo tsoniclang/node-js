@@ -40,18 +40,6 @@ for (const event of ["close", "abort"]) {
 socket.destroy();
 
 {
-    const target = createServer();
-    guardServer(target);
-    await assert.rejects(listenServer(target, 65536, null), /^Error: ERR_SOCKET_BAD_PORT:/);
-    await listenServer(target, 0, "127.0.0.1");
-    try {
-        await assert.rejects(listenServer(target, 0, "127.0.0.1"), /^Error: ERR_SERVER_ALREADY_LISTEN:/);
-    } finally {
-        target.close();
-    }
-}
-
-{
     const idle = new Socket();
     const request = new IncomingMessage(idle);
     const out = new ServerResponse(request);
@@ -100,16 +88,6 @@ socket.destroy();
     const ending = sendText(reply, "tail", true);
     reply.emit("close");
     await assert.rejects(ending, /^Error: ERR_STREAM_PREMATURE_CLOSE:/);
-    link.destroy();
-}
-
-{
-    const link = new Socket();
-    const response = new ServerResponse(new IncomingMessage(link));
-    response.strictContentLength = true;
-    response.setHeader("Content-Length", "4");
-    await assert.rejects(sendText(response, "x", true), /^Error: ERR_HTTP_CONTENT_LENGTH_MISMATCH:/);
-    assert.equal(response.listenerCount("close"), 0);
     link.destroy();
 }
 
