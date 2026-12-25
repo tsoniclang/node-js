@@ -155,6 +155,11 @@ The handle inputs of factory-created classes belong to the private module
 `src/worker_threads/native.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
+Check an invalid worker path, posting after exit, effective limits after
+exit, returned byte data and port transfer to the parent. A native test
+sends unsupported payloads followed by supported ones on each transport
+and closes a port or channel during delivery to a second listener.
+
 ### Files of worker_threads
 
 - `contract/cases/worker_threads/broadcast.out`, `contract/cases/worker_threads/broadcast.ts`

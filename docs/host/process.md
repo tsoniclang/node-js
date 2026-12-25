@@ -230,7 +230,7 @@ preserves the platform error code, including EINVAL. Nothing runs at import.
 - The shared `isKnownSignal` predicate in `process/values.ts` validates text in the fixed list (`SIGINT`, `SIGTERM`, `SIGKILL`, `SIGHUP`, `SIGQUIT`, `SIGUSR1`, `SIGUSR2`, `SIGBREAK`, `SIGWINCH`, `SIGSTOP`, `SIGCONT`). Any other text fails with `ERR_INVALID_ARG_VALUE`. A platform that does not support the named signal fails with `ERR_UNKNOWN_SIGNAL`.
 - Calling `exit` outside the first thread fails with `ERR_WORKER_UNSUPPORTED_OPERATION`. On the first thread it terminates the program and never returns. `setExitCode(null)` clears the value; `exitCode()` reads it.
 - `hrtime()` returns nanoseconds as `int64` from an arbitrary monotonic origin; the value fits `int64` for a process lifetime and is not truncated. `memoryUsage()` values are bytes as `int64`; `cpuUsage()` values are microseconds as `int64`; `cpuUsage(previous)` subtracts the previous snapshot as Node does. A value beyond the `int64` checked range fails with `ERR_OUT_OF_RANGE`.
-- `versions()` is a copied `Map`; changing it does not change the process. `environment()` returns the live environment through `ProcessEnv`: `get` returns `null` when absent, `has` checks presence including an empty value, `set` stores text, `unset` removes it, and `names()` returns a copied key list. Keys and values are text; NUL in either fails with `ERR_INVALID_ARG_VALUE`. `env(name)` reads the same live environment.
+- `versions()` is a copied `Map`; changing it does not change the process. `environment()` returns the live environment through `ProcessEnv`: `get` returns `null` when absent, `has` checks presence including an empty value, `set` stores text, `unset` removes it, and `names()` returns a copied key list. Keys and values are text. NUL in either fails with `ERR_INVALID_ARG_VALUE` because Node truncates at NUL and can access a different variable or store a different value. `env(name)` reads the same live environment.
 - Event registration returns `EventSubscription`; `close()` removes only the registered listener and is idempotent; `isClosed()` reports it. `onSignal` accepts the same fixed signal list. There is no shared emitter object, no string event dispatch and no `Unknown[]` argument. Listeners are `owned` callbacks that run on the program thread and are not called after their subscription is closed. `onUncaughtException` installs a listener and delivers the error message and code; Node's process behavior when no listener is installed is unchanged.
 - `umask()` reads the current mask and `umask(mask)` sets it, returning the previous mask as Node does. On Windows the result or error is Node's; no wrapper-invented `ENOSYS` is promised.
 - Errors are `Error` values whose message starts with the Node or platform code (`ENOENT`, `EACCES`, `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`, `ERR_OUT_OF_RANGE`, `ERR_WORKER_UNSUPPORTED_OPERATION`, `ERR_UNKNOWN_SIGNAL`, `ERR_INVALID_STATE`, `ERR_TTY_INIT_FAILED`, `ENOTTY`). No message text is parsed to build codes.
@@ -278,8 +278,15 @@ The handle inputs of factory-created classes belong to the private module
 `src/process/native.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
-The JavaScript implementation calls the Node 26 memory and thread CPU
-queries directly. A single availability check for POSIX credentials rejects
+The JavaScript implementation takes the exit status, process title,
+release name, terminal flags, memory queries and exit events directly
+from Node. Typed writes of the exit status accept an int32 or undefined.
+The stream wrapper checks for a terminal before changing raw mode.
+Terminal dimensions are nullable and converted once in the wrapper.
+The CPU queries with a previous snapshot can fail. Both adapters preserve
+the Node code, including `ERR_INVALID_ARG_VALUE` for a negative field.
+Check both CPU errors, a final incomplete UTF-8 sequence, API errors
+on a pipe, stderr listeners and direct exit with an explicit code. A single availability check for POSIX credentials rejects
 an absent operation with `ERR_UNSUPPORTED_OPERATION`. A present operation
 retains its own failure. In a Node worker the setters are present and
 report `ERR_WORKER_UNSUPPORTED_OPERATION`.
@@ -291,8 +298,10 @@ test targets only the client itself.
 
 - `contract/cases/process/env.out`, `contract/cases/process/env.ts`
 - `contract/cases/process/handles.out`, `contract/cases/process/handles.ts`
+- `contract/cases/process/pipes.out`, `contract/cases/process/pipes.ts`
 - `contract/cases/process/snapshots.out`, `contract/cases/process/snapshots.ts`
 - `contract/cases/process/values.out`, `contract/cases/process/values.ts`
+- `contract/cases/process/variables.out`, `contract/cases/process/variables.ts`
 - `contract/cases/process/warnings.out`, `contract/cases/process/warnings.ts`, `contract/cases/process/warnings.warnings`
 - `src/process.mjs`, `src/process.rules.json`, `src/process.ts`
 - `src/process/environment.ts`

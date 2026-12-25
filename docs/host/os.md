@@ -86,7 +86,7 @@ export function constants(): OsConstants;
 
 - All functions read the live platform when called. Nothing is cached at import. `EOL` and `constants` are functions for the same reason.
 - `cpus` returns a copy per call; the order is that of the platform. `times*` are milliseconds as `float64`. `speedMhz` is the platform's reported speed, `0` when unknown; a value beyond `uint32` (`4294967295`) fails with `ERR_OUT_OF_RANGE` instead of clamping or wrapping.
-- `networkInterfaces` flattens the platform map into `NetworkInterface` values sorted by name; each `addresses` list preserves platform order. IPv6 `scopeId` is `uint32` or `null` when absent. `family` is `"IPv4"` or `"IPv6"`.
+- `networkInterfaces` flattens the platform map into `NetworkInterface` values sorted by name; each `addresses` list preserves platform order. Iterate the addresses of each own key of a single Node snapshot. Check a priority write by setting the test process to its current priority. IPv6 `scopeId` is `uint32` or `null` when absent. `family` is `"IPv4"` or `"IPv6"`.
 - `totalmem`/`freemem` are bytes as `int64`. A platform value beyond `9007199254740991` fails with `ERR_OUT_OF_RANGE`, never rounded silently.
 - `loadavg` differs by platform: Windows always has `[0,0,0]`. Always exactly three entries.
 - `endianness()` is `"BE"` or `"LE"`. `devNull()` is the platform null device path. `userInfo()` returns `shell: null` when the platform has no shell field; `uid`/`gid` are `-1` on platforms without numeric identities (Windows), matching Node's values where present.
