@@ -27,10 +27,15 @@ export function stringMaxLength(): uint32;
 
 Buffer is a namespace of static operations on ordinary bytes. It has no
 instances. All arrays returned belong to the caller. Synchronous inputs
-are lent only for the call. Use the complete case-insensitive encoding list
-and aliases from [StringDecoder](string_decoder.md). Reject an unknown
-encoding with ERR_UNKNOWN_ENCODING. Transcoding follows the native pairs
-for ASCII, UTF-8, UTF-16LE and Latin-1. An unsupported pair fails. Compare
+are lent only for the call. `Buffer.from` recognizes the case-insensitive
+encodings and aliases from [StringDecoder](string_decoder.md), with empty
+text selecting UTF-8. An unknown name gives ERR_UNKNOWN_ENCODING.
+`byteLength` uses UTF-8 for an unknown name. `transcode` follows Node for
+both names and bytes. Empty input gives empty output even for unrecognized
+names. Nonempty input uses ASCII, UTF-8, UTF-16LE and Latin-1 and their
+aliases. Prefix the native ICU message with its code, including
+U_ILLEGAL_ARGUMENT_ERROR for a non-text encoding or unknown name and
+U_INVALID_CHAR_FOUND for malformed input. Compare
 in byte order and report -1, 0 or 1. Concat preserves order. Allocation
 defaults to zero fill. The allocation limit follows the representable count
 and the host. Out-of-range sizes fail with ERR_OUT_OF_RANGE. Uninitialized
@@ -40,11 +45,17 @@ memory and the host Buffer prototype have no Tsonic value-level contract.
 
 The Tsonic module owns allocation, comparison, copying, concatenation and
 encoding validation. The native file adapts the platform codecs, predicates
-and constants. The same encoding names cover all supported operations.
+and constants. Byte length and transcoding take the original names.
 The caller owns every returned byte array.
 
 ### Cases
 
 Cover each encoding and alias, malformed hex, base64 and UTF-8, valid and
-invalid transcodes, empty concat, a slice offset, ordering, allocation and
+invalid transcodes, empty concat, a slice offset, ordering by differing bytes and prefixes, allocation and
 independence after input mutation.
+
+### Files of buffer
+
+- `contract/cases/buffer/bytes.out`, `contract/cases/buffer/bytes.ts`
+- `src/buffer.mjs`, `src/buffer.rules.json`, `src/buffer.ts`
+- `src/buffer/encoding.ts`

@@ -1,5 +1,5 @@
-import type { EnvironmentEntry } from "../internal/environment";
-import type { NativeStream } from "../internal/stream";
+import type { EnvironmentEntry } from "../process/environment";
+import type { NativeStream } from "../stream/platform";
 
 export declare class WorkerHandle implements ImplicitlyCopyable {
 }

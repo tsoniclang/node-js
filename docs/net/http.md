@@ -200,8 +200,10 @@ Imports used in signatures, not owned here: `EventSubscription` from `node:event
 Agent reuses connections under the configured limits. Each Agent
 constructor initializes the whole object; the no-argument constructor starts
 with null option fields. Scheduling is fifo or
-lifo. An invalid scheduling word fails with ERR_INVALID_ARG_VALUE. A socket
-limit below one fails with ERR_OUT_OF_RANGE. Destroy releases idle and active
+lifo. An invalid scheduling word fails with ERR_INVALID_ARG_VALUE. Node uses the defaults for
+`maxSockets` and `maxFreeSockets` when they are zero. A zero
+`maxTotalSockets` fails with ERR_OUT_OF_RANGE. Both HTTP and HTTPS pass
+non-null options to the platform agent for validation. Destroy releases idle and active
 sockets. A request using the global agent borrows the shared pool. STATUS_CODES
 returns an independent map and METHODS returns an independent array of
 uppercase method names. All timeout and delay fields and arguments in this
@@ -248,7 +250,7 @@ A synchronous operation throws at the call. A task delivers validation failures 
 
 Product paths: `src/http.ts`, `src/http.mjs`, `src/http.rules.json`.
 
-Installed clients under `contract/cases/net/` include `http-failure.ts`, `http-get.ts`, `http-options.ts`, `http-post.ts`, `http-trailers.ts`.
+Installed clients under `contract/cases/http/` include `failure.ts`, `get.ts`, `options.ts`, `post.ts`, `trailers.ts`.
 
 The following scenarios are test requirements.
 
@@ -285,23 +287,113 @@ The following scenarios are test requirements.
 Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Raw Node handles stay private fields of the wrapper classes.
 
 The native Agent and its plain options value are described in `src/http.ts`
-and `src/http.rules.json`. The HTTP operations use `src/internal/http-handles.ts`
+and `src/http.rules.json`. The HTTP operations use `src/http/handles.ts`
 and its matching rules. The JavaScript module imports its adapters from
 `src/http/`. A single incoming handle shares a `StreamReader` and an incremental
 `StringDecoder` across response consumers. Each outgoing operation passes
 the original payload directly to the Node write or end method. Canceled
 response waits remove their registration in a finally block. Asynchronous
-handlers use the same `internal/transport` observer as TCP and UDP.
+handlers use the same `events/transport` observer as TCP and UDP.
 
 - `server(options fields...): native http.Server` and `request(options fields...): native http.ClientRequest` build Node plain option objects that existing descriptions cannot pass as values ("plain data that is not copied"), and call `http.createServer`/`http.request`. `get` reuses `request`.
 - `setOutgoingHeader(nativeMessage, name, values: string[])`, `writeHead(nativeResponse, statusCode, names: string[], values: string[][])`, `writeEarlyHints(nativeResponse, names: string[], values: string[][])` and `addTrailers(nativeMessage, names: string[], values: string[][])` set typed header values onto Node messages whose declared value type is the union `string | number | string[]` and whose record type is dynamic. `writeContinue`, `flushHeaders`, `setNoDelay` and `setSocketKeepAlive` call the described Node methods directly; no new native helper is needed for them.
 - `headerNames(nativeMessage, trailers: boolean): string[]`, `headerValues(nativeMessage, trailers: boolean, name: string): string[]` read Node's dynamic incoming header/trailer records.
 - Typed event attachment helpers, one per exposed event, taking the native object and a void-returning sink and returning a remover `() => void`: `onRequest`, `onCheckContinue`, `onCheckExpectation`, `onUpgrade`, `onConnect`, `onClientError`, `onServerError`, `onListening`, `onServerTimeout`, `onServerClose`, `onMessageAborted`, `onMessageTimeout`, `onMessageError`, `onMessageClose`, `onResponseFinish`, `onResponseTimeout`, `onResponseError`, `onResponseClose`, `onRequestResponse`, `onRequestInformation`, `onRequestUpgrade`, `onRequestTimeout`, `onRequestAbort`, `onRequestError`, `onRequestClose`. Node's event listener arguments are one `Unknown[]`; each helper attaches a fixed event name with the fixed argument shape. The wrapper starts and observes the returned `Task`; the native sink returns `void`.
-- Each helper has a `http-handles.rules.json` entry with fixed inputs, `thread: "program"`, `requires: "nothing"`, `fails` true only where the underlying Node call can throw synchronously, and reentry according to actual listener invocation. No caching, policy, timers, state or second implementation of HTTP behavior.
+- Each helper has a `src/http/handles.rules.json` entry with fixed inputs, `thread: "program"`, `requires: "nothing"`, `fails` true only where the underlying Node call can throw synchronously, and reentry according to actual listener invocation. No caching, policy, timers, state or second implementation of HTTP behavior.
 
 
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/internal/http-handles.ts`. Only this package can name them. The constructor
+`src/http/handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
+
+The callback client checks deregistration before response delivery.
+Failures in request, response, upgrade and timeout tasks reach their
+respective error listeners and close the affected transport. An idle
+connection checks the server timeout listener.
+
+The HTTP listen operation uses the shared `finishOnce` in
+`src/events/transport.mjs` for completion after listener removal.
+
+A server uses the shared `node:net` address snapshot. Node supplies
+numeric status codes, timeout values and HTTP versions directly.
+Incoming header names and their arrays of values come from the same
+distinct header or trailer record. Tests check an explicit Host header,
+protocol, path, timeout values, server options and pool limits.
+
+The HTTP listener shares `listenServer` and `closeServer` with TCP.
+The platform supplies a typed information event with status and headers,
+and supplies a Buffer for the head on connect and upgrade. Header arrays
+are copied and numeric values become text. Server timeout fields and
+status assignment use the typed properties of Node. Outgoing header
+operations check token, value and send state before native access.
+On request close store the error if there is no response or earlier
+failure. A response waiter sees that failure or the saved response.
+Only the first response is delivered. Late registrations on a closed
+request do not start. A call of a handler may throw before producing its
+task. Report both that failure and a failed task through the owner.
+
+Test empty, invalid and repeated fields, the tab and Latin-1 value
+ranges, late header mutation, response waiter cancellation, late and
+removed handlers, early hints, duplicate listen, invalid request and
+server options and failure before and after a task is created.
+
+The installed request-errors client checks the Node 26.13.1 codes for
+inconsistent header and request timeouts, a malformed URL, an HTTPS URL
+and a path containing a space. The native HTTP check verifies header
+arrays, invalid early hints, repeated abort and late stream completion.
+Node aborts a live client request by scheduling the event and destroying
+the stream. The abort operation has no input to validate and does not
+call the abort listener on this stack. Errors raised by user error
+listeners stop at the handler boundary.
+
+The tail client reads bytes 61 E2 in hexadecimal until EOF. It checks
+that the decoder emits `a` and one replacement character and a second
+read at EOF returns null. Subscribing after a failed request never
+delivers a response. Trailer names and values have passed HTTP validation
+when Node receives the snapshot, so adding them cannot fail validation.
+
+A Node request reports a response before close or a failure without a
+response. On early exit from the byte sequence an incomplete response
+is aborted. Check the first byte and the aborted state. The native
+write test also checks a strict content length mismatch and a close
+after the bytes have drained. Node 26.13.1 sets writableFinished, calls
+the end callback and only then emits finish. The callback removes the
+close listener. A close reaching that listener before completion is
+therefore an error.
+
+### Files of http
+
+- `contract/cases/http/break.out`, `contract/cases/http/break.ts`
+- `contract/cases/http/tail.out`, `contract/cases/http/tail.ts`
+- `contract/cases/http/request-errors.out`, `contract/cases/http/request-errors.ts`
+- `contract/cases/http/fields.out`, `contract/cases/http/fields.ts`
+- `contract/cases/http/delivery.out`, `contract/cases/http/delivery.ts`
+- `contract/cases/http/request-options.out`, `contract/cases/http/request-options.ts`
+- `contract/cases/http/callbacks.out`, `contract/cases/http/callbacks.ts`
+- `contract/cases/http/client.out`, `contract/cases/http/client.ts`
+- `contract/cases/http/failure.out`, `contract/cases/http/failure.ts`
+- `contract/cases/http/get.out`, `contract/cases/http/get.ts`
+- `contract/cases/http/header-values.out`, `contract/cases/http/header-values.ts`
+- `contract/cases/http/options.out`, `contract/cases/http/options.ts`
+- `contract/cases/http/post.out`, `contract/cases/http/post.ts`
+- `contract/cases/http/server.out`, `contract/cases/http/server.ts`
+- `contract/cases/http/settings.out`, `contract/cases/http/settings.ts`
+- `contract/cases/http/trailers.out`, `contract/cases/http/trailers.ts`
+- `src/http.mjs`, `src/http.rules.json`, `src/http.ts`
+- `src/http/agent-native.mjs`
+- `src/http/base-native.mjs`
+- `src/http/client.ts`
+- `src/http/events-native.mjs`
+- `src/http/handles.mjs`, `src/http/handles.rules.json`, `src/http/handles.ts`
+- `src/http/headers.ts`
+- `src/http/incoming.ts`
+- `src/http/messages-native.mjs`
+- `src/http/options.ts`
+- `src/http/outgoing.ts`
+- `src/http/response.ts`
+- `src/http/server.ts`
+- `src/http/state.ts`
+- `src/http/stream-native.mjs`
+- `src/http/upgrade.ts`

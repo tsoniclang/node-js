@@ -12,6 +12,7 @@ export async function main(): Task<void> {
     options.prompt = "first> ";
     options.terminal = true;
     options.tabSize = 4;
+    options.crlfDelay = 4294967295;
     const rl = createInterface(move(options));
     if (rl.getPrompt() !== "first> ") throw new Error("custom prompt");
     rl.setPrompt("second> ");

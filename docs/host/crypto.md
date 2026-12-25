@@ -4,8 +4,8 @@ Product tree:
 
     src/crypto.ts        public node:crypto
     src/crypto.mjs, src/crypto.rules.json
-    src/internal/crypto-handles.ts, src/internal/crypto-handles.rules.json
-    src/internal/encoding.ts
+    src/crypto/handles.ts, src/crypto/handles.rules.json
+    src/buffer/encoding.ts
     docs/host/crypto.md
 
 Use the bare crypto library and the host provider. The private native file src/crypto.mjs with src/crypto.rules.json covers missing overloads. Native asynchronous calls return Promises.
@@ -140,9 +140,13 @@ export function getCiphers(): string[];
 ### Values and failures
 
 Use standard host library operations. Both `hash` overloads produce
-lowercase hex. The hash names are `md5`, `sha1`, `sha256`, `sha384`,
-`sha512`, `sha3-224`, `sha3-256`, `sha3-384` and `sha3-512`, subject
-to provider availability. Other names fail with `ERR_INVALID_ARG_VALUE`.
+lowercase hex. Each target must implement `md5`, `sha1`, `sha256`, `sha384`,
+`sha512`, `sha3-224`, `sha3-256`, `sha3-384` and `sha3-512`. The JavaScript
+library passes the requested name unchanged to Node, including aliases
+and provider-specific names. Programs for multiple targets cannot depend
+on additional names. An unsupported digest yields
+`ERR_CRYPTO_INVALID_DIGEST`, including in the two hash operations for
+which Node supplies only a message.
 Hash and cipher state changes through the mutable receiver. Update consumes
 the current input during the call. A final result closes that state. A
 second hash digest fails with ERR_CRYPTO_HASH_FINALIZED. A second HMAC
@@ -150,7 +154,12 @@ digest is empty as in Node. Never copy a
 cipher or HMAC state through an operation the provider lacks.
 
 Key generation accepts rsa, ec, ed25519 and x25519, with modulusLength for
-RSA and namedCurve for EC. Import operations return handles. The host
+RSA and namedCurve for EC. These four key families define the portable
+form. Other families can need provider-specific parameters absent from
+`KeyPairOptions`. Both output encodings select PEM, so Node returns text.
+Metadata comes directly from the provider's opaque key object. Map an
+absent optional field to null. Node copies the bytes supplied to
+`createSecretKey` during the call. Import operations return handles. The host
 diffieHellman operation on compatible key objects supplies key agreement.
 Use the one-shot provider sign and verify operations with a nullable
 algorithm for keys that specify their own algorithm. A signature mismatch
@@ -159,10 +168,10 @@ Validate lengths before allocation. A synchronous input is never retained.
 Async inputs are owned through completion. A native callback failure
 rejects its Promise. Closing the waiter never reuses the input storage.
 
-The handle declarations and KeyInput are in private src/internal/crypto-handles.ts.
+The handle declarations and KeyInput are in private src/crypto/handles.ts.
 Only the module can supply a KeyInput destination to the library method
 supply. No operation returns the platform key handle to the caller.
-Buffer and crypto share the encoding names in src/internal/encoding.ts.
+Buffer and crypto share the encoding names in src/buffer/encoding.ts.
 No raw pointer, OpenSSL engine configuration or process-wide provider
 mutation belongs in a portable key interface. Byte and text encodings use
 typed overloads. Only Hash offers a state copy when the provider supports it.
@@ -170,7 +179,40 @@ typed overloads. Only Hash offers a state copy when the provider supports it.
 ### Cases
 
 The installed clients are in `contract/cases/crypto/`. Compare digest, streaming and one-shot results with host-library controls,
-including SHA-3 and unsupported names. Exercise round trips with freshly
+including SHA-3, aliases, provider extensions advertised by `getHashes`
+and unsupported names. Check errors for invalid constructor arguments,
+closed states, typed key operations, asynchronous requests and lengths. Exercise round trips with freshly
 generated test keys, agreement of the two endpoints, RFC HKDF vectors,
 authentication failure, signature mismatch, repeated finalization, invalid
 lengths, partial random fills, async ownership and errors. Never print keys.
+
+Check both validation before submitting a key generation request and
+the asynchronous provider error for an RSA modulus of one bit.
+
+For both Sign and Verify, an odd-length hex string passed to update
+fails with ERR_INVALID_ARG_VALUE. Updating with bytes after sign or
+verify has completed fails with ERR_CRYPTO_INVALID_STATE.
+
+The provider rejects SHAKE128 in a PBKDF2 request at completion.
+Check ERR_OSSL_XOF_DIGESTS_NOT_ALLOWED at await on Node 26.13.1.
+
+### Files of crypto
+
+- `contract/cases/crypto/derive.out`, `contract/cases/crypto/derive.ts`
+- `contract/cases/crypto/digests.out`, `contract/cases/crypto/digests.ts`
+- `contract/cases/crypto/failures.out`, `contract/cases/crypto/failures.ts`
+- `contract/cases/crypto/incremental.out`, `contract/cases/crypto/incremental.ts`
+- `contract/cases/crypto/md5-abc.out`, `contract/cases/crypto/md5-abc.ts`
+- `contract/cases/crypto/md5-empty.out`, `contract/cases/crypto/md5-empty.ts`
+- `contract/cases/crypto/operations.out`, `contract/cases/crypto/operations.ts`
+- `contract/cases/crypto/random-too-many.out`, `contract/cases/crypto/random-too-many.ts`
+- `contract/cases/crypto/random.out`, `contract/cases/crypto/random.ts`
+- `contract/cases/crypto/roundtrip.out`, `contract/cases/crypto/roundtrip.ts`
+- `contract/cases/crypto/sha256/abc.out`, `contract/cases/crypto/sha256/abc.ts`
+- `contract/cases/crypto/sha256/bytes.out`, `contract/cases/crypto/sha256/bytes.ts`
+- `contract/cases/crypto/sha256/empty.out`, `contract/cases/crypto/sha256/empty.ts`
+- `contract/cases/crypto/signature.out`, `contract/cases/crypto/signature.ts`
+- `contract/cases/crypto/state.out`, `contract/cases/crypto/state.ts`
+- `contract/cases/crypto/wrong-algorithm.out`, `contract/cases/crypto/wrong-algorithm.ts`
+- `src/crypto.mjs`, `src/crypto.rules.json`, `src/crypto.ts`
+- `src/crypto/handles.rules.json`, `src/crypto/handles.ts`

@@ -1,6 +1,7 @@
 # @tsonic/node-js
 
 This package provides the `node:` modules for [Tsonic](https://github.com/tsoniclang/tsonic) programs that run on Node.js.
+This package requires Node.js 26.13.1 or later.
 
 ## Read a file
 

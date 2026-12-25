@@ -1,8 +1,4 @@
-import { coded } from "./internal/transport.mjs";
-
-function dimension(value) {
-    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
-}
+import { coded, subscribe } from "./events/transport.mjs";
 
 function messageOf(value) {
     if (value instanceof Error) {
@@ -22,19 +18,11 @@ export function readEnvironment(name) {
 }
 
 export function writeOut(text) {
-    try {
-        process.stdout.write(text);
-    } catch (error) {
-        throw coded(error);
-    }
+    process.stdout.write(text);
 }
 
 export function writeError(text) {
-    try {
-        process.stderr.write(text);
-    } catch (error) {
-        throw coded(error);
-    }
+    process.stderr.write(text);
 }
 
 export function environmentNames() {
@@ -58,27 +46,15 @@ export function removeEnvironment(name) {
 }
 
 export function onExitNative(listener) {
-    const handler = code => {
-        listener(typeof code === "number" ? code : 0);
-    };
-    process.on("exit", handler);
-    return () => {
-        process.removeListener("exit", handler);
-    };
+    return subscribe(process, "exit", listener);
 }
 
 export function onBeforeExitNative(listener) {
-    const handler = code => {
-        listener(typeof code === "number" ? code : 0);
-    };
-    process.on("beforeExit", handler);
-    return () => {
-        process.removeListener("beforeExit", handler);
-    };
+    return subscribe(process, "beforeExit", listener);
 }
 
 export function onUncaughtNative(listener) {
-    const handler = (error, origin) => {
+    const handler = error => {
         const message = messageOf(error);
         const code = error !== null && typeof error === "object" && typeof error.code === "string"
             ? error.code
@@ -116,46 +92,31 @@ export function onSignalNative(signal, listener) {
 }
 
 export function stdoutIsTTY() {
-    const stream = process.stdout;
-    return stream !== null && typeof stream === "object" && stream.isTTY === true;
+    return process.stdout.isTTY === true;
 }
 
 export function stderrIsTTY() {
-    const stream = process.stderr;
-    return stream !== null && typeof stream === "object" && stream.isTTY === true;
+    return process.stderr.isTTY === true;
 }
 
 export function stdoutColumns() {
-    const stream = process.stdout;
-    return stream !== null && typeof stream === "object" && stream.isTTY === true
-        ? dimension(stream.columns)
-        : null;
+    return process.stdout.columns ?? null;
 }
 
 export function stdoutRows() {
-    const stream = process.stdout;
-    return stream !== null && typeof stream === "object" && stream.isTTY === true
-        ? dimension(stream.rows)
-        : null;
+    return process.stdout.rows ?? null;
 }
 
 export function stderrColumns() {
-    const stream = process.stderr;
-    return stream !== null && typeof stream === "object" && stream.isTTY === true
-        ? dimension(stream.columns)
-        : null;
+    return process.stderr.columns ?? null;
 }
 
 export function stderrRows() {
-    const stream = process.stderr;
-    return stream !== null && typeof stream === "object" && stream.isTTY === true
-        ? dimension(stream.rows)
-        : null;
+    return process.stderr.rows ?? null;
 }
 
 export function stdinIsTTY() {
-    const stream = process.stdin;
-    return stream !== null && typeof stream === "object" && stream.isTTY === true;
+    return process.stdin.isTTY === true;
 }
 
 export function onOutputResize(isError, listener) {
@@ -170,29 +131,25 @@ export function onOutputResize(isError, listener) {
 }
 
 export function emitWarningNative(warning, isError, type, code, detail) {
-    try {
-        const value = isError ? new Error(warning) : warning;
-        const options = {};
-        let hasOptions = false;
-        if (type !== null) {
-            options.type = type;
-            hasOptions = true;
-        }
-        if (code !== null) {
-            options.code = code;
-            hasOptions = true;
-        }
-        if (detail !== null) {
-            options.detail = detail;
-            hasOptions = true;
-        }
-        if (hasOptions) {
-            process.emitWarning(value, options);
-        } else {
-            process.emitWarning(value);
-        }
-    } catch (error) {
-        throw coded(error);
+    const value = isError ? new Error(warning) : warning;
+    const options = {};
+    let hasOptions = false;
+    if (type !== null) {
+        options.type = type;
+        hasOptions = true;
+    }
+    if (code !== null) {
+        options.code = code;
+        hasOptions = true;
+    }
+    if (detail !== null) {
+        options.detail = detail;
+        hasOptions = true;
+    }
+    if (hasOptions) {
+        process.emitWarning(value, options);
+    } else {
+        process.emitWarning(value);
     }
 }
 

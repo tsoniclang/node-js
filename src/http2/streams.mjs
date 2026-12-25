@@ -1,4 +1,4 @@
-import { coded, subscribe } from "../internal/transport.mjs";
+import { coded, subscribe } from "../events/transport.mjs";
 import { headerObject, headersToArrays } from "../http/base-native.mjs";
 export { finishedSocket as finishedStream } from "../net.mjs";
 
@@ -36,26 +36,15 @@ export function http2Stream(stream) {
 }
 
 export function closeStreamWithCode(stream, code) {
-    try {
-        if (stream !== null && stream !== undefined && stream.destroyed !== true && stream.closed !== true) {
-            stream.close(code);
-        }
-    } catch (error) {
-        throw coded(error);
-    }
+    if (!stream.closed && !stream.destroyed) stream.close(code);
 }
 
 export function setStreamTimeout(stream, milliseconds) {
-    try {
-        stream.setTimeout(milliseconds);
-    } catch (error) {
-        throw coded(error);
-    }
+    stream.setTimeout(milliseconds);
 }
 
 export function streamId(stream) {
-    const value = stream.id;
-    return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 4294967295 ? value : 0;
+    return stream.id ?? 0;
 }
 
 export function streamClosed(stream) { return stream.closed === true; }

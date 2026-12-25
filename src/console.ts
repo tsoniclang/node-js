@@ -1,6 +1,7 @@
 import { ConsoleState, defaultState } from "./console/state";
 import { Writable } from "./stream";
 import {
+    emitWarning,
     hrtime as processHrtime,
     stderr as processStderr,
     stdout as processStdout
@@ -126,10 +127,7 @@ export class Console {
             return;
         }
         const formatted = formatConsoleParts(message, parts, this.errColors);
-        let content = "Assertion failed";
-        if (!formatted.isEmpty) {
-            content = "Assertion failed: " + formatted;
-        }
+        const content = "Assertion failed: " + formatted;
         const text = indentConsoleText(content, this.state.depth()) + "\n";
         await this.deliver(true, text);
     }
@@ -141,7 +139,11 @@ export class Console {
     }
 
     countReset(label: string): void {
-        this.state.setCount(label, null);
+        if (this.state.count(label) === null) {
+            emitWarning("Count for '" + label + "' does not exist");
+            return;
+        }
+        this.state.setCount(label, int64(0));
     }
 
     async group(label: string, ...parts: Slice<string>): Task<void> {
@@ -158,13 +160,15 @@ export class Console {
 
     time(label: string): void {
         if (this.state.start(label) === null) this.state.setStart(label, processHrtime());
+        else emitWarning("Label '" + label + "' already exists for console.time()");
     }
 
-    private elapsed(label: string, finish: boolean): string {
+    private elapsed(label: string, finish: boolean): string | null {
         const start = this.state.start(label);
         if (start === null) {
             const method = finish ? "timeEnd" : "timeLog";
-            throw new Error('ERR_INVALID_ARG_VALUE: No such label "' + label + '" for console.' + method + '()');
+            emitWarning("No such label '" + label + "' for console." + method + "()");
+            return null;
         }
         const elapsed = processHrtime() - start;
         if (finish) this.state.setStart(label, null);
@@ -172,7 +176,9 @@ export class Console {
     }
 
     async timeLog(label: string, ...parts: Slice<string>): Task<void> {
-        let content = this.elapsed(label, false);
+        const value = this.elapsed(label, false);
+        if (value === null) return;
+        let content = copy(value);
         if (parts.count > 0) {
             content += " " + formatConsoleParts(parts[0], parts.slice(1), this.outColors);
         }
@@ -181,6 +187,7 @@ export class Console {
 
     async timeEnd(label: string): Task<void> {
         const content = this.elapsed(label, true);
+        if (content === null) return;
         await this.deliver(false, indentConsoleText(content, this.state.depth()) + "\n");
     }
 

@@ -41,7 +41,7 @@
     "createPrivateKeyNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "createPublicKeyPemNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "createPublicKeyFromKeyNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
-    "createSecretKeyNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no" }] },
+    "createSecretKeyNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no" }] },
     "diffieHellmanNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
     "keyObjectTypeNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "keyObjectAsymmetricTypeNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },

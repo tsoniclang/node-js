@@ -1,14 +1,10 @@
 import { StringDecoder } from "string_decoder";
 import { constants as osConstants } from "os";
-import { coded } from "../internal/transport.mjs";
+import { coded } from "../events/transport.mjs";
 export {
     onOutputResize, stderrColumns, stderrIsTTY, stderrRows, stdinIsTTY,
     stdoutColumns, stdoutIsTTY, stdoutRows, writeError, writeOut
 } from "../process.mjs";
-
-function unsupported(name) {
-    return new Error("ERR_UNSUPPORTED_OPERATION: process." + name + " is not available on this platform");
-}
 
 export class ProcessEnvHandle {
 }
@@ -42,24 +38,19 @@ export function stderrStream() {
 }
 
 export function stdinIsRaw() {
-    const stream = process.stdin;
-    return stream !== null && typeof stream === "object" && stream.isRaw === true;
+    return process.stdin.isRaw === true;
 }
 
 export function setStdinRawMode(enabled) {
-    const stream = process.stdin;
-    if (stream.isTTY !== true || typeof stream.setRawMode !== "function") {
-        throw new Error("ERR_TTY_INIT_FAILED: The input stream is not a TTY");
-    }
     try {
-        stream.setRawMode(enabled);
+        process.stdin.setRawMode(enabled);
     } catch (error) {
         throw coded(error);
     }
 }
 
-export function signalSupported(signal) {
-    return Object.hasOwn(osConstants.signals, signal);
+export function signalSupported(signal, child) {
+    return Object.hasOwn(osConstants.signals, child ? signal.toUpperCase() : signal);
 }
 
 export function onOutputError(isError, listener) {
@@ -96,10 +87,7 @@ export function onInputError(listener) {
 }
 
 export function processReleaseName() {
-    const release = process.release;
-    return release !== null && typeof release === "object" && typeof release.name === "string"
-        ? release.name
-        : "node";
+    return process.release.name;
 }
 
 export function hrtimeNanoseconds() {
@@ -122,33 +110,25 @@ export function cpuUsageSnapshot() {
     return { user: usage.user, system: usage.system };
 }
 
+function cpuUsage(query, previous) {
+    try {
+        const usage = query(previous);
+        return { user: usage.user, system: usage.system };
+    } catch (error) {
+        throw coded(error);
+    }
+}
+
 export function cpuUsageDiffSnapshot(user, system) {
-    const usage = process.cpuUsage({ user: Number(user), system: Number(system) });
-    return { user: usage.user, system: usage.system };
+    return cpuUsage(process.cpuUsage, { user: Number(user), system: Number(system) });
 }
 
 export function threadCpuUsageSnapshot() {
-    if (typeof process.threadCpuUsage !== "function") {
-        throw unsupported("threadCpuUsage");
-    }
-    try {
-        const usage = process.threadCpuUsage();
-        return { user: usage.user, system: usage.system };
-    } catch (error) {
-        throw coded(error);
-    }
+    return cpuUsage(process.threadCpuUsage);
 }
 
 export function threadCpuUsageDiffSnapshot(user, system) {
-    if (typeof process.threadCpuUsage !== "function") {
-        throw unsupported("threadCpuUsage");
-    }
-    try {
-        const usage = process.threadCpuUsage({ user: Number(user), system: Number(system) });
-        return { user: usage.user, system: usage.system };
-    } catch (error) {
-        throw coded(error);
-    }
+    return cpuUsage(process.threadCpuUsage, { user: Number(user), system: Number(system) });
 }
 
 export function resourceUsageSnapshot() {
@@ -174,25 +154,11 @@ export function resourceUsageSnapshot() {
 }
 
 export function availableMemoryBytes() {
-    if (typeof process.availableMemory !== "function") {
-        throw unsupported("availableMemory");
-    }
-    try {
-        return process.availableMemory();
-    } catch (error) {
-        throw coded(error);
-    }
+    return process.availableMemory();
 }
 
 export function constrainedMemoryBytes() {
-    if (typeof process.constrainedMemory !== "function") {
-        throw unsupported("constrainedMemory");
-    }
-    try {
-        return process.constrainedMemory();
-    } catch (error) {
-        throw coded(error);
-    }
+    return process.constrainedMemory();
 }
 
 export function versionsSnapshot() {
@@ -210,15 +176,11 @@ export function readExitCode() {
 }
 
 export function writeExitCode(value) {
-    try {
-        process.exitCode = value === null ? undefined : value;
-    } catch (error) {
-        throw coded(error);
-    }
+    process.exitCode = value ?? undefined;
 }
 
 export function readTitle() {
-    return typeof process.title === "string" ? process.title : "";
+    return process.title;
 }
 
 export function writeTitle(title) {
@@ -230,11 +192,7 @@ export function writeTitle(title) {
 }
 
 export function readUmask() {
-    try {
-        return process.umask();
-    } catch (error) {
-        throw coded(error);
-    }
+    return process.umask();
 }
 
 export function writeUmask(mask) {
@@ -253,6 +211,13 @@ export function killProcess(pid, signal) {
     }
 }
 
+function credentialOperation(operation, name) {
+    if (typeof operation !== "function") {
+        throw new Error("ERR_UNSUPPORTED_OPERATION: process." + name + " is not available on this platform");
+    }
+    return operation;
+}
+
 function credentialFunction(kind) {
     if (kind === 0) return [process.getuid, process.setuid, "getuid", "setuid"];
     if (kind === 1) return [process.geteuid, process.seteuid, "geteuid", "seteuid"];
@@ -262,11 +227,8 @@ function credentialFunction(kind) {
 
 export function getUserId(kind) {
     const [read, , readName] = credentialFunction(kind);
-    if (typeof read !== "function") {
-        throw unsupported(readName);
-    }
     try {
-        return read.call(process);
+        return credentialOperation(read, readName).call(process);
     } catch (error) {
         throw coded(error);
     }
@@ -274,57 +236,42 @@ export function getUserId(kind) {
 
 export function setUserId(kind, isName, id, name) {
     const [, write, , writeName] = credentialFunction(kind);
-    if (typeof write !== "function") {
-        throw unsupported(writeName);
-    }
     try {
-        write.call(process, isName ? name : id);
+        credentialOperation(write, writeName).call(process, isName ? name : id);
     } catch (error) {
         throw coded(error);
     }
 }
 
 export function getGroupIds() {
-    if (typeof process.getgroups !== "function") {
-        throw unsupported("getgroups");
-    }
     try {
-        return Array.from(process.getgroups());
+        return Array.from(credentialOperation(process.getgroups, "getgroups").call(process));
     } catch (error) {
         throw coded(error);
     }
 }
 
 export function setGroupIds(ids) {
-    if (typeof process.setgroups !== "function") {
-        throw unsupported("setgroups");
-    }
     try {
-        process.setgroups(Array.from(ids));
+        credentialOperation(process.setgroups, "setgroups").call(process, Array.from(ids));
     } catch (error) {
         throw coded(error);
     }
 }
 
 export function setGroupNames(names) {
-    if (typeof process.setgroups !== "function") {
-        throw unsupported("setgroups");
-    }
     try {
-        process.setgroups(Array.from(names));
+        credentialOperation(process.setgroups, "setgroups").call(process, Array.from(names));
     } catch (error) {
         throw coded(error);
     }
 }
 
 export function initGroups(isUserName, userName, userId, isGroupName, groupName, groupId) {
-    if (typeof process.initgroups !== "function") {
-        throw unsupported("initgroups");
-    }
     const user = isUserName ? userName : userId;
     const group = isGroupName ? groupName : groupId;
     try {
-        process.initgroups(user, group);
+        credentialOperation(process.initgroups, "initgroups").call(process, user, group);
     } catch (error) {
         throw coded(error);
     }

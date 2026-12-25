@@ -2,6 +2,12 @@ import { BlockList, SocketAddress, isIPv4, isIPv6 } from "node:net";
 import { stdout } from "node:process";
 
 export function main(): void {
+    try { new SocketAddress("::1", "other", 0, 0); throw new Error("unknown family"); }
+    catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error); }
+    const edge = new SocketAddress("::1", "ipv6", 0, 1048575);
+    if (edge.flowlabel !== 1048575) throw new Error("flow limit");
+    try { new SocketAddress("::1", "ipv6", 0, 1048576); throw new Error("flow overflow"); }
+    catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE:")) throw move(error); }
     let rules = new BlockList();
     rules.addAddress("192.0.2.1");
     rules.addSubnet("198.51.100.0", 24);

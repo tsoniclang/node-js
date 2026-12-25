@@ -117,7 +117,10 @@ arrays. It selects the matching synchronous, callback or stream routine after
 checking the codec name. A callback completes the promise returned by
 `compress`. The shared target converts the promise to a task. The private
 stream factory wraps the result of `createStream` in a `Transform`.
-`crc32Native` converts the platform checksum to an unsigned 32-bit value.
+`crc32Native` takes bytes and an unsigned 32-bit seed. These are the full
+domain of Node's synchronous operation, which cannot reject either input.
+Compression and decompression use `src/events/transport.mjs` to preserve
+coded errors. Check malformed data at await and invalid stream settings.
 `src/zlib.rules.json` declares retention of the owned byte arrays during
 asynchronous work. All operations run on the program thread. Importing the
 module opens no files and starts no work.
@@ -137,7 +140,18 @@ src/zlib.rules.json
 - `maxOutputLength` above `int64` range and sizes above 9007199254740991 bytes: fail with `ERR_OUT_OF_RANGE` before conversion.
 
 The installed clients in `contract/cases/zlib/` are `codecs.ts`,
-`dictionary.ts` and `pipeline.ts`. Exercise synchronous and task gzip
+`dictionary.ts`, `modes.ts`, `chunk-size.ts`, `pipeline.ts`, `parameters.ts` and `tasks.ts`. Exercise synchronous and task gzip
 round trips, raw deflate, unzip, Brotli, zstd when available and CRC-32.
-Check invalid data, levels, strategy, maximum output length, pipeline
+Check each named strategy and mode with a byte round trip, invalid data, levels, strategy, maximum output length, pipeline
 delivery, stream failures in tasks and byte ownership through completion.
+
+### Files of zlib
+
+- `contract/cases/zlib/modes.out`, `contract/cases/zlib/modes.ts`
+- `contract/cases/zlib/chunk-size.out`, `contract/cases/zlib/chunk-size.ts`
+- `contract/cases/zlib/codecs.out`, `contract/cases/zlib/codecs.ts`
+- `contract/cases/zlib/dictionary.out`, `contract/cases/zlib/dictionary.ts`
+- `contract/cases/zlib/parameters.out`, `contract/cases/zlib/parameters.ts`
+- `contract/cases/zlib/pipeline.out`, `contract/cases/zlib/pipeline.ts`
+- `contract/cases/zlib/tasks.out`, `contract/cases/zlib/tasks.ts`
+- `src/zlib.mjs`, `src/zlib.rules.json`, `src/zlib.ts`

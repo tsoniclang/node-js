@@ -209,7 +209,7 @@ All timeout and delay fields and arguments in this module are milliseconds.
 
 ## errors
 
-Invalid settings, headers and pseudo-header combinations in synchronous operations throw at the call. The codes include `ERR_HTTP2_INVALID_SETTING_VALUE`, `ERR_INVALID_HTTP_TOKEN` and `ERR_HTTP2_INVALID_HEADER_VALUE`. The `connect` task reports invalid settings and TLS versions. The `listen` task reports invalid ports with `ERR_SOCKET_BAD_PORT`. Validation precedes any connection or listener state change. Runtime failures are task failures or events with codes preserved at the start: `ECONNREFUSED`, `ECONNRESET`, `ERR_HTTP2_STREAM_ERROR`, `ERR_HTTP2_STREAM_CANCEL`, `ERR_HTTP2_SESSION_ERROR`, `ERR_HTTP2_GOAWAY_SESSION`, `ERR_HTTP2_PING_CANCEL`, `ERR_STREAM_PREMATURE_CLOSE`, `ERR_SERVER_NOT_RUNNING`. Closing or destroying fails pending tasks once; handler failures never crash the process.
+Invalid settings and malformed header names throw at the call. The codes include `ERR_HTTP2_INVALID_SETTING_VALUE` and `ERR_INVALID_HTTP_TOKEN`. Node validates pseudo-headers for the particular operation on the copied fields. An unknown request name or a response with `:path` throws `ERR_HTTP2_INVALID_PSEUDOHEADER`. Duplicate request paths throw `ERR_HTTP2_HEADER_SINGLE_VALUE`. A request containing `:status` or an empty `:path` opens a stream on Node 26.13.1. A Node peer resets that stream with `ERR_HTTP2_STREAM_ERROR`. The `connect` task reports invalid settings and TLS versions. The `listen` task reports invalid ports with `ERR_SOCKET_BAD_PORT`. Validation precedes any connection or listener state change. Runtime failures are task failures or events with codes preserved at the start: `ECONNREFUSED`, `ECONNRESET`, `ERR_HTTP2_STREAM_ERROR`, `ERR_HTTP2_STREAM_CANCEL`, `ERR_HTTP2_SESSION_ERROR`, `ERR_HTTP2_GOAWAY_SESSION`, `ERR_HTTP2_PING_CANCEL`, `ERR_STREAM_PREMATURE_CLOSE`, `ERR_SERVER_NOT_RUNNING`. Closing or destroying fails pending tasks once; handler failures never crash the process.
 
 ## omissions
 
@@ -224,21 +224,33 @@ Invalid settings, headers and pseudo-header combinations in synchronous operatio
 
 `src/http2.ts` owns the server and connection lifecycle. The modules in
 `src/http2/` own session methods, stream operations, headers, options and
-response state. The constructor inputs in `src/internal/http2-handles.ts`
+response state. The constructor inputs in `src/http2/handles.ts`
 are private to the package. Both server types share the net server handle.
 Only secure server options carry a retained callback. The server takes those
 options and moves the SNI callback into the platform registration.
 
-The installed cases under `contract/cases/net/` exercise the following paths.
+The installed cases under `contract/cases/http2/` exercise the following paths.
 
-- `http2-clear.ts` sends a UTF-8 POST and checks headers, ping and the body.
-- `http2-secure.ts` tests a failed trust check, a trusted connection, peer
+- `clear.ts` sends a UTF-8 POST and checks headers, ping and the body.
+- `secure.ts` tests a failed trust check, a trusted connection, peer
   settings, a ping payload, informational headers, byte output, a closed
   subscription and a ping after graceful close.
-- `http2-failure.ts` checks synchronous server settings errors and task failures at `await` for client settings and listen ports. It also tests handler failure, stream closure,
+- `failure.ts` checks synchronous server settings errors and task failures at `await` for client settings and listen ports. It also tests handler failure, stream closure,
   successful reuse of the session and connection refusal.
-- `http2-trailers.ts` checks premature trailers, ordered writes across the
+- `trailers.ts` checks premature trailers, ordered writes across the
   flow-control window and a final trailer.
+- `secure-sessions.ts` checks the server notification before the
+  first settings message, a client listener registered after those settings,
+  two ping acknowledgements, graceful GOAWAY and session and server close.
+  Run these over a clear connection and over TLS with the fixture certificate.
+  Also end a separate session with destroy after a ping.
+- `request-trailers.ts` sends a request trailer from the client
+  and checks the server's copy, stream identities, text and byte writes,
+  completion and close delivery.
+- `cancel.ts` releases one pending response task, keeps two others
+  alive for the same stream, and checks both failures after peer reset.
+  A new stream on the same session must still succeed. Closing a client
+  stream before response delivery also wakes its waiter.
 
 The test plan also covers request trailers, peer settings notifications,
 GOAWAY while a stream is active, a reset with a supplied code, a dropped
@@ -263,3 +275,78 @@ its own Headers value. A cancelled wait removes its registration.
 
 [Node HTTP/2 stream operations](https://nodejs.org/api/http2.html#http2streamadditionalheadersheaders)
 distinguish informational headers and trailers.
+
+Check immediate rejection of unknown and repeated pseudo-headers,
+peer rejection after opening a stream, client stream destruction and delivery of a rejected session
+handler to the server error listener.
+
+The stream close code is already `uint32`, exactly the range Node accepts.
+Response headers arrive once. A pending response has exactly one wake
+ticket until completion or release.
+
+The HTTP/2 session handshake uses the shared `finishOnce` in
+`src/events/transport.mjs` for completion after listener removal. The installed failure client checks that an HTTP/2
+stream reset before headers rejects the pending response. Native checks
+exercise server, session and stream timeouts and errors.
+
+Both listener types reuse the `node:net` address snapshot. Check the
+unbound address, repeated listen and close, the peer stream limit and
+both sides of the frame size and initial window limits.
+
+HTTP/2 shares TCP listener startup and close. Node supplies a complete
+settings record while the session is live. After teardown there may be
+no settings, so retain nullable fields. A stream may not have an id before
+it is ready. A received request without a registered listener is closed
+immediately. Test pseudo-header constraints on requests, responses and
+trailers, connection failure, dropping a pending connection, a second
+close, and both forms of handler failure.
+
+A Node HTTP/2 session signals failure with an error event. It has no
+`errored` property. A close without a preceding error before settings
+arrive gives premature close. A plain server only receives validated
+settings and an optional unsigned peer count. Its creation cannot fail
+on these options. Secure creation checks malformed credentials at the
+call. Timeout registration accepts an unsigned millisecond count and
+has no validation error for this type.
+
+Use a local session pair to check the missing stream id before ready,
+settings after teardown, GOAWAY data, repeated replies, late additional
+headers, a ping after a close, and stream disposal without a listener.
+The installed cases check a wrong authority, malformed credentials and
+pseudo-headers in trailers.
+
+The tail client reads bytes 61 E2 in hexadecimal until EOF. It checks
+that the decoder emits `a` and one replacement character and a second
+read at EOF returns null. The installed client also checks that an
+empty request path fails the stream. Native checks queue twelve pings
+together. With the default limit ten succeed and two report cancellation.
+
+Check that an early break after the first byte closes the HTTP/2
+stream without closing the session. The same session must still
+acknowledge a ping.
+
+The handshake client starts a connection to a passive local TCP peer.
+That peer reads the opening bytes but never completes the handshake.
+Releasing the pending connect task must close the peer connection.
+
+### Files of http2
+
+- `contract/cases/http2/handshake.out`, `contract/cases/http2/handshake.ts`
+- `contract/cases/http2/break.out`, `contract/cases/http2/break.ts`
+- `contract/cases/http2/tail.out`, `contract/cases/http2/tail.ts`
+- `contract/cases/http2/lifecycle.out`, `contract/cases/http2/lifecycle.ts`
+- `contract/cases/http2/cancel.out`, `contract/cases/http2/cancel.ts`
+- `contract/cases/http2/clear.out`, `contract/cases/http2/clear.ts`
+- `contract/cases/http2/failure.out`, `contract/cases/http2/failure.ts`
+- `contract/cases/http2/request-trailers.out`, `contract/cases/http2/request-trailers.ts`
+- `contract/cases/http2/secure-sessions.out`, `contract/cases/http2/secure-sessions.ts`
+- `contract/cases/http2/secure.out`, `contract/cases/http2/secure.ts`
+- `contract/cases/http2/settings.out`, `contract/cases/http2/settings.ts`
+- `contract/cases/http2/trailers.out`, `contract/cases/http2/trailers.ts`
+- `src/http2.mjs`, `src/http2.rules.json`, `src/http2.ts`
+- `src/http2/handles.mjs`, `src/http2/handles.rules.json`, `src/http2/handles.ts`
+- `src/http2/headers.ts`
+- `src/http2/options.ts`
+- `src/http2/sessions.mjs`, `src/http2/sessions.rules.json`, `src/http2/sessions.ts`
+- `src/http2/state.ts`
+- `src/http2/streams.mjs`, `src/http2/streams.rules.json`, `src/http2/streams.ts`

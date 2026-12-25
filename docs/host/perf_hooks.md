@@ -7,7 +7,7 @@ Product tree:
     src/perf_hooks.mjs and .rules.json      typed option objects and utilization input
     src/perf_hooks/entries.mjs and .rules.json    text detail extraction
     docs/host/perf_hooks.md
-    contract/cases/perf/     timeline, observer and histogram clients
+    contract/cases/perf_hooks/     timeline, observer and histogram clients
 
 The entries module defines private records for the described Performance and IntervalHistogram handles. Their platform objects cannot appear in public inputs. Use direct calls for their operations except where the reader cannot express an option record, a dynamic entry type, a previous utilization value or the detail of an entry. Node owns observer state, filtering of the timeline, timing and histogram collection. Only the callback list needs to filter a stored snapshot.
 
@@ -102,9 +102,9 @@ export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopU
 ### Behavior and contract
 
 - `performance()` returns the `Performance` facade over Node's `perf_hooks.performance`; its constructor takes the internal handle type from `src/perf_hooks/entries.ts`, and no state is created at import. `now()` is monotonic milliseconds as `float64` with sub-millisecond precision, measured from `timeOrigin()`; `timeOrigin()` is the Unix-epoch origin in milliseconds as Node reports it.
-- `mark(name)` records a mark at `now()` with no detail; `mark(name, options)` adds the copied text detail or null detail. `measure(name)` measures from the time origin to the current instant; `measure(name, options)` records a measure between named marks or direct numeric values. In `MeasureOptions`, `startMark`/`endMark` and `start`/`end` cannot both be set for the same endpoint; an unknown mark fails with `ERR_INVALID_ARG_VALUE`; an explicitly negative or non-finite `duration` fails with `ERR_OUT_OF_RANGE`. Node uses an explicit duration with one endpoint to calculate the other endpoint. Without either endpoint it measures from the time origin to now. All three fields together fail. Reversed endpoints produce a signed duration. An end earlier than the supplied duration gives a negative start. `detail` is copied text or `null`.
+- `mark(name)` records a mark at `now()` with no detail; `mark(name, options)` adds the copied text detail or null detail. `measure(name)` measures from the time origin to the current instant; `measure(name, options)` records a measure between named marks or direct numeric values. In `MeasureOptions`, `startMark`/`endMark` and `start`/`end` cannot both be set for the same endpoint; an unknown mark fails with `ERR_INVALID_ARG_VALUE`; Node checks the duration when it uses one endpoint to calculate the other. A negative duration with an endpoint fails with `ERR_PERFORMANCE_INVALID_TIMESTAMP`. Without either endpoint Node measures from the time origin to now, ignoring even a negative duration. All three fields together fail. Reversed endpoints produce a signed duration. An end earlier than the supplied duration gives a negative start. `detail` is copied text or `null`.
 - `mark` and `measure` return `PerformanceEntry` values (not subclasses): a mark has `entryType` `"mark"`, `duration` `0` and its detail; a measure has `entryType` `"measure"`, its `duration` and detail. `getEntries` returns copies ordered by start time then insertion order; `getEntriesByName(name, type)` with `type: null` matches any type; `getEntriesByType(type)` returns matches. `clearMarks(null)`/`clearMeasures(null)` clear all of that kind. Returned arrays and entries are copies; later marks do not change them.
-- `PerformanceObserver` registers an `owned` typed callback called later with a `PerformanceObserverEntryList` snapshot; no dynamic object or `Unknown` enters the callback. `observe(options)` accepts only entry types `"mark"` and `"measure"`; an empty list or any other type fails with `ERR_INVALID_ARG_VALUE`. `options.entryTypes` is a copied `string[]`; `buffered` null uses Node's default. `takeRecords()` empties the current queue and returns copies. After `disconnect()`, no callback runs and `takeRecords()` returns an empty array. Observing creates no timer until `observe` is called. A callback exception is an uncaught error on the program thread as in Node; the callback has no error return channel.
+- `PerformanceObserver` registers an `owned` typed callback called later with a `PerformanceObserverEntryList` snapshot; no dynamic object or `Unknown` enters the callback. `observe(options)` passes the list to Node. Unsupported names and an empty list select no entries. The callback receives the common fields of each selected entry. `options.entryTypes` is a copied `string[]`; `buffered` null uses Node's default. `takeRecords()` empties the current queue and returns copies. After `disconnect()`, no callback runs and `takeRecords()` returns an empty array. Observing creates no timer until `observe` is called. A callback exception is an uncaught error on the program thread as in Node; the callback has no error return channel.
 - `eventLoopUtilization()` returns a value snapshot of the current process; `eventLoopUtilization(previous)` computes the interval since that snapshot. `utilization` is dimensionless in `[0,1]`; `active` and `idle` are milliseconds as `float64`.
 - `monitorEventLoopDelay()` constructs a disabled event-loop delay histogram with Node's default resolution; `monitorEventLoopDelay(resolution)` uses the supplied resolution in milliseconds, passed to Node for validation (`uint32` range is the only wrapper limit). The returned `IntervalHistogram` is a live handle whose constructor takes the internal handle type from `src/perf_hooks/entries.ts`: `min()`, `max()`, `mean()`, `stddev()` return current nanoseconds as `float64`, `percentile(p)` returns the current percentile for `p` in `(0,100]` (out-of-range fails with `ERR_OUT_OF_RANGE`). `enable()` and `disable()` return true on a state transition. Before the first sample or after reset, the mean and standard deviation are NaN. Reading does not stop monitoring.
 - Errors are ordinary `Error` values whose message starts with the Node code. Byte inputs are absent; values are text, numbers or typed value classes.
@@ -112,7 +112,7 @@ export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopU
 ### Omissions
 
 - `PerformanceMark` and `PerformanceMeasure` subclasses and `PerformanceEntry.toJSON()`: the form has no subclass or prototype hooks and no object-tree JSON serialization; the common `PerformanceEntry` value carries every portable field including `detail`.
-- `PerformanceObserver` entry types beyond `"mark"` and `"measure"` (resource, function, http and so on), single-type `observe({type})` and `supportedEntryTypes`: those entry payloads are dynamic records owned by other modules, and the form has no open record type; unknown types fail with `ERR_INVALID_ARG_VALUE`.
+- Entry-specific payloads beyond the common fields need dynamic records outside the typed form. The list overload takes entry type names directly. The single-type form and host discovery of supported types are outside this interface.
 - `histogram` (the Node HDR histogram object with bucket iteration): it is a platform handle; `IntervalHistogram` exposes the fixed live statistics and enable/disable/reset methods as typed functions.
 - `PerformanceNodeTiming`, `timerify`, `performance.measureMemory`, GC observer and `perf_hooks.constants`: node timing phases and diagnostic constants are host-defined records, `timerify` would need a generic callable wrapper over arbitrary signatures without `Unknown`, and memory/GC observation belongs to `v8`, excluded by `docs/scope.md`.
 - `mark`/`measure` with non-text `detail` objects: the form has no arbitrary object value, so only copied text detail is carried.
@@ -120,13 +120,14 @@ export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopU
 
 ### Tests
 
-The installed clients under `contract/cases/perf/` are `marks.ts`,
-`measures.ts`, `observer.ts` and `loop.ts`. Check monotonic time and
+The installed clients under `contract/cases/perf_hooks/` are `marks.ts`,
+`measures.ts`, `observer.ts`, `records.ts` and `loop.ts`. Check record constructors,
+option values, monotonic time and
 origin, marks and measures with and without options, detail copies,
 named and numeric endpoints, missing names, conflicting inputs and
 signed results. Exercise query order and filters, copying and both clear
 operations. Check observer delivery, queue draining, disconnect and
-invalid types. Compare utilization with and without previous snapshots.
+empty, mixed and unknown filters. Compare utilization with and without previous snapshots.
 Check both histogram resolutions, live statistics, enable, disable,
 reset and percentile limits. Import must have no side effects.
 
@@ -135,3 +136,20 @@ reset and percentile limits. Import must have no side effects.
 The handle inputs of factory-created classes belong to the private module
 `src/perf_hooks/entries.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
+
+With no detail set, a mark with options has exactly the same name, type,
+null detail and zero duration as a mark without options.
+
+Registration uses only the entryTypes form with a string list. It cannot
+switch observer modes or supply an invalid options shape and does not
+throw. Unsupported entry names select no events.
+
+### Files of perf_hooks
+
+- `contract/cases/perf_hooks/loop.out`, `contract/cases/perf_hooks/loop.ts`
+- `contract/cases/perf_hooks/marks.out`, `contract/cases/perf_hooks/marks.ts`
+- `contract/cases/perf_hooks/measures.out`, `contract/cases/perf_hooks/measures.ts`
+- `contract/cases/perf_hooks/observer.out`, `contract/cases/perf_hooks/observer.ts`
+- `contract/cases/perf_hooks/records.out`, `contract/cases/perf_hooks/records.ts`
+- `src/perf_hooks.mjs`, `src/perf_hooks.rules.json`, `src/perf_hooks.ts`
+- `src/perf_hooks/entries.mjs`, `src/perf_hooks/entries.rules.json`, `src/perf_hooks/entries.ts`

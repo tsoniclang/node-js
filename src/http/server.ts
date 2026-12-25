@@ -1,4 +1,4 @@
-import { observeTask } from "../internal/transport";
+import { observeTask } from "../events/transport";
 import type {
     Server as NodeServer,
     IncomingMessage as NodeIncomingMessage,
@@ -7,7 +7,7 @@ import type {
 import type { Duplex as NodeDuplex } from "stream";
 import { EventSubscription } from "../events";
 import type { Duplex } from "../stream";
-import { AddressInfo, checkPort } from "../net/addresses";
+import { AddressInfo, addressInfo, checkPort } from "../net/addresses";
 import { ServerOptions } from "./options";
 import { IncomingMessage } from "./incoming";
 import { ServerResponse } from "./response";
@@ -42,7 +42,7 @@ import {
     onListening,
     onServerTimeout,
     onServerClose
-} from "../internal/http-handles";
+} from "./handles";
 
 export class Server {
     private readonly handle: ServerHandle;
@@ -56,9 +56,7 @@ export class Server {
     listen(port: uint32): Task<AddressInfo> { return this.listenTask(port, null); }
 
     address(): AddressInfo | null {
-        const fields = serverAddressFields(this.handle.native());
-        if (fields === null) return null;
-        return new AddressInfo(fields.address, fields.family, fields.port);
+        return addressInfo(serverAddressFields(this.handle.native()));
     }
 
     close(): Task<void> { return this.closeTask(); }

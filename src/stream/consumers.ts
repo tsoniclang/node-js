@@ -4,7 +4,6 @@ import { ReadableSource } from "./contracts";
 export async function bytes(source: owned<ReadableSource>): Task<uint8[]> {
     let chunks: uint8[][] = [];
     let total: uint32 = 0;
-    let overflow = false;
     const maxBytes: uint32 = 4294967295;
     try {
         while (true) {
@@ -13,17 +12,13 @@ export async function bytes(source: owned<ReadableSource>): Task<uint8[]> {
                 break;
             }
             if (chunk.count > maxBytes - total) {
-                overflow = true;
-                break;
+                throw new Error("ERR_OUT_OF_RANGE: The stream is too large for one byte array");
             }
             total += chunk.count;
             chunks.add(move(chunk));
         }
     } finally {
         source.close();
-    }
-    if (overflow) {
-        throw new Error("ERR_OUT_OF_RANGE: The stream is too large for one byte array");
     }
     let result: uint8[] = [];
     result.resize(total, uint8(0));

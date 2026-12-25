@@ -6,7 +6,7 @@ export function main(): void {
         hash("sha999", "abc");
         stdout().write("not thrown\n");
     } catch (error) {
-        if (error.message.startsWith("ERR_INVALID_ARG_VALUE: ")) {
+        if (error.message.startsWith("ERR_CRYPTO_INVALID_DIGEST: ")) {
             stdout().write("true\n");
         } else {
             stdout().write("false\n");

@@ -136,19 +136,8 @@ export function ifError(error: string | null): void {
 }
 
 function inspectText(text: string): string {
-    let result = "'";
-    for (const c of text) {
-        if (c === "'".code) result += "\\'";
-        else if (c === "\\".code) result += "\\\\";
-        else if (c === "\n".code) result += "\\n";
-        else if (c === "\r".code) result += "\\r";
-        else if (c === "\t".code) result += "\\t";
-        else {
-            const ch = string.fromCode(c);
-            if (ch !== null) result += ch;
-        }
-    }
-    return result + "'";
+    const escaped = text.replaceAll("\\", "\\\\").replaceAll("'", "\\'");
+    return "'" + escaped.replaceAll("\n", "\\n").replaceAll("\r", "\\r").replaceAll("\t", "\\t") + "'";
 }
 
 export function match(actual: string, pattern: string): void {

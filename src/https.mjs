@@ -4,9 +4,9 @@ import {
     globalAgent as nodeGlobalAgent,
     request as nodeRequest
 } from "https";
-import { coded } from "./internal/transport.mjs";
+import { coded } from "./events/transport.mjs";
 import { headerObject } from "./http/base-native.mjs";
-import { buildServerOptions, buildConnectOptions, buildContextOptions } from "./internal/tls-options.mjs";
+import { buildServerOptions, buildConnectOptions, buildContextOptions } from "./tls/context.mjs";
 export { setSecureContextNode, setTicketKeysNode, getTicketKeysNode, onSecureConnection } from "./tls.mjs";
 
 export function createAgent(
@@ -52,11 +52,7 @@ export function globalAgentNode() {
 }
 
 export function destroyAgentNode(agent) {
-    try {
-        agent.destroy();
-    } catch (error) {
-        throw coded(error);
-    }
+    agent.destroy();
 }
 
 export function createServerNode(
@@ -81,21 +77,7 @@ export function createServerNode(
     }
 }
 
-export function getConnectionsNative(server) {
-    return new Promise((resolve, reject) => {
-        try {
-            server.getConnections((error, count) => {
-                if (error) {
-                    reject(coded(error));
-                } else {
-                    resolve(count);
-                }
-            });
-        } catch (error) {
-            reject(coded(error));
-        }
-    });
-}
+export { getConnectionsNative } from "./net.mjs";
 
 export function guardServer(server) {
     server.on("tlsClientError", error => server.emit("error", coded(error)));

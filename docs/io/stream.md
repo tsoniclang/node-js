@@ -143,7 +143,7 @@ and close every endpoint once. Observe all failures according to the language
 cleanup order. A composed duplex writes into the first stage and reads from
 the last. It owns the intervening transfers. No detached background work
 survives closing the duplex. High-water marks use the native stream setting.
-An invalid count fails with ERR_OUT_OF_RANGE.
+A count outside the getter result type fails with ERR_OUT_OF_RANGE.
 
 ## node:stream/promises
 
@@ -179,12 +179,61 @@ compose. It supplies the private Completion input to Duplex so a failed
 transfer can wake finished() even when no read is active. Only the two
 outer ports own the transfer task. The task holds the stages, and no
 stage holds that task. An ordinary Duplex creates its own completion. `src/stream/consumers.ts` and `src/stream/promises.ts` are public
-subpaths. These algorithms are written in Tsonic. `src/internal/wake.ts`
-supplies a wait without transporting data. `src/internal/stream.ts` adapts
-host endpoints to the interfaces with `src/internal/stream.mjs` and
-`src/internal/stream.rules.json`. Host high-water mark access uses the bare
+subpaths. These algorithms are written in Tsonic. `src/events/wake.ts`
+supplies a wait without transporting data. `src/stream/platform.ts` adapts
+host endpoints to the interfaces with `src/stream/platform.mjs` and
+`src/stream/platform.rules.json`. Host high-water mark access uses the bare
 stream module or `src/stream.mjs` and `src/stream.rules.json` where absent.
 Host callbacks never implement pipeline policy or program transformations.
+
+## Waiting, termination and platform callbacks
+
+The first end request reserves its turn in the same queue as writes.
+Further end calls wait for the result of that request. A write dropped
+while queued relinquishes only its turn. A dropped active write or first
+end, even an end still in the queue, fails the stream with
+`ERR_STREAM_PREMATURE_CLOSE`. These operations own a partially executed
+write or the sole request to end the stream. Wake the queue, repeated
+end calls, completion waiters and readers on failure. A later call to
+read, write or end after premature close reports `ERR_STREAM_DESTROYED`.
+An end that completed normally may be awaited again. Writing after end
+reports `ERR_STREAM_WRITE_AFTER_END`.
+
+Every waiter either observes a stored failure, sees its result or takes
+a ticket while holding the lock. Remove that ticket when waiting ends,
+including when the task closes. Release the lock before waking a caller.
+`WaiterSet` stores the tickets both for ordered turns and for groups
+released together. Only the first turn is active. A successful read or
+write completion is idempotent. The shared completion of a duplex keeps
+its first failure even when the other side later completes successfully.
+`src/stream/state.ts` owns the shared write queue. It checks submissions,
+records the first end request and selects the next ticket. Each endpoint
+keeps this queue under its own lock with its error and completion state.
+A transform delivers buffered bytes before EOF. Completion waits for
+both end and consumption of the last chunk.
+
+ReadableCore alone rejects concurrent reads, caches EOF and marks the
+handle disturbed. The sequence source supplies one item per request.
+An unconsumed or pending request stays with the source if its reader task
+closes. The next read takes that item. Closing the endpoint releases its
+pump task and any unconsumed item. Writer and transform operations each
+share one submission path for data and end. A null payload means end.
+A zero length array is a data item.
+
+The high-water mark setter takes a nonnegative integer by type. All
+`uint32` values are valid for Node. The getter checks that a host value
+fits the declared type because a native dependency may use a larger value.
+
+The JavaScript bridge adopts Node byte streams. Each read copies a
+Buffer or Uint8Array to an independent byte array. The native writer
+uses one completion path for write and end. Observe errors, close and the
+Node callback until the first result, then remove listeners. A Node
+callback precedes successful close. A close event that arrives with an
+operation still pending therefore means premature close. A late
+callback cannot change that result. A wrapper releases its error listener
+on close and destroys a stream only when it owns it. The native stream
+checks exercise an errored stream, paused reads, unconsumed bytes,
+late callbacks, normal finish and premature close.
 
 ## Cases
 
@@ -197,7 +246,62 @@ pipeline and finished via the promises subpath. Verify zero lost wake-ups and
 that no subscription or native handle remains when a case ends.
 
 
-The installed cases `stream/compose.ts`, `compose-close.ts` and
-`compose-order.ts` cover one stage, several stages, final flush, transform
+The installed cases `stream/compose/pipeline.ts`, `stream/compose/close.ts` and
+`stream/compose/order.ts` cover one stage, several stages, final flush, transform
 failure, closing a pending read, last-owner release, and reverse-order
 cleanup when an intermediate stage throws.
+
+The host adapter borrows individual process readers and writers. A duplex
+owns its native endpoint. The installed clients verify repeated end,
+write after end, sequence failure after a chunk and the closed state
+of a transform backed by a duplex. Check concurrent and cancelled writes,
+end during a write, a second end joining it, released first end, close during
+a transform, buffered chunks under backpressure and iterator failure.
+Verify the outcomes of both the pending tasks and completion. Include a
+duplex whose first side fails, early EOF and failed first-stage operations
+of a composition, queue compaction, and an incomplete UTF-8 final chunk.
+An aggregate larger than one uint32-sized byte array fails at the first
+chunk that would overflow the count and closes the source.
+
+### Files of stream
+
+- `contract/cases/stream/cleanup.out`, `contract/cases/stream/cleanup.ts`
+- `contract/cases/stream/lifecycle.out`, `contract/cases/stream/lifecycle.ts`
+- `contract/cases/stream/writers.out`, `contract/cases/stream/writers.ts`
+- `contract/cases/stream/waiting.out`, `contract/cases/stream/waiting.ts`
+- `contract/cases/stream/pressure.out`, `contract/cases/stream/pressure.ts`
+- `contract/cases/stream/iteration.out`, `contract/cases/stream/iteration.ts`
+- `contract/cases/stream/aliases.out`, `contract/cases/stream/aliases.ts`
+- `contract/cases/stream/break.out`, `contract/cases/stream/break.ts`
+- `contract/cases/stream/compose/close.out`, `contract/cases/stream/compose/close.ts`
+- `contract/cases/stream/compose/order.out`, `contract/cases/stream/compose/order.ts`
+- `contract/cases/stream/compose/pipeline.out`, `contract/cases/stream/compose/pipeline.ts`
+- `contract/cases/stream/consumers.out`, `contract/cases/stream/consumers.ts`
+- `contract/cases/stream/direct.out`, `contract/cases/stream/direct.ts`
+- `contract/cases/stream/dispatch.out`, `contract/cases/stream/dispatch.ts`
+- `contract/cases/stream/failed-stage.out`, `contract/cases/stream/failed-stage.ts`
+- `contract/cases/stream/flush.out`, `contract/cases/stream/flush.ts`
+- `contract/cases/stream/last-owner.out`, `contract/cases/stream/last-owner.ts`
+- `contract/cases/stream/many.out`, `contract/cases/stream/many.ts`
+- `contract/cases/stream/pending.out`, `contract/cases/stream/pending.ts`
+- `src/stream.mjs`, `src/stream.rules.json`, `src/stream.ts`
+- `src/stream/completion.ts`
+- `src/stream/composition.ts`
+- `src/stream/consumers.ts`
+- `src/stream/contracts.ts`
+- `src/stream/duplex.ts`
+- `src/stream/endpoint.ts`
+- `src/stream/pass-through.ts`
+- `src/stream/pipeline.ts`
+- `src/stream/platform.mjs`, `src/stream/platform.rules.json`, `src/stream/platform.ts`
+- `src/stream/promises.ts`
+- `src/stream/readable-core.ts`
+- `src/stream/readable.ts`
+- `src/stream/sequence-source.ts`
+- `src/stream/state.ts`
+- `src/stream/transform/core.ts`
+- `src/stream/transform/stage.ts`
+- `src/stream/transform/state.ts`
+- `src/stream/values.ts`
+- `src/stream/writable-core.ts`
+- `src/stream/writable.ts`

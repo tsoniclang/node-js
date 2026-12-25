@@ -1,3 +1,4 @@
+import { coded } from "./events/transport.mjs";
 import { statRecord, entryRecord } from "./fs/from-node.mjs";
 import {
     chmodSync,
@@ -6,11 +7,17 @@ import {
     lstatSync,
     lutimesSync,
     mkdirSync,
+    readFileSync,
     readdirSync,
     statfsSync,
     statSync,
     utimesSync
 } from "fs";
+
+export function readTextNative(path, encoding) {
+    try { return readFileSync(path, encoding); }
+    catch (error) { throw coded(error); }
+}
 
 export function statNative(path, follow, throwIfNoEntry) {
     const options = { throwIfNoEntry: throwIfNoEntry };
@@ -69,14 +76,11 @@ export function cpNative(
     preserveTimestamps,
     verbatimSymlinks
 ) {
-    cpSync(from, to, {
-        recursive: recursive,
-        dereference: dereference,
-        force: force,
-        errorOnExist: errorOnExist,
-        preserveTimestamps: preserveTimestamps,
-        verbatimSymlinks: verbatimSymlinks
-    });
+    try {
+        cpSync(from, to, { recursive, dereference, force, errorOnExist, preserveTimestamps, verbatimSymlinks });
+    } catch (error) {
+        throw coded(error);
+    }
 }
 
 export function mkdirNative(path, recursive) {

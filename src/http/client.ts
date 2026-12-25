@@ -1,4 +1,4 @@
-import { observeTask } from "../internal/transport";
+import { observeTask } from "../events/transport";
 import type {
     ClientRequest as NodeClientRequest,
     IncomingMessage as NodeIncomingMessage
@@ -12,7 +12,7 @@ import type { RequestOptions } from "./options";
 import { RequestState, ResponseWait, cancelResponseWait, ResponseHandlerEntry, removeResponseHandler } from "./state";
 import { IncomingMessage } from "./incoming";
 import { duplexFromNative } from "./upgrade";
-import { Wake } from "../internal/wake";
+import { Wake } from "../events/wake";
 import {
     applyHeaderValue,
     applyHeaderValues,
@@ -43,7 +43,7 @@ import {
     onRequestAbort,
     onRequestError,
     onRequestClose
-} from "../internal/http-handles";
+} from "./handles";
 
 export class ClientRequest implements WritableSink, StreamCompletion {
     private readonly handle: ClientRequestHandle;
@@ -107,8 +107,6 @@ export class ClientRequest implements WritableSink, StreamCompletion {
                     found = copy(guard.value.response);
                 } else if (storedFailure !== null) {
                     failure = copy(storedFailure);
-                } else if (guard.value.closed) {
-                    failure = "ERR_STREAM_PREMATURE_CLOSE: Request closed before a response arrived";
                 } else {
                     guard.value.nextId += 1;
                     id = guard.value.nextId;
@@ -212,19 +210,14 @@ function deliverResponse(nativeRequest: NodeClientRequest, state: Shared<Mutex<R
     const messageHandle = new IncomingMessageHandle(nativeResponse);
     let handlers: Shared<ResponseHandlerEntry>[] = [];
     let waiters: ResponseWait[] = [];
-    let deliver = false;
     {
         using guard = shared.value.lock();
-        if (guard.value.response === null && guard.value.failure === null && !guard.value.closed) {
-            guard.value.response = copy(messageHandle);
-            let emptyHandlers: Shared<ResponseHandlerEntry>[] = [];
-            handlers = replace(guard.value.handlers, move(emptyHandlers));
-            let emptyWaiters: ResponseWait[] = [];
-            waiters = replace(guard.value.waiters, move(emptyWaiters));
-            deliver = true;
-        }
+        guard.value.response = copy(messageHandle);
+        let emptyHandlers: Shared<ResponseHandlerEntry>[] = [];
+        handlers = replace(guard.value.handlers, move(emptyHandlers));
+        let emptyWaiters: ResponseWait[] = [];
+        waiters = replace(guard.value.waiters, move(emptyWaiters));
     }
-    if (!deliver) return;
     for (const waiter of waiters) waiter.wake.wake();
     for (const entry of handlers) {
         startResponseHandler(nativeRequest, copy(messageHandle), entry.value.handler);

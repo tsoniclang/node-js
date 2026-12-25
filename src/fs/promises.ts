@@ -1,12 +1,11 @@
 import { toDirents } from "./from-node";
-import { validateLength, validateTime } from "./options";
+import { validateLength, validateMode, validateTextEncoding, validateTime } from "./options";
 import { RmOptions as NodeRmOptions } from "fs";
 import {
     access as nodeAccess,
     appendFile as nodeAppendFile,
     chown as nodeChown,
     copyFile as nodeCopyFile,
-    cp as nodeCp,
     lchown as nodeLchown,
     link as nodeLink,
     lstat as nodeLstat,
@@ -38,7 +37,7 @@ import {
     StatOptions,
     Stats
 } from "../fs";
-import { FileHandleHandle, FileOpenGuard } from "../internal/fs-handles";
+import { FileHandleHandle, FileOpenGuard } from "./handles";
 import {
     toDirent,
     toStatFs,
@@ -54,6 +53,7 @@ declare function readdirNamesNative(path: string, recursive: boolean): Task<stri
 declare function readdirEntriesNative(path: string, recursive: boolean): Task<EntryRecord[]>;
 declare function statfsNative(path: string): Task<StatFsRecord>;
 declare function lstatNative(path: string, throwIfNoEntry: boolean): Task<StatRecord | null>;
+declare function readTextNative(path: string, encoding: string): Task<string>;
 declare function chmodNative(path: string, mode: uint32): Task<void>;
 declare function utimesNative(
     path: string,
@@ -112,9 +112,7 @@ export async function appendFile(path: string, data: owned<uint8[]>): Task<void>
 }
 
 export async function chmod(path: string, mode: uint32): Task<void> {
-    if (mode > 4095) {
-        throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
-    }
+    validateMode(mode);
     await chmodNative(path, mode);
 }
 
@@ -127,7 +125,7 @@ export async function copyFile(from: string, to: string): Task<void> {
 }
 
 export async function cp(from: string, to: string): Task<void> {
-    await nodeCp(from, to);
+    await cp(from, to, new CopyOptions());
 }
 
 export async function cp(from: string, to: string, options: CopyOptions): Task<void> {
@@ -229,11 +227,8 @@ export async function readFile(path: string): Task<uint8[]> {
 }
 
 export async function readFile(path: string, encoding: string): Task<string> {
-    if (encoding !== "utf8") {
-        throw new Error("ERR_INVALID_ARG_VALUE: The encoding must be utf8");
-    }
-    const text = await nodeReadFile(path, "utf8");
-    return text;
+    validateTextEncoding(encoding);
+    return await readTextNative(path, encoding);
 }
 
 export async function readdir(path: string): Task<string[]> {
@@ -354,9 +349,7 @@ async function openTask(
     hasMode: boolean,
     mode: uint32
 ): Task<FileHandle> {
-    if (hasMode && mode > 4095) {
-        throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
-    }
+    validateMode(mode);
     let guard = new OpenGuard(FileOpenGuard.create());
     const handle = await guard.open(path, flags, hasMode, mode);
     guard.disarm();

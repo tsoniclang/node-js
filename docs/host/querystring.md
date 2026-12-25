@@ -61,8 +61,22 @@ export function unescape(text: string): string;
 
 ### Tests
 
-The installed client is `contract/cases/querystring/values.ts`. Check
+The installed clients are `contract/cases/querystring/percent.ts`, `contract/cases/querystring/values.ts` and `contract/cases/querystring/options.ts`. Check
 repeated and empty names, missing equals signs, both key limit modes,
 malformed percent sequences, null options, disabled decoding and
 encoding, empty and repeated output, legacy escapes and round trips.
+Use a single ASCII byte array for escaped output and convert it once.
+When decoding, consume exactly the valid prefix of a malformed UTF-8
+sequence before emitting U+FFFD. An invalid triplet stays literal.
 Verify distinct names, immutable copies, `toString` and import behavior.
+
+Escaping emits only ASCII bytes. Failure to form a UTF-8 string from
+that result indicates a broken internal invariant and must report it.
+
+### Files of querystring
+
+- `contract/cases/querystring/percent.out`, `contract/cases/querystring/percent.ts`
+- `contract/cases/querystring/options.out`, `contract/cases/querystring/options.ts`
+- `contract/cases/querystring/values.out`, `contract/cases/querystring/values.ts`
+- `src/querystring.ts`
+- `src/querystring/options.ts`

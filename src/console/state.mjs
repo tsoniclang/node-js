@@ -13,10 +13,7 @@ export class ConsoleState {
     setDepth(value) { this.#depth = value; }
 
     count(label) { return this.#counts.get(label) ?? null; }
-    setCount(label, value) {
-        if (value === null) this.#counts.delete(label);
-        else this.#counts.set(label, value);
-    }
+    setCount(label, value) { this.#counts.set(label, value); }
 
     start(label) { return this.#times.get(label) ?? null; }
     setStart(label, value) {

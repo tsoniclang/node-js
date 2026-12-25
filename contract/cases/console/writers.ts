@@ -11,9 +11,9 @@ export async function main(): Task<void> {
     let options = new ConsoleOptions();
     options.stdout = copy(outWriter);
     options.stderr = copy(errWriter);
-    options.colorMode = "never";
     const client = new Console(options);
 
+    await client.groupEnd();
     await client.log("log %s %d %%", "value", "42", "extra");
     await client.info("info %i %f", "7", "1.5");
     await client.debug("debug %o %O", "one", "two");
@@ -24,6 +24,8 @@ export async function main(): Task<void> {
     await client.trace("trace %s", "t");
     await client.assert(false, "assert %s", "a");
 
+    await client.trace("");
+    await client.assert(false, "");
     await outWriter.end();
     await errWriter.end();
     const outText = await text(copy(outPass));
@@ -34,11 +36,11 @@ export async function main(): Task<void> {
     errPass.close();
 
     const expectedOut = "log value 42 % extra\ninfo 7 1.5\ndebug 'one' 'two'\nraw";
-    const expectedErr = "warn w\nerror e tail\nTrace: trace t\nAssertion failed: assert a\n";
+    const expectedErr = "warn w\nerror e tail\nTrace: trace t\nAssertion failed: assert a\nTrace\nAssertion failed: \n";
     if (outText !== expectedOut) throw new Error("unexpected stdout bytes");
     if (errText !== expectedErr) throw new Error("unexpected stderr bytes");
 
     stdout().write("out:" + outText + "\n");
-    stdout().write("err:" + errText);
+    stdout().write("err:" + errText.trim() + "\n");
     stdout().write("writers ok\n");
 }

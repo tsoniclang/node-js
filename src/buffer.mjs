@@ -6,8 +6,7 @@ export function transcodeBytes(source, from, to) {
     try {
         return new Uint8Array(transcode(source, from, to));
     } catch (error) {
-        if (error.code && !error.message.startsWith(error.code + ":")) throw new Error(error.code + ": " + error.message);
-        throw error;
+        throw new Error(error.code + ": " + error.message);
     }
 }
 export function isAsciiBytes(data) { return isAscii(data); }

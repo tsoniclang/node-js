@@ -1,28 +1,34 @@
-import { coded, subscribe } from "./internal/transport.mjs";
+import { coded, subscribe } from "./events/transport.mjs";
 import { createSocket as nodeCreateSocket } from "dgram";
 
-function remoteRecord(socket) {
-    try {
-        const found = socket.remoteAddress();
-        if (found !== null && typeof found === "object") {
-            return found;
-        }
-    } catch {
-    }
-    return null;
+export function createSocketNative(family, reuseAddr, ipv6Only, recvBufferSize, sendBufferSize) {
+    const options = { type: family };
+    if (reuseAddr !== null) options.reuseAddr = reuseAddr;
+    if (ipv6Only !== null) options.ipv6Only = ipv6Only;
+    if (recvBufferSize !== null) options.recvBufferSize = recvBufferSize;
+    if (sendBufferSize !== null) options.sendBufferSize = sendBufferSize;
+    return nodeCreateSocket(options);
 }
 
-export function createSocketNative(family, reuseAddr, ipv6Only, recvBufferSize, sendBufferSize) {
+export function setTTLNative(socket, ttl, multicast) {
     try {
-        const options = { type: family };
-        if (reuseAddr !== null) options.reuseAddr = reuseAddr;
-        if (ipv6Only !== null) options.ipv6Only = ipv6Only;
-        if (recvBufferSize !== null) options.recvBufferSize = recvBufferSize;
-        if (sendBufferSize !== null) options.sendBufferSize = sendBufferSize;
-        return nodeCreateSocket(options);
-    } catch (error) {
-        throw coded(error);
-    }
+        if (multicast) socket.setMulticastTTL(ttl);
+        else socket.setTTL(ttl);
+    } catch (error) { throw coded(error); }
+}
+
+export function setFlagNative(socket, enabled, broadcast) {
+    try {
+        if (broadcast) socket.setBroadcast(enabled);
+        else socket.setMulticastLoopback(enabled);
+    } catch (error) { throw coded(error); }
+}
+
+export function membershipNative(socket, group, local, add) {
+    try {
+        if (add) socket.addMembership(group, local ?? undefined);
+        else socket.dropMembership(group, local ?? undefined);
+    } catch (error) { throw coded(error); }
 }
 
 function waitFor(socket, event, start) {
@@ -41,15 +47,18 @@ function waitFor(socket, event, start) {
         socket.on("error", failed);
         socket.on("close", closed);
         try {
-            if (start) start();
+            start();
         } catch (error) {
             failed(error);
         }
     });
 }
 
-export function waitListening(socket) {
-    return waitFor(socket, "listening");
+export function bindNative(socket, port, address) {
+    return waitFor(socket, "listening", () => {
+        if (address === null) socket.bind(port);
+        else socket.bind(port, address);
+    });
 }
 
 export function closeSocket(socket) {
@@ -93,49 +102,14 @@ export function disconnectNative(socket) {
     }
 }
 
-export function addressText(socket) {
-    try {
-        const found = socket.address();
-        return typeof found.address === "string" ? found.address : "";
-    } catch (error) {
-        throw coded(error);
-    }
+export function boundFields(socket) {
+    try { return socket.address(); }
+    catch (error) { throw coded(error); }
 }
 
-export function addressFamily(socket) {
-    try {
-        const found = socket.address();
-        return typeof found.family === "string" ? found.family : "";
-    } catch (error) {
-        throw coded(error);
-    }
-}
-
-export function addressPort(socket) {
-    try {
-        const found = socket.address();
-        return typeof found.port === "number" ? found.port : 0;
-    } catch (error) {
-        throw coded(error);
-    }
-}
-
-export function remoteAddressText(socket) {
-    const found = remoteRecord(socket);
-    if (found === null) return null;
-    return typeof found.address === "string" ? found.address : null;
-}
-
-export function remoteAddressFamily(socket) {
-    const found = remoteRecord(socket);
-    if (found === null) return null;
-    return typeof found.family === "string" ? found.family : null;
-}
-
-export function remoteAddressPort(socket) {
-    const found = remoteRecord(socket);
-    if (found === null) return null;
-    return typeof found.port === "number" ? found.port : null;
+export function peerFields(socket) {
+    try { return socket.remoteAddress(); }
+    catch (error) { throw coded(error); }
 }
 
 export function onMessageNative(socket, sink) {

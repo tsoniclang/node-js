@@ -338,20 +338,7 @@ export function urlToHttpOptions(url: URL): HttpUrlOptions {
 }
 
 function stripHostnameBrackets(hostname: string): string {
-    if (!hostname.startsWith("[") || !hostname.endsWith("]")) {
-        return hostname;
-    }
-    const open = hostname.find("[");
-    if (open === null) {
-        return hostname;
-    }
-    const from = open.next();
-    if (from === null) {
-        return hostname;
-    }
-    const close = hostname.findLast("]");
-    if (close === null || !(from < close)) {
-        return hostname;
-    }
-    return hostname.slice(from, close);
+    const from = hostname.start.after("[");
+    if (from === null) return hostname;
+    return hostname.slice(from, hostname.end.previous() ?? hostname.end);
 }

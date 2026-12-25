@@ -1,3 +1,4 @@
+import { clear } from "node:console";
 import { isatty, ReadStream, WriteStream, WindowSize } from "node:tty";
 import { stdin, stdout, stderr } from "node:process";
 
@@ -9,14 +10,16 @@ function checkOutput(stream: WriteStream, fd: int32): void {
         const rows = stream.rows();
         if (columns === null || rows === null) throw new Error("no dimensions");
         if (columns !== size.columns || rows !== size.rows) throw new Error("window size mismatch");
+        if (size.columns !== 80 || size.rows !== 24) throw new Error("terminal dimensions");
         const bits = stream.getColorDepth();
-        if (bits < 1 || !stream.hasColors(2)) throw new Error("color capability");
+        if (bits < 1 || !stream.hasColors(2) || stream.hasColors() !== (bits >= 4)) throw new Error("color capability");
         stream.cursorTo(0);
         stream.cursorTo(0, 0);
         stream.moveCursor(1, 0);
         stream.clearLine(0);
         stream.clearScreenDown();
     } else {
+        if (stream.columns() !== null || stream.rows() !== null) throw new Error("pipe dimensions");
         if (stream.hasColors() || stream.cursorTo(0) || stream.moveCursor(1, 0)) throw new Error("pipe");
         if (stream.clearScreenDown() || stream.clearLine(0)) throw new Error("pipe clear");
         try {
@@ -62,10 +65,13 @@ function checkInput(stream: ReadStream): void {
     stream.close();
 }
 
-export function main(): void {
+export async function main(): Task<void> {
+    const dimensions = new WindowSize(120, 32);
+    if (dimensions.columns !== 120 || dimensions.rows !== 32) throw new Error("dimensions");
     if (isatty(-1)) throw new Error("unknown descriptor");
     checkInput(stdin());
     checkOutput(stdout(), 1);
     checkOutput(stderr(), 2);
+    await clear();
     stdout().write("terminal checks passed\n");
 }

@@ -1,4 +1,4 @@
-import { observeTask } from "./internal/transport";
+import { observeTask } from "./events/transport";
 import {
     getDefaultAutoSelectFamily as nodeGetDefaultAutoSelectFamily,
     setDefaultAutoSelectFamily as nodeSetDefaultAutoSelectFamily,
@@ -6,7 +6,7 @@ import {
     setDefaultAutoSelectFamilyAttemptTimeout as nodeSetDefaultAutoSelectFamilyAttemptTimeout
 } from "net";
 import type { Server as NodeServer, Socket as NodeSocket } from "net";
-import { NativeStream, StreamReader, adoptNative } from "./internal/stream";
+import { NativeStream, StreamReader, adoptNative } from "./stream/platform";
 import { EventSubscription } from "./events";
 import type {
     ReadableSource,
@@ -14,8 +14,8 @@ import type {
     StreamStage,
     StreamCompletion
 } from "./stream/contracts";
-import { ServerHandle, SocketHandle } from "./internal/net-handles";
-import { AddressInfo, ConnectOptions, ServerOptions, checkPort } from "./net/addresses";
+import { ServerHandle, SocketHandle } from "./net/handles";
+import { AddressInfo, ConnectOptions, ServerOptions, checkPort, AddressFields, addressInfo } from "./net/addresses";
 
 export { AddressInfo, SocketAddress, ConnectOptions, ServerOptions } from "./net/addresses";
 export { BlockList } from "./net/blocklist";
@@ -32,15 +32,9 @@ declare function closeServer(server: NodeServer): Task<void>;
 declare function getConnectionsNative(server: NodeServer): Task<uint32>;
 declare function serverMaxConnections(server: NodeServer): float64;
 declare function setServerMaxConnections(server: NodeServer, value: int32): void;
-declare function serverAddressText(server: NodeServer): string | null;
-declare function serverAddressFamily(server: NodeServer): string | null;
-declare function serverAddressPort(server: NodeServer): uint32 | null;
-declare function socketRemoteText(socket: NodeSocket): string | null;
-declare function socketRemoteFamily(socket: NodeSocket): string | null;
-declare function socketRemotePort(socket: NodeSocket): uint32 | null;
-declare function socketLocalText(socket: NodeSocket): string | null;
-declare function socketLocalFamily(socket: NodeSocket): string | null;
-declare function socketLocalPort(socket: NodeSocket): uint32 | null;
+declare function serverAddressFields(server: NodeServer): AddressFields | null;
+declare function socketRemoteFields(socket: NodeSocket): AddressFields | null;
+declare function socketLocalFields(socket: NodeSocket): AddressFields | null;
 declare function socketIsConnected(socket: NodeSocket): boolean;
 declare function socketIsDestroyed(socket: NodeSocket): boolean;
 declare function socketBytesRead(socket: NodeSocket): float64;
@@ -64,6 +58,7 @@ declare function guardConnections(server: NodeServer): void;
 declare function emitServerError(server: NodeServer, error: Error): void;
 declare function emitSocketError(socket: NodeSocket, error: Error): void;
 declare function destroySocket(socket: NodeSocket): void;
+declare function resetSocket(socket: NodeSocket): void;
 
 export class Server {
     private readonly handle: ServerHandle;
@@ -87,7 +82,7 @@ export class Server {
         return this.listenPathTask(path);
     }
 
-    address(): AddressInfo | null { return serverAddressOf(this.handle.native()); }
+    address(): AddressInfo | null { return addressInfo(serverAddressFields(this.handle.native())); }
     close(): Task<void> { return this.closeTask(); }
 
     async getConnections(): Task<uint32> {
@@ -99,9 +94,6 @@ export class Server {
     maxConnections(): int32 { return int32(serverMaxConnections(this.handle.native())); }
 
     setMaxConnections(value: int32): void {
-        if (value < 0) {
-            throw new Error("ERR_OUT_OF_RANGE: The max connections must not be negative");
-        }
         setServerMaxConnections(this.handle.native(), value);
     }
 
@@ -143,7 +135,7 @@ export class Server {
         }
         await waitListening(native);
         handle.markListening();
-        const info = serverAddressOf(native);
+        const info = addressInfo(serverAddressFields(native));
         if (info === null) {
             throw new Error("ERR_SERVER_NOT_RUNNING: The server has no address");
         }
@@ -249,11 +241,7 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
         if (socketIsDestroyed(native)) {
             return;
         }
-        try {
-            native.resetAndDestroy();
-        } catch {
-            destroySocket(native);
-        }
+        resetSocket(native);
     }
 
     pause(): void { this.reader.pause(); }
@@ -276,8 +264,8 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
 
     isConnected(): boolean { return socketIsConnected(this.handle.native()); }
     isDestroyed(): boolean { return socketIsDestroyed(this.handle.native()); }
-    remoteAddress(): AddressInfo | null { return remoteAddressOf(this.handle.native()); }
-    localAddress(): AddressInfo | null { return localAddressOf(this.handle.native()); }
+    remoteAddress(): AddressInfo | null { return addressInfo(socketRemoteFields(this.handle.native())); }
+    localAddress(): AddressInfo | null { return addressInfo(socketLocalFields(this.handle.native())); }
     bytesRead(): int64 { return int64(socketBytesRead(this.handle.native())); }
     bytesWritten(): int64 { return int64(socketBytesWritten(this.handle.native())); }
     ref(): void {
@@ -435,20 +423,6 @@ function validateConnect(options: ConnectOptions): void {
     }
 }
 
-function serverAddressOf(native: NodeServer): AddressInfo | null {
-    const text = serverAddressText(native);
-    if (text === null) {
-        return null;
-    }
-    const family = serverAddressFamily(native);
-    const port = serverAddressPort(native);
-    return new AddressInfo(
-        text,
-        family === null ? "" : family,
-        port === null ? 0 : port
-    );
-}
-
 async function* socketValues(handle: owned<SocketHandle>, reader: owned<StreamReader>): AsyncSequence<uint8[]> {
     let complete = false;
     try {
@@ -465,34 +439,6 @@ async function* socketValues(handle: owned<SocketHandle>, reader: owned<StreamRe
             destroySocket(handle.native());
         }
     }
-}
-
-function remoteAddressOf(native: NodeSocket): AddressInfo | null {
-    const text = socketRemoteText(native);
-    if (text === null) {
-        return null;
-    }
-    const family = socketRemoteFamily(native);
-    const port = socketRemotePort(native);
-    return new AddressInfo(
-        text,
-        family === null ? "" : family,
-        port === null ? 0 : port
-    );
-}
-
-function localAddressOf(native: NodeSocket): AddressInfo | null {
-    const text = socketLocalText(native);
-    if (text === null) {
-        return null;
-    }
-    const family = socketLocalFamily(native);
-    const port = socketLocalPort(native);
-    return new AddressInfo(
-        text,
-        family === null ? "" : family,
-        port === null ? 0 : port
-    );
 }
 
 function buildServer(options: ServerOptions): Server {

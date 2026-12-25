@@ -16,17 +16,16 @@ import type { SecureContext } from "./tls";
 import { EventSubscription } from "./events";
 import type { AddressInfo } from "./net";
 import type { Duplex } from "./stream";
-import { observeTask } from "./internal/transport";
+import { observeTask } from "./events/transport";
 import {
     ClientRequestHandle,
     ServerHandle as HttpServerHandle
-} from "./internal/http-handles";
-import { AgentSlot, ServerHandle } from "./internal/https-handles";
+} from "./http/handles";
+import { AgentSlot, ServerHandle } from "./https/handles";
 import {
     AgentOptions,
     ServerOptions,
     RequestOptions,
-    validateAgentOptions,
     validateHttpsServerOptions
 } from "./https/options";
 import { secureConnectionSink } from "./https/server";
@@ -129,7 +128,6 @@ export class Agent implements ImplicitlyCopyable {
 }
 
 function pool(options: AgentOptions): NodeAgent {
-    validateAgentOptions(options);
     return createAgent(
         options.keepAlive, options.keepAliveMsecs, options.maxSockets, options.maxTotalSockets,
         options.maxFreeSockets, options.timeout, options.scheduling, options.ca, options.cert,

@@ -29,7 +29,7 @@ import {
     onResponseTimeout,
     onResponseError,
     onResponseClose
-} from "../internal/http-handles";
+} from "./handles";
 
 export class ServerResponse implements WritableSink, StreamCompletion {
     private readonly handle: ServerResponseHandle;

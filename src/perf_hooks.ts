@@ -168,14 +168,6 @@ export class PerformanceObserver {
     }
 
     observe(options: PerformanceObserverOptions): void {
-        for (const entryType of options.entryTypes) {
-            if (entryType !== "mark" && entryType !== "measure") {
-                throw new Error("ERR_INVALID_ARG_VALUE: The entry types must be mark or measure");
-            }
-        }
-        if (options.entryTypes.count === 0) {
-            throw new Error("ERR_INVALID_ARG_VALUE: The entry types must not be empty");
-        }
         observeNode(this.observer, options.entryTypes, options.buffered);
     }
 
@@ -329,12 +321,6 @@ function validateMeasureOptions(options: MeasureOptions): void {
     if (options.endMark !== null && options.end !== null) {
         throw new Error(
             "ERR_INVALID_ARG_VALUE: MeasureOptions cannot set both endMark and end"
-        );
-    }
-    const duration = options.duration;
-    if (duration !== null && (!(duration >= 0.0) || duration > 1.7976931348623157e308)) {
-        throw new Error(
-            "ERR_OUT_OF_RANGE: The duration must be a finite non-negative number"
         );
     }
 }

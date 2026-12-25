@@ -1,12 +1,10 @@
-export class IpAddress implements ImplicitlyCopyable {
-    readonly family: int32;
+export class IPv6Address implements ImplicitlyCopyable {
     readonly w0: uint32;
     readonly w1: uint32;
     readonly w2: uint32;
     readonly w3: uint32;
 
-    constructor(family: int32, w0: uint32, w1: uint32, w2: uint32, w3: uint32) {
-        this.family = family;
+    constructor(w0: uint32, w1: uint32, w2: uint32, w3: uint32) {
         this.w0 = w0;
         this.w1 = w1;
         this.w2 = w2;
@@ -117,15 +115,15 @@ function parseIPv6Groups(text: string, allowIPv4: boolean): uint32[] | null {
     return move(groups);
 }
 
-function packIPv6(groups: uint32[]): IpAddress {
+function packIPv6(groups: uint32[]): IPv6Address {
     const w0 = (groups[0] << 16) | groups[1];
     const w1 = (groups[2] << 16) | groups[3];
     const w2 = (groups[4] << 16) | groups[5];
     const w3 = (groups[6] << 16) | groups[7];
-    return new IpAddress(6, w0, w1, w2, w3);
+    return new IPv6Address(w0, w1, w2, w3);
 }
 
-export function parseIPv6(text: string): IpAddress | null {
+export function parseIPv6(text: string): IPv6Address | null {
     let body = text;
     const zoneParts = body.split("%");
     if (zoneParts.count === 2) {
@@ -183,89 +181,51 @@ export function parseIPv6(text: string): IpAddress | null {
     return packIPv6(all);
 }
 
-export function parseAddress(text: string): IpAddress | null {
-    const v4 = parseIPv4(text);
-    if (v4 !== null) {
-        return new IpAddress(4, v4, 0, 0, 0);
+function hexGroup(group: uint32): string {
+    if (group === 0) return "0";
+    let value = group;
+    let text = "";
+    while (value !== 0) {
+        const digit = value & 15;
+        const character = string.fromCode(digit < 10 ? 48 + digit : 87 + digit);
+        if (character === null) throw new Error("An IPv6 digit must be ASCII");
+        text = character + text;
+        value = value >> 4;
     }
-    return parseIPv6(text);
+    return text;
 }
 
-function wordMatches(left: uint32, right: uint32, bits: uint32): boolean {
-    if (bits === 0) {
-        return true;
+export function formatIPv6(address: IPv6Address): string {
+    const a = address.w0;
+    const b = address.w1;
+    const c = address.w2;
+    const d = address.w3;
+    // Node prints a dotted tail for IPv4-mapped addresses and for exactly six leading zero groups.
+    if (a === 0 && b === 0 && (c === 65535 || (c === 0 && d > 65535))) {
+        const prefix = c === 65535 ? "::ffff:" : "::";
+        return prefix + `${d >> 24}.${(d >> 16) & 255}.${(d >> 8) & 255}.${d & 255}`;
     }
-    if (bits >= 32) {
-        return left === right;
-    }
-    const shift: uint32 = 32 - bits;
-    return (left >> shift) === (right >> shift);
-}
-
-export function inSubnet(address: IpAddress, network: IpAddress, prefix: int32): boolean {
-    if (address.family !== network.family || prefix < 0) {
-        return false;
-    }
-    if (address.family === 4) {
-        if (prefix > 32) {
-            return false;
+    const words: uint32[] = [a >> 16, a & 65535, b >> 16, b & 65535, c >> 16, c & 65535, d >> 16, d & 65535];
+    // Compress the first longest run of at least two zeros.
+    let start: uint32 = 8;
+    let longest: uint32 = 1;
+    let run: uint32 = 0;
+    for (let i: uint32 = 0; i < 8; i += 1) {
+        run = words[i] === 0 ? run + 1 : 0;
+        if (run > longest) {
+            longest = run;
+            start = i + 1 - run;
         }
-        return wordMatches(address.w0, network.w0, uint32(prefix));
     }
-    if (prefix > 128) {
-        return false;
+    let text = "";
+    for (let i: uint32 = 0; i < 8; i += 1) {
+        if (i === start) {
+            text += "::";
+            i += longest - 1;
+        } else {
+            if (i !== 0 && i !== start + longest) text += ":";
+            text += hexGroup(words[i]);
+        }
     }
-    let remaining: uint32 = uint32(prefix);
-    if (remaining <= 32) {
-        return wordMatches(address.w0, network.w0, remaining);
-    }
-    if (!wordMatches(address.w0, network.w0, 32)) {
-        return false;
-    }
-    remaining -= 32;
-    if (remaining <= 32) {
-        return wordMatches(address.w1, network.w1, remaining);
-    }
-    if (!wordMatches(address.w1, network.w1, 32)) {
-        return false;
-    }
-    remaining -= 32;
-    if (remaining <= 32) {
-        return wordMatches(address.w2, network.w2, remaining);
-    }
-    if (!wordMatches(address.w2, network.w2, 32)) {
-        return false;
-    }
-    remaining -= 32;
-    return wordMatches(address.w3, network.w3, remaining);
-}
-
-function compareWords(a0: uint32, a1: uint32, a2: uint32, a3: uint32, b0: uint32, b1: uint32, b2: uint32, b3: uint32): int32 {
-    if (a0 !== b0) {
-        return a0 < b0 ? -1 : 1;
-    }
-    if (a1 !== b1) {
-        return a1 < b1 ? -1 : 1;
-    }
-    if (a2 !== b2) {
-        return a2 < b2 ? -1 : 1;
-    }
-    if (a3 !== b3) {
-        return a3 < b3 ? -1 : 1;
-    }
-    return 0;
-}
-
-export function ipCompare(left: IpAddress, right: IpAddress): int32 {
-    if (left.family !== right.family) {
-        return left.family < right.family ? -1 : 1;
-    }
-    return compareWords(left.w0, left.w1, left.w2, left.w3, right.w0, right.w1, right.w2, right.w3);
-}
-
-export function inRange(address: IpAddress, start: IpAddress, end: IpAddress): boolean {
-    if (address.family !== start.family || address.family !== end.family) {
-        return false;
-    }
-    return ipCompare(address, start) >= 0 && ipCompare(address, end) <= 0;
+    return text;
 }

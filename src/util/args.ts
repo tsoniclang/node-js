@@ -68,13 +68,10 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
         const name = entry.key;
         const short = option.short;
         if (short !== null) {
-            if (!isSingleCharacter(short)) {
+            if (short.offset16(short.end) !== 1) {
                 throw new Error("ERR_INVALID_ARG_VALUE: A short option name must be one character");
             }
-            if (byShort.has(short)) {
-                throw new Error("ERR_INVALID_ARG_VALUE: The short option is already used: " + short);
-            }
-            byShort.set(short, name);
+            if (!byShort.has(short)) byShort.set(short, name);
         }
     }
 
@@ -155,8 +152,7 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
         }
 
         let pos = nextPosition(arg, arg.start);
-        let groupDone = false;
-        while (pos < arg.end && !groupDone) {
+        while (true) {
             const after = pos.next();
             if (after === null) {
                 break;
@@ -182,7 +178,7 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
                     if (i + 1 < args.count) i += 1;
                 }
                 recordValue(values, shortName, value, multiple);
-                groupDone = true;
+                break;
             } else {
                 recordValue(values, shortName, "true", multiple);
                 pos = move(after);
@@ -226,16 +222,8 @@ function addPositional(positionals: mut<string[]>, arg: string, allowPositionals
 }
 
 
-function isSingleCharacter(text: string): boolean {
-    return text.characterCount === 1;
-}
-
 function nextPosition(text: string, at: Position): Position {
-    const next = at.next();
-    if (next === null) {
-        return text.end;
-    }
-    return move(next);
+    return at.next() ?? text.end;
 }
 
 function recordValue(

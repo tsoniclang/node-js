@@ -2,8 +2,8 @@ import { timingSafeEqual as nodeTimingSafeEqual } from "crypto";
 import { getCiphers as nodeGetCiphers } from "crypto";
 import { getHashes as nodeGetHashes } from "crypto";
 import { randomInt as nodeRandomInt } from "crypto";
-import { normalizeEncoding } from "./internal/encoding";
-import { KeyInput } from "./internal/crypto-handles";
+import { normalizeEncoding } from "./buffer/encoding";
+import { KeyInput } from "./crypto/handles";
 import { hash as nodeHash } from "crypto";
 import { randomBytes as nodeRandomBytes } from "crypto";
 import { randomUUID as nodeRandomUUID } from "crypto";
@@ -15,7 +15,7 @@ import type {
     SignHandle,
     VerifyHandle,
     KeyObjectHandle
-} from "./internal/crypto-handles";
+} from "./crypto/handles";
 
 type KeyPairRecord = {
     publicKey: string,
@@ -316,19 +316,21 @@ function nativeKey(key: KeyObject): KeyObjectHandle {
 }
 
 export function hash(algorithm: string, data: string): string {
-    return nodeHash(requireAlgorithm(algorithm), data);
+    try { return nodeHash(algorithm, data); }
+    catch (error) { throw new Error("ERR_CRYPTO_INVALID_DIGEST: " + error.message); }
 }
 
 export function hash(algorithm: string, data: Slice<uint8>): string {
-    return nodeHash(requireAlgorithm(algorithm), data);
+    try { return nodeHash(algorithm, data); }
+    catch (error) { throw new Error("ERR_CRYPTO_INVALID_DIGEST: " + error.message); }
 }
 
 export function createHash(algorithm: string): Hash {
-    return new Hash(createHashNative(requireAlgorithm(algorithm)));
+    return new Hash(createHashNative(algorithm));
 }
 
 export function createHmac(algorithm: string, key: Slice<uint8>): Hmac {
-    return new Hmac(createHmacNative(requireAlgorithm(algorithm), key));
+    return new Hmac(createHmacNative(algorithm, key));
 }
 
 export function createCipheriv(algorithm: string, key: Slice<uint8>, iv: uint8[] | null): Cipher {
@@ -362,13 +364,12 @@ export function randomInt(min: uint32, max: uint32): uint32 {
 
 export function pbkdf2Sync(password: Slice<uint8>, salt: Slice<uint8>, iterations: uint32, keylen: uint32, digest: string): uint8[] {
     checkKeyLength(keylen);
-    return pbkdf2SyncNative(password, salt, iterations, keylen, requireAlgorithm(digest));
+    return pbkdf2SyncNative(password, salt, iterations, keylen, digest);
 }
 
 export async function pbkdf2(password: owned<uint8[]>, salt: owned<uint8[]>, iterations: uint32, keylen: uint32, digest: string): Task<uint8[]> {
     checkKeyLength(keylen);
-    const algorithm = requireAlgorithm(digest);
-    const result = await pbkdf2Native(move(password), move(salt), iterations, keylen, algorithm);
+    const result = await pbkdf2Native(move(password), move(salt), iterations, keylen, digest);
     return move(result);
 }
 
@@ -397,11 +398,11 @@ async function scryptTask(password: owned<uint8[]>, salt: owned<uint8[]>, keylen
 }
 
 export function createSign(algorithm: string): Sign {
-    return new Sign(createSignNative(requireAlgorithm(algorithm)));
+    return new Sign(createSignNative(algorithm));
 }
 
 export function createVerify(algorithm: string): Verify {
-    return new Verify(createVerifyNative(requireAlgorithm(algorithm)));
+    return new Verify(createVerifyNative(algorithm));
 }
 
 export async function generateKeyPair(type: string, options: KeyPairOptions): Task<KeyPair> {
@@ -438,13 +439,12 @@ export function diffieHellman(privateKey: KeyObject, publicKey: KeyObject): uint
 
 export function hkdfSync(digest: string, key: Slice<uint8>, salt: Slice<uint8>, info: Slice<uint8>, length: uint32): uint8[] {
     checkKeyLength(length);
-    return hkdfSyncNative(requireAlgorithm(digest), key, salt, info, length);
+    return hkdfSyncNative(digest, key, salt, info, length);
 }
 
 export async function hkdf(digest: string, key: owned<uint8[]>, salt: owned<uint8[]>, info: owned<uint8[]>, length: uint32): Task<uint8[]> {
     checkKeyLength(length);
-    const algorithm = requireAlgorithm(digest);
-    const result = await hkdfNative(algorithm, move(key), move(salt), move(info), length);
+    const result = await hkdfNative(digest, move(key), move(salt), move(info), length);
     return move(result);
 }
 
@@ -474,19 +474,6 @@ async function randomFillTask(buffer: owned<uint8[]>): Task<uint8[]> {
 export function getHashes(): string[] { return nodeGetHashes(); }
 
 export function getCiphers(): string[] { return nodeGetCiphers(); }
-
-function requireAlgorithm(algorithm: string): string {
-    if (algorithm === "md5") return "md5";
-    if (algorithm === "sha1") return "sha1";
-    if (algorithm === "sha256") return "sha256";
-    if (algorithm === "sha384") return "sha384";
-    if (algorithm === "sha512") return "sha512";
-    if (algorithm === "sha3-224") return "sha3-224";
-    if (algorithm === "sha3-256") return "sha3-256";
-    if (algorithm === "sha3-384") return "sha3-384";
-    if (algorithm === "sha3-512") return "sha3-512";
-    throw new Error("ERR_INVALID_ARG_VALUE: The algorithm must be md5, sha1, sha256, sha384, sha512, sha3-224, sha3-256, sha3-384 or sha3-512");
-}
 
 function requireKeyPairType(type: string): string {
     if (type === "rsa" || type === "ec" || type === "ed25519" || type === "x25519") return type;

@@ -163,53 +163,21 @@ export function checkVersion(value: string | null, name: string): void {
     throw new Error("ERR_INVALID_ARG_VALUE: The " + name + " must be TLSv1, TLSv1.1, TLSv1.2 or TLSv1.3");
 }
 
-export function validateCredentials(
-    key: string | null, cert: string | null, pfx: string | uint8[] | null,
-    minVersion: string | null, maxVersion: string | null
-): void {
-    requireCredential(key, cert, pfx);
-    checkVersion(minVersion, "minVersion");
-    checkVersion(maxVersion, "maxVersion");
-}
-
-function requireCredential(
-    key: string | null,
-    cert: string | null,
-    pfx: string | uint8[] | null
-): void {
-    if (pfx !== null) {
-        return;
-    }
-    if (key === null || cert === null) {
-        throw new Error("ERR_INVALID_ARG_VALUE: A credential such as pfx or key and cert must be provided");
-    }
-}
-
-function requirePair(key: string | null, cert: string | null): void {
-    if (key === null && cert === null) {
-        return;
-    }
-    if (key === null || cert === null) {
-        throw new Error("ERR_INVALID_ARG_VALUE: key and cert must be provided together");
-    }
-}
-
 export function validateConnectOptions(options: ConnectOptions): void {
     checkPort(options.port);
     checkVersion(options.minVersion, "minVersion");
     checkVersion(options.maxVersion, "maxVersion");
-    requirePair(options.key, options.cert);
 }
 
 export function validateSecureContextOptions(options: SecureContextOptions): void {
-    validateCredentials(options.key, options.cert, options.pfx, options.minVersion, options.maxVersion);
+    checkVersion(options.minVersion, "minVersion");
+    checkVersion(options.maxVersion, "maxVersion");
 }
 
 export function validateServerOptions(options: ServerOptions): void {
-    validateCredentials(options.key, options.cert, options.pfx, options.minVersion, options.maxVersion);
-    if (options.ticketKeys !== null && options.ticketKeys.count !== 48) {
-        throw new Error("ERR_INVALID_ARG_VALUE: The ticket keys must be exactly 48 bytes");
-    }
+    checkVersion(options.minVersion, "minVersion");
+    checkVersion(options.maxVersion, "maxVersion");
+    if (options.ticketKeys !== null) validateTicketKeys(options.ticketKeys);
 }
 
 export function validateTicketKeys(keys: Slice<uint8>): void {

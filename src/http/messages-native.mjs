@@ -5,41 +5,23 @@ import {
     request as nodeRequest
 } from "http";
 import { Agent } from "./agent-native.mjs";
-import { coded, premature, headerObject, headerRecord } from "./base-native.mjs";
+import { coded, headerObject, headerRecord } from "./base-native.mjs";
 
 export function methodsNative() {
     return NodeMETHODS.slice();
 }
 
 export function statusCodesNative() {
-    const entries = [];
-    for (const key of Object.keys(NodeSTATUS_CODES)) {
-        const code = Number(key);
-        const message = NodeSTATUS_CODES[key];
-        if (Number.isInteger(code) && typeof message === "string") {
-            entries.push({ code: code, message: message });
-        }
-    }
-    return entries;
+    return Object.entries(NodeSTATUS_CODES).map(([code, message]) => ({ code: Number(code), message }));
 }
 
 export function createServerNative(keepAliveTimeout, headersTimeout, requestTimeout) {
     try {
         const options = {};
-        let any = false;
-        if (keepAliveTimeout !== null) {
-            options.keepAliveTimeout = keepAliveTimeout;
-            any = true;
-        }
-        if (headersTimeout !== null) {
-            options.headersTimeout = headersTimeout;
-            any = true;
-        }
-        if (requestTimeout !== null) {
-            options.requestTimeout = requestTimeout;
-            any = true;
-        }
-        return any ? nodeCreateServer(options) : nodeCreateServer();
+        if (keepAliveTimeout !== null) options.keepAliveTimeout = keepAliveTimeout;
+        if (headersTimeout !== null) options.headersTimeout = headersTimeout;
+        if (requestTimeout !== null) options.requestTimeout = requestTimeout;
+        return nodeCreateServer(options);
     } catch (error) {
         throw coded(error);
     }
@@ -77,7 +59,7 @@ export function createRequestNative(
         if (setHost !== null) {
             options.setHost = setHost;
         }
-        if (agent !== null && agent !== undefined) {
+        if (agent !== null) {
             options.agent = Agent.nativeOf(agent);
         }
         return nodeRequest(options);
@@ -98,45 +80,26 @@ export function requestUrlNative(url, method) {
 }
 
 export function setOutgoingHeader(message, name, values) {
-    try {
-        message.setHeader(name, values.length === 1 ? values[0] : values.slice());
-    } catch (error) {
-        throw coded(error);
-    }
+    message.setHeader(name, values.length === 1 ? values[0] : values.slice());
 }
 
 export function appendOutgoingHeader(message, name, value) {
-    try {
-        message.appendHeader(name, value);
-    } catch (error) {
-        throw coded(error);
-    }
+    message.appendHeader(name, value);
 }
 
 export function removeOutgoingHeader(message, name) {
-    try {
-        message.removeHeader(name);
-    } catch (error) {
-        throw coded(error);
-    }
+    message.removeHeader(name);
 }
 
 export function outgoingHeaderValues(message, name) {
-    try {
-        const value = message.getHeader(name);
-        if (value === undefined) {
-            return [];
-        }
-        if (Array.isArray(value)) {
-            return value.slice();
-        }
-        if (typeof value === "string") {
-            return [value];
-        }
-        return [String(value)];
-    } catch (error) {
-        throw coded(error);
+    const value = message.getHeader(name);
+    if (value === undefined) {
+        return [];
     }
+    if (Array.isArray(value)) {
+        return value.slice();
+    }
+    return [String(value)];
 }
 
 export function writeHead(response, statusCode, names, values) {
@@ -160,45 +123,25 @@ export function writeEarlyHints(response, names, values) {
 }
 
 export function addTrailers(message, names, values) {
-    try {
-        message.addTrailers(headerObject(names, values));
-    } catch (error) {
-        throw coded(error);
-    }
+    message.addTrailers(headerObject(names, values));
 }
 
 export function headerNames(message, trailers) {
     const record = headerRecord(message, trailers);
-    const names = [];
-    for (const name of Object.keys(record)) {
-        names.push(String(name).toLowerCase());
-    }
-    return names;
+    return Object.keys(record);
 }
 
 export function headerValues(message, trailers, name) {
-    const record = headerRecord(message, trailers);
-    const raw = record[name.toLowerCase()];
-    if (raw === undefined || raw === null) {
-        return [];
-    }
-    if (Array.isArray(raw)) {
-        const list = [];
-        for (const item of raw) {
-            list.push(String(item));
-        }
-        return list;
-    }
-    return [String(raw)];
+    return headerRecord(message, trailers)[name].slice();
 }
 
 export function readIncomingFields(message) {
     return {
         method: typeof message.method === "string" ? message.method : null,
-        url: typeof message.url === "string" ? message.url : null,
+        url: message.url,
         statusCode: typeof message.statusCode === "number" ? message.statusCode : null,
         statusMessage: typeof message.statusMessage === "string" ? message.statusMessage : null,
-        httpVersion: typeof message.httpVersion === "string" ? message.httpVersion : "",
+        httpVersion: message.httpVersion,
         complete: message.complete === true,
         aborted: message.aborted === true
     };
@@ -212,143 +155,51 @@ export function readOutgoingFields(message) {
 }
 
 export function responseStatusCode(response) {
-    return typeof response.statusCode === "number" ? response.statusCode : 0;
+    return response.statusCode;
 }
 
 export function setResponseStatusCode(response, value) {
-    try {
-        response.statusCode = value;
-    } catch (error) {
-        throw coded(error);
-    }
+    response.statusCode = value;
 }
 
 export function readServerFields(server) {
     return {
-        keepAliveTimeout: typeof server.keepAliveTimeout === "number" ? server.keepAliveTimeout : 0,
-        headersTimeout: typeof server.headersTimeout === "number" ? server.headersTimeout : 0,
-        requestTimeout: typeof server.requestTimeout === "number" ? server.requestTimeout : 0,
-        timeout: typeof server.timeout === "number" ? server.timeout : 0,
+        keepAliveTimeout: server.keepAliveTimeout,
+        headersTimeout: server.headersTimeout,
+        requestTimeout: server.requestTimeout,
+        timeout: server.timeout,
         maxHeadersCount: typeof server.maxHeadersCount === "number" ? server.maxHeadersCount : 0,
         maxRequestsPerSocket: typeof server.maxRequestsPerSocket === "number" ? server.maxRequestsPerSocket : 0
     };
 }
 
-export function serverAddressFields(server) {
-    const address = server.address();
-    if (address === null || address === undefined || typeof address === "string") {
-        return null;
-    }
-    return {
-        address: typeof address.address === "string" ? address.address : "",
-        family: typeof address.family === "string" ? address.family : "",
-        port: typeof address.port === "number" ? address.port : 0
-    };
-}
+export { serverAddressFields } from "../net.mjs";
 
 export function setServerKeepAliveTimeout(server, value) {
-    try {
-        server.keepAliveTimeout = value;
-    } catch (error) {
-        throw coded(error);
-    }
+    server.keepAliveTimeout = value;
 }
 
 export function setServerHeadersTimeout(server, value) {
-    try {
-        server.headersTimeout = value;
-    } catch (error) {
-        throw coded(error);
-    }
+    server.headersTimeout = value;
 }
 
 export function setServerRequestTimeout(server, value) {
-    try {
-        server.requestTimeout = value;
-    } catch (error) {
-        throw coded(error);
-    }
+    server.requestTimeout = value;
 }
 
 export function setServerTimeout(server, value) {
-    try {
-        server.timeout = value;
-    } catch (error) {
-        throw coded(error);
-    }
+    server.timeout = value;
 }
 
 export function setServerMaxHeadersCount(server, value) {
-    try {
-        server.maxHeadersCount = value;
-    } catch (error) {
-        throw coded(error);
-    }
+    server.maxHeadersCount = value;
 }
 
 export function setServerMaxRequestsPerSocket(server, value) {
-    try {
-        server.maxRequestsPerSocket = value;
-    } catch (error) {
-        throw coded(error);
-    }
+    server.maxRequestsPerSocket = value;
 }
 
-export function listenServer(server, port, host) {
-    return new Promise((resolve, reject) => {
-        let settled = false;
-        function cleanup() {
-            server.removeListener("listening", onListening);
-            server.removeListener("error", onError);
-            server.removeListener("close", onClose);
-        }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
-        function onListening() {
-            finish(() => resolve());
-        }
-        function onError(error) {
-            finish(() => reject(coded(error)));
-        }
-        function onClose() {
-            finish(() => reject(premature()));
-        }
-        server.on("listening", onListening);
-        server.on("error", onError);
-        server.on("close", onClose);
-        try {
-            if (host === null) {
-                server.listen(port);
-            } else {
-                server.listen(port, host);
-            }
-        } catch (error) {
-            finish(() => reject(coded(error)));
-        }
-    });
-}
-
-export function closeServer(server) {
-    return new Promise((resolve, reject) => {
-        try {
-            server.close((error) => {
-                if (error) {
-                    reject(coded(error));
-                } else {
-                    resolve();
-                }
-            });
-        } catch (error) {
-            reject(coded(error));
-        }
-    });
-}
+export { listenServer, closeServer } from "../net.mjs";
 
 export function guardServer(server) {
     server.on("error", () => {});
@@ -358,27 +209,15 @@ export function guardResponse(response) {
     response.on("error", () => {});
 }
 
-export function emitServerError(server, error) {
-    try {
-        server.emit("error", coded(error));
-    } catch {
-    }
+function emitError(target, error) {
+    try { target.emit("error", coded(error)); }
+    catch {}
 }
 
-export function emitRequestError(request, error) {
-    try {
-        request.emit("error", coded(error));
-    } catch {
-    }
-}
+export { emitError as emitServerError, emitError as emitRequestError };
 
 function destroyStream(stream) {
-    if (stream && stream.destroyed !== true) {
-        try {
-            stream.destroy();
-        } catch {
-        }
-    }
+    if (!stream.destroyed) stream.destroy();
 }
 
 export function destroyIncoming(message) {
@@ -398,11 +237,5 @@ export function destroyDuplex(socket) {
 }
 
 export function abortRequest(request) {
-    try {
-        if (request.destroyed !== true && request.aborted !== true) {
-            request.abort();
-        }
-    } catch (error) {
-        throw coded(error);
-    }
+    if (!request.destroyed && !request.aborted) request.abort();
 }

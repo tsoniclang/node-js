@@ -20,6 +20,12 @@ function expectCode(run: () => void, prefix: string, label: string): void {
 }
 
 export function main(): void {
+    let spaced = new TextDecoder(" UTF8 ", null, null);
+    let japanese = new TextDecoder("shift_jis", null, null);
+    const letter: uint8[] = [130, 160];
+    if (spaced.encoding !== "utf-8" || japanese.encoding !== "shift_jis" || japanese.decode(letter) !== "あ") {
+        throw new Error("platform labels");
+    }
     const plain = stripVTControlCharacters("\u001b[31mred\u001b[39m plain");
     if (plain !== "red plain") throw new Error("vt");
     stdout().write(plain + "\n");

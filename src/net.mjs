@@ -1,31 +1,14 @@
-import { coded, premature, writeFailure, subscribe } from "./internal/transport.mjs";
+import { finishOnce, coded, premature, writeFailure, subscribe } from "./events/transport.mjs";
 import { createServer as nodeCreateServer, connect as nodeConnect } from "net";
 import { finished as nodeFinished } from "stream/promises";
 
 export function createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay) {
-    try {
-        const options = {};
-        let hasOption = false;
-        if (allowHalfOpen !== null) {
-            options.allowHalfOpen = allowHalfOpen;
-            hasOption = true;
-        }
-        if (pauseOnConnect !== null) {
-            options.pauseOnConnect = pauseOnConnect;
-            hasOption = true;
-        }
-        if (keepAlive !== null) {
-            options.keepAlive = keepAlive;
-            hasOption = true;
-        }
-        if (keepAliveInitialDelay !== null) {
-            options.keepAliveInitialDelay = keepAliveInitialDelay;
-            hasOption = true;
-        }
-        return hasOption ? nodeCreateServer(options) : nodeCreateServer();
-    } catch (error) {
-        throw coded(error);
-    }
+    const options = {};
+    if (allowHalfOpen !== null) options.allowHalfOpen = allowHalfOpen;
+    if (pauseOnConnect !== null) options.pauseOnConnect = pauseOnConnect;
+    if (keepAlive !== null) options.keepAlive = keepAlive;
+    if (keepAliveInitialDelay !== null) options.keepAliveInitialDelay = keepAliveInitialDelay;
+    return nodeCreateServer(options);
 }
 
 function connectOptions(host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout) {
@@ -65,11 +48,7 @@ export function connectNode(host, port, localAddress, localPort, family, autoSel
 }
 
 export function connectPathNode(path) {
-    try {
-        return nodeConnect({ path: path });
-    } catch (error) {
-        throw coded(error);
-    }
+    return nodeConnect({ path });
 }
 
 export function connectSocketNode(socket, host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout) {
@@ -89,11 +68,7 @@ export function connectSocketNode(socket, host, port, localAddress, localPort, f
 }
 
 export function connectSocketPathNode(socket, path) {
-    try {
-        socket.connect({ path: path });
-    } catch (error) {
-        throw coded(error);
-    }
+    socket.connect({ path });
 }
 
 export function waitConnect(socket) {
@@ -110,31 +85,23 @@ export function waitConnect(socket) {
             resolve();
             return;
         }
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             socket.removeListener("connect", onConnect);
             socket.removeListener("error", onError);
             socket.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
         function onConnect() {
-            finish(() => resolve());
+            finish();
         }
         function onError(error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
         function onClose() {
             if (socket.errored) {
-                finish(() => reject(coded(socket.errored)));
+                finish(coded(socket.errored));
             } else {
-                finish(() => reject(premature()));
+                finish(premature());
             }
         }
         socket.on("connect", onConnect);
@@ -149,28 +116,20 @@ export function waitListening(server) {
             resolve();
             return;
         }
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             server.removeListener("listening", onListening);
             server.removeListener("error", onError);
             server.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
         function onListening() {
-            finish(() => resolve());
+            finish();
         }
         function onError(error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
         function onClose() {
-            finish(() => reject(premature()));
+            finish(premature());
         }
         server.on("listening", onListening);
         server.on("error", onError);
@@ -178,79 +137,60 @@ export function waitListening(server) {
     });
 }
 
+export function listenServer(server, port, host) {
+    try {
+        if (host === null) server.listen(port);
+        else server.listen(port, host);
+    } catch (error) {
+        return Promise.reject(coded(error));
+    }
+    return waitListening(server);
+}
+
 export function closeServer(server) {
-    return new Promise((resolve, reject) => {
-        try {
-            server.close((error) => {
-                if (error && error.code !== "ERR_SERVER_NOT_RUNNING") {
-                    reject(coded(error));
-                } else {
-                    resolve();
-                }
-            });
-        } catch (error) {
-            reject(coded(error));
-        }
-    });
+    return new Promise(resolve => server.close(() => resolve()));
 }
 
 export function getConnectionsNative(server) {
     return new Promise((resolve, reject) => {
-        try {
-            server.getConnections((error, count) => {
-                if (error) {
-                    reject(coded(error));
-                } else {
-                    resolve(count);
-                }
-            });
-        } catch (error) {
-            reject(coded(error));
-        }
+        server.getConnections((error, count) => {
+            if (error) reject(coded(error));
+            else resolve(count);
+        });
     });
 }
 
 export function serverMaxConnections(server) {
-    const value = server.maxConnections;
-    return typeof value === "number" && Number.isFinite(value) ? value : 0;
+    return server.maxConnections ?? 0;
 }
 
 export function setServerMaxConnections(server, value) {
-    try {
-        server.maxConnections = value;
-    } catch (error) {
-        throw coded(error);
-    }
+    server.maxConnections = value;
 }
 
-export function serverAddressText(server) {
+export function serverAddressFields(server) {
     const address = server.address();
-    if (address === null || address === undefined) return null;
-    if (typeof address === "string") return address;
-    return typeof address.address === "string" ? address.address : null;
+    return typeof address === "string" ? { address, family: "", port: 0 } : address;
 }
-export function serverAddressFamily(server) {
-    const address = server.address();
-    if (address === null || address === undefined || typeof address === "string") return null;
-    return typeof address.family === "string" ? address.family : null;
+
+export function socketRemoteFields(socket) {
+    const address = socket.remoteAddress;
+    if (address === undefined) return null;
+    return { address, family: socket.remoteFamily, port: socket.remotePort };
 }
-export function serverAddressPort(server) {
-    const address = server.address();
-    if (address === null || address === undefined || typeof address === "string") return null;
-    return typeof address.port === "number" ? address.port : null;
+
+export function socketLocalFields(socket) {
+    const address = socket.localAddress;
+    if (address === undefined) return null;
+    return { address, family: socket.localFamily, port: socket.localPort };
 }
-export function socketRemoteText(socket) { return typeof socket.remoteAddress === "string" ? socket.remoteAddress : null; }
-export function socketRemoteFamily(socket) { return typeof socket.remoteFamily === "string" ? socket.remoteFamily : null; }
-export function socketRemotePort(socket) { return typeof socket.remotePort === "number" ? socket.remotePort : null; }
-export function socketLocalText(socket) { return typeof socket.localAddress === "string" ? socket.localAddress : null; }
-export function socketLocalFamily(socket) { return typeof socket.localFamily === "string" ? socket.localFamily : null; }
-export function socketLocalPort(socket) { return typeof socket.localPort === "number" ? socket.localPort : null; }
+
 export function socketIsConnected(socket) {
     return !socket.destroyed && !socket.connecting && socket.readyState !== "opening" && socket.readyState !== "closed";
 }
 export function socketIsDestroyed(socket) { return socket.destroyed === true; }
-export function socketBytesRead(socket) { return typeof socket.bytesRead === "number" ? socket.bytesRead : 0; }
-export function socketBytesWritten(socket) { return typeof socket.bytesWritten === "number" ? socket.bytesWritten : 0; }
+export function socketBytesRead(socket) { return socket.bytesRead; }
+export function socketBytesWritten(socket) { return socket.bytesWritten; }
 
 export function socketStream(socket) { return socket; }
 
@@ -264,43 +204,28 @@ function writeChunk(socket, chunk) {
             reject(premature());
             return;
         }
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             socket.removeListener("error", onError);
             socket.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
         function onError(error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
         function onClose() {
             if (socket.errored) {
-                finish(() => reject(coded(socket.errored)));
+                finish(coded(socket.errored));
             } else {
-                finish(() => reject(premature()));
+                finish(premature());
             }
         }
         socket.on("error", onError);
         socket.on("close", onClose);
-        try {
-            socket.write(chunk, (error) => {
-                void chunk;
-                if (error) {
-                    finish(() => reject(writeFailure(socket, error)));
-                } else {
-                    finish(() => resolve());
-                }
-            });
-        } catch (error) {
-            finish(() => reject(writeFailure(socket, error)));
-        }
+        socket.write(chunk, error => {
+            void chunk;
+            if (error) finish(writeFailure(socket, error));
+            else finish();
+        });
     });
 }
 
@@ -321,45 +246,31 @@ export function endSocket(socket) {
             resolve();
             return;
         }
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             socket.removeListener("finish", onFinish);
             socket.removeListener("error", onError);
             socket.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
         function onFinish() {
-            finish(() => resolve());
+            finish();
         }
         function onError(error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
         function onClose() {
             if (socket.errored) {
-                finish(() => reject(coded(socket.errored)));
+                finish(coded(socket.errored));
             } else if (socket.writableFinished) {
-                finish(() => resolve());
+                finish();
             } else {
-                finish(() => reject(premature()));
+                finish(premature());
             }
         }
         socket.on("finish", onFinish);
         socket.on("error", onError);
         socket.on("close", onClose);
-        if (!socket.writableEnded) {
-            try {
-                socket.end();
-            } catch (error) {
-                finish(() => reject(coded(error)));
-            }
-        }
+        if (!socket.writableEnded) socket.end();
     });
 }
 
@@ -423,4 +334,8 @@ export function emitServerError(server, error) { server.emit("error", coded(erro
 export function emitSocketError(socket, error) { socket.emit("error", coded(error)); }
 export function destroySocket(socket) {
     if (!socket.destroyed) socket.destroy();
+}
+export function resetSocket(socket) {
+    try { socket.resetAndDestroy(); }
+    catch (error) { throw coded(error); }
 }

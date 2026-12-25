@@ -5,6 +5,8 @@ HTTP/1.1 over TLS. `Headers`, `IncomingMessage`, `ServerResponse`, `ClientReques
 ## node:https
 
 Agent and AgentOptions use the node:http contract with a TLS connection pool.
+The pool tests check zero values for per-origin, free and total socket
+limits. Server construction also accepts an empty initial context.
 
 ```ts
 export class AgentOptions {
@@ -147,7 +149,7 @@ All timeout and delay fields and arguments in this module are milliseconds.
 
 ## behavior
 
-- `Agent` and `AgentOptions` follow `node:http`: each `Agent` constructor initializes the whole object (the no-argument constructor starts with null option fields), and `globalAgent()` returns the shared TLS pool handle. `createServer` creates a TLS context from `key`/`cert` or `pfx`, the optional TLS fields and the server timeout fields. The no-argument `ServerOptions` constructor initializes every field with `null` defaults and requires `pfx` or another credential to be set. The `(key, cert)` constructor initializes every field and sets both credentials. Each constructor initializes the whole object. `pfx` bytes and `ticketKeys` bytes are copied at the call. A malformed credential or option throws at the call. `setSecureContext` validates and replaces the context for new handshakes; established sockets keep their original context. `setTicketKeys` accepts exactly 48 copied bytes and `getTicketKeys` returns a copy of the 48 current bytes. `METHODS()` and `STATUS_CODES()` return independent copies. The server is not listening until `listen`; a bind error rejects `listen` and reaches `onError`, with no unhandled rejection if the task is not awaited.
+- `Agent` and `AgentOptions` follow `node:http`: each `Agent` constructor initializes the whole object (the no-argument constructor starts with null option fields), and `globalAgent()` returns the shared TLS pool handle. `createServer` creates a TLS context from `key`/`cert` or `pfx`, the optional TLS fields and the server timeout fields. The no-argument `ServerOptions` constructor initializes every field with `null` defaults and permits an empty initial context for late selection through SNI. Node validates supplied credentials. The `(key, cert)` constructor initializes every field and sets both credentials. Each constructor initializes the whole object. `pfx` bytes and `ticketKeys` bytes are copied at the call. A malformed credential or option throws at the call. `setSecureContext` validates and replaces the context for new handshakes; established sockets keep their original context. `setTicketKeys` accepts exactly 48 copied bytes and `getTicketKeys` returns a copy of the 48 current bytes. `METHODS()` and `STATUS_CODES()` return independent copies. The server is not listening until `listen`; a bind error rejects `listen` and reaches `onError`, with no unhandled rejection if the task is not awaited.
 - The TLS handshake runs before HTTP parsing. Handshake failures are reported to `onClientError` and `onError`, never to `onRequest`; the connection is dropped. `onSecureConnection` runs after a successful handshake and before `onRequest`; a failing handler task reports to `onError` and closes the socket.
 - Requests, responses, headers, streaming reads/writes, `end()`, `end(text)`, `end(bytes)`, backpressure, abort, close, upgrade/connect, `writeContinue`, `writeEarlyHints`, `flushHeaders`, response and request trailers, `setNoDelay`, `setSocketKeepAlive`, `checkContinue`/`checkExpectation`, `finished()` and `writableEnded()`, and `Server.close()`/`closeAllConnections()` follow `node:http` exactly. `onUpgrade`/`onConnect` receive a `Duplex` owned by the handler, which must close it. Every handler task is started and observed by the wrapper; failures close the associated object and reach `onError`, never becoming unobserved rejections.
 - `request` and `get` use the same request/response ownership as `node:http`: `RequestOptions.headers` is copied at the call, response handlers own the response and must read to EOF or close it, and a received response remains available to `response()` and response handlers even with no listener until taken or the request closes. `rejectUnauthorized` defaults to true when `null`; `ca` replaces the trust store; `pfx` bytes are copied before the request task starts.
@@ -194,7 +196,7 @@ The following scenarios are test requirements.
 
 The typed wrapper transfers SNI and ALPN callbacks from the owned server
 options. HTTP header snapshots and protocol handlers come from `src/http`.
-`src/internal/tls-options.mjs` builds platform options for TLS and HTTPS,
+`src/tls/context.mjs` builds platform options for TLS and HTTPS,
 including credential copies and callback adaptation. The native operations
 in `src/https.mjs` start the platform server, select a connection pool and
 submit requests. Both protocols use the same error and task observation
@@ -210,6 +212,33 @@ Requests use the supplied agent when present.
 
 ### Installed checks
 
-The cases `net/https-pool.ts`, `net/https-post.ts` and
-`net/https-handshake.ts` exercise the selected pool, trust, body length,
+The cases `https/pool.ts`, `https/post.ts` and
+`https/handshake.ts` exercise the selected pool, trust, body length,
 headers, context replacement, handshake failures and shutdown.
+
+An error in the secure connection task reaches the HTTPS server error
+listener and closes the accepted TLS socket.
+
+The HTTPS layer uses TCP's connection count and socket destruction.
+The platform pool destroys only Node sockets. Set optional server timeouts
+and limits on construction and check request method, path, host, status
+and body on loopback. The client trusts only the local test certificate.
+Check credentials and synchronous callback failure separately from a
+failed handler task.
+
+The installed handshake client checks that malformed credentials fail
+before listen or request I/O with the platform error code.
+
+### Files of https
+
+- `contract/cases/https/configured.out`, `contract/cases/https/configured.ts`
+- `contract/cases/https/callback-failure.out`, `contract/cases/https/callback-failure.ts`
+- `contract/cases/https/handshake.out`, `contract/cases/https/handshake.ts`
+- `contract/cases/https/pool.out`, `contract/cases/https/pool.ts`
+- `contract/cases/https/post.out`, `contract/cases/https/post.ts`
+- `contract/cases/https/server.out`, `contract/cases/https/server.ts`
+- `contract/cases/https/settings.out`, `contract/cases/https/settings.ts`
+- `src/https.mjs`, `src/https.rules.json`, `src/https.ts`
+- `src/https/handles.mjs`, `src/https/handles.rules.json`, `src/https/handles.ts`
+- `src/https/options.ts`
+- `src/https/server.ts`

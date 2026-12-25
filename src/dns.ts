@@ -1,8 +1,3 @@
-import {
-    ALL as nodeALL,
-    ADDRCONFIG as nodeADDRCONFIG,
-    V4MAPPED as nodeV4MAPPED
-} from "dns";
 import type {
     CaaRecord as NodeCaaRecord,
     LookupAddress as NodeLookupAddress,
@@ -235,37 +230,6 @@ export class Resolver {
     }
 }
 
-function familyValue(family: int32 | null): int32 {
-    if (family === null) {
-        return 0;
-    }
-    if (family === 4 || family === 6) {
-        return family;
-    }
-    throw new Error("ERR_INVALID_ARG_VALUE: The DNS family must be 4, 6 or null");
-}
-
-function hintsValue(hints: uint32 | null): uint32 | null {
-    if (hints === null) {
-        return null;
-    }
-    const allowed = uint32(nodeADDRCONFIG()) | uint32(nodeV4MAPPED()) | uint32(nodeALL());
-    if ((hints & ~allowed) !== 0) {
-        throw new Error("ERR_INVALID_ARG_VALUE: The DNS hints must be ADDRCONFIG, V4MAPPED, ALL or a combination");
-    }
-    return hints;
-}
-
-function orderValue(order: string | null): string | null {
-    if (order === null) {
-        return null;
-    }
-    if (order === "verbatim" || order === "ipv4first" || order === "ipv6first") {
-        return order;
-    }
-    throw new Error("ERR_INVALID_ARG_VALUE: The order must be verbatim, ipv4first or ipv6first");
-}
-
 export function getDefaultResultOrder(): string {
     return nodeGetDefaultResultOrder();
 }
@@ -289,7 +253,7 @@ async function lookupTask(
     verbatim: boolean | null,
     order: string | null
 ): Task<LookupAddress> {
-    const found = await lookupOneNative(hostname, familyValue(family), hintsValue(hints), verbatim, orderValue(order));
+    const found = await lookupOneNative(hostname, family ?? 0, hints, verbatim, order);
     return toLookupAddress(found);
 }
 
@@ -308,7 +272,7 @@ async function lookupAllTask(
     verbatim: boolean | null,
     order: string | null
 ): Task<LookupAddress[]> {
-    const found = await lookupAllNative(hostname, familyValue(family), hintsValue(hints), verbatim, orderValue(order));
+    const found = await lookupAllNative(hostname, family ?? 0, hints, verbatim, order);
     return toLookupAddresses(found);
 }
 
@@ -482,7 +446,7 @@ function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
                     move(data)
                 )
             );
-        } else if (kind === "TXT") {
+        } else {
             const fields = readAnyTxtRecord(item);
             result.add(new AnyTxtRecord(fields.entries));
         }

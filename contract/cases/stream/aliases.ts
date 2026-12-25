@@ -51,6 +51,13 @@ export async function main(): Task<void> {
         const other = copy(write);
         await write.write("A");
         await other.end();
+        await write.end();
+        try {
+            await write.write("after end");
+            throw new Error("late write succeeded");
+        } catch (error) {
+            if (!error.message.startsWith("ERR_STREAM_WRITE_AFTER_END:")) throw move(error);
+        }
         await write.finished();
         stdout().write("write\n");
     }
@@ -67,6 +74,7 @@ export async function main(): Task<void> {
     {
         const transform = new Transform(takeDuplex());
         const other = copy(transform);
+        if (transform.isClosed()) throw new Error("duplex adapter closed");
         const a = await transform.read();
         const b = await other.read();
         if (a === null || b !== null) throw new Error("transform");

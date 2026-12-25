@@ -8,9 +8,9 @@ import {
     DEFAULT_MAX_VERSION as nodeDefaultMaxVersion
 } from "tls";
 import { Buffer } from "buffer";
-import { coded, premature, subscribe } from "./internal/transport.mjs";
+import { finishOnce, coded, premature, subscribe } from "./events/transport.mjs";
 
-import { buildServerOptions, buildConnectOptions, buildContextOptions } from "./internal/tls-options.mjs";
+import { buildServerOptions, buildConnectOptions, buildContextOptions } from "./tls/context.mjs";
 
 export function createServerNode(
     key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion,
@@ -65,24 +65,18 @@ export function waitSecureConnect(socket) {
             reject(premature());
             return;
         }
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             socket.removeListener("secureConnect", onSecureConnect);
             socket.removeListener("error", onError);
             socket.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) return;
-            settled = true;
-            cleanup();
-            action();
-        }
-        function onSecureConnect() { finish(() => resolve()); }
-        function onError(error) { finish(() => reject(coded(error))); }
+        function onSecureConnect() { finish(); }
+        function onError(error) { finish(coded(error)); }
         function onClose() {
-            if (socket.errored) finish(() => reject(coded(socket.errored)));
-            else if (socket.authorizationError) finish(() => reject(coded(socket.authorizationError)));
-            else finish(() => reject(premature()));
+            if (socket.errored) finish(coded(socket.errored));
+            else if (socket.authorizationError) finish(coded(socket.authorizationError));
+            else finish(premature());
         }
         socket.on("secureConnect", onSecureConnect);
         socket.on("error", onError);
@@ -105,64 +99,32 @@ export function setSecureContextNode(
 }
 
 export function setTicketKeysNode(server, keys) {
-    try {
-        server.setTicketKeys(Buffer.from(keys));
-    } catch (error) {
-        throw coded(error);
-    }
+    server.setTicketKeys(Buffer.from(keys));
 }
 
 export function getTicketKeysNode(server) {
-    try {
-        return new Uint8Array(server.getTicketKeys());
-    } catch (error) {
-        throw coded(error);
-    }
-}
-
-function subjectText(value) {
-    if (typeof value === "string") return value;
-    if (value !== null && value !== undefined && typeof value === "object") {
-        try {
-            return JSON.stringify(value);
-        } catch {
-            return null;
-        }
-    }
-    return null;
+    return new Uint8Array(server.getTicketKeys());
 }
 
 export function peerCertificate(socket) {
     const cert = socket.getPeerCertificate();
     if (!cert || !Object.keys(cert).length) return null;
     return {
-        subject: subjectText(cert.subject) ?? "",
-        issuer: subjectText(cert.issuer) ?? "",
+        subject: JSON.stringify(cert.subject),
+        issuer: JSON.stringify(cert.issuer),
         subjectAltName: cert.subjectaltname ?? "",
-        validFrom: cert.valid_from ?? "",
-        validTo: cert.valid_to ?? "",
-        fingerprint256: cert.fingerprint256 ?? ""
+        validFrom: cert.valid_from,
+        validTo: cert.valid_to,
+        fingerprint256: cert.fingerprint256
     };
 }
 
 export function socketCipherName(socket) {
-    try {
-        const cipher = socket.getCipher();
-        return cipher !== null && cipher !== undefined && typeof cipher.name === "string"
-            ? cipher.name
-            : null;
-    } catch {
-        return null;
-    }
+    return socket.getCipher()?.name ?? null;
 }
 
 export function socketProtocol(socket) {
-    try {
-        const value = socket.getProtocol();
-        return typeof value === "string" && value !== "unknown" ? value : null;
-    } catch {
-        return null;
-    }
+    return socket.getProtocol();
 }
 
 export function socketAlpnProtocol(socket) {
@@ -178,26 +140,14 @@ export function socketAuthorized(socket) {
     return socket.authorized === true;
 }
 
-export function setServernameNative(socket, name) {
-    try {
-        if (typeof socket.setServername !== "function") {
-            throw new Error("ERR_METHOD_NOT_IMPLEMENTED: setServername is not available");
-        }
-        socket.setServername(name);
-    } catch (error) {
-        throw coded(error);
-    }
-}
-
 function parseSubject(text) {
-    if (typeof text === "string" && text.startsWith("{")) {
+    if (text.startsWith("{")) {
         try {
-            const parsed = JSON.parse(text);
-            if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+            return JSON.parse(text);
         } catch {
         }
     }
-    if (typeof text === "string" && text.startsWith("CN=")) {
+    if (text.startsWith("CN=")) {
         return { CN: text.slice(3).split(/\n|, /)[0] };
     }
     return { CN: text };
@@ -227,21 +177,14 @@ export function defaultMinVersion() { return nodeDefaultMinVersion; }
 export function defaultMaxVersion() { return nodeDefaultMaxVersion; }
 
 export function getCiphersNative() {
-    try {
-        return nodeGetCiphers();
-    } catch (error) {
-        throw coded(error);
-    }
+    return nodeGetCiphers();
 }
 
 export function guardServer(server) {
     server.on("error", () => {});
     server.on("tlsClientError", (error, socket) => {
         if (socket !== null && socket !== undefined && !socket.destroyed) {
-            try {
-                socket.destroy();
-            } catch {
-            }
+            socket.destroy();
         }
         try {
             server.emit("error", coded(error));
@@ -253,7 +196,7 @@ export function guardServer(server) {
 export function guardSecureConnections(server) {
     server.on("secureConnection", (socket) => {
         if (server.listenerCount("secureConnection") === 1) {
-            if (socket !== null && socket !== undefined && !socket.destroyed) socket.destroy();
+            socket.destroy();
         }
     });
 }
@@ -262,24 +205,14 @@ export function onSecureConnection(server, sink) {
     return subscribe(server, "secureConnection", (socket) => sink(socket));
 }
 
-export function onSecureConnect(socket, sink) {
-    return subscribe(socket, "secureConnect", () => sink());
-}
-
 export {
     socketStream as tlsStream,
     waitListening,
     closeServer,
     getConnectionsNative,
-    serverAddressText,
-    serverAddressFamily,
-    serverAddressPort,
-    socketRemoteText,
-    socketRemoteFamily,
-    socketRemotePort,
-    socketLocalText,
-    socketLocalFamily,
-    socketLocalPort,
+    serverAddressFields,
+    socketRemoteFields,
+    socketLocalFields,
     socketIsConnected,
     socketIsDestroyed,
     socketBytesRead,

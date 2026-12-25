@@ -11,6 +11,31 @@ stay the same. File names, clocks, available algorithms, networking conditions,
 scheduling and other unspecified host details follow the platform. No target
 emulates a second runtime.
 
+## Layers and dependencies
+
+The [module map](design.md#2-module-map) assigns decisions, imports,
+source paths, public entries and installed clients. Imports within a
+layer follow the map and cannot form a cycle. Each layer can use the
+preceding layers. A bare platform import goes to the host.
+
+1. Values define data and independent host operations.
+2. Delivery owns events, waiting and byte streams.
+3. Services own process resources, files, terminal I/O and data processing.
+4. Network builds the datagram, connection and request protocols on those facilities.
+
+The public catalogue groups related APIs. The dependency order above
+governs implementation. For example process streams depend on byte
+streams, while the terminal interface can depend on process state.
+
+
+The test layer runs installed programs and checks the package contract.
+Product modules never depend on it. Each source, test and design file
+has at most 600 lines, preferably at most 500. A folder holds at most
+20 units directly, preferably at most 15. An implementation, native file,
+rules and expected output with one stem count as one unit. Subfolders
+do not count. The exception is `src` with 28 units. Its public names
+are the import paths of the 28 top-level Node modules.
+
 ## Public surface
 
 [Scope](scope.md) and its group pages define the checked declarations.
@@ -21,16 +46,33 @@ requirements. A target can omit an operation only as specified by F5.
 | Owner | Modules and detailed interfaces |
 | --- | --- |
 | Host | [path, path/posix, path/win32](host/path.md), [os](host/os.md), [process](host/process.md), [child_process](host/child_process.md), [worker_threads](host/worker_threads.md) |
-| Host | [crypto](host/crypto.md), [url](host/url.md), [querystring](host/querystring.md), [assert, assert/strict](host/assert.md), [util](host/util.md), [util/types](host/util-types.md), [perf_hooks](host/perf_hooks.md), [console](host/console.md) |
-| Input and output | [fs, fs/promises](io/fs.md), [buffer](io/buffer.md), [string_decoder](io/string_decoder.md), [events](io/events.md), [stream and stream/consumers, stream/promises, stream/web](io/stream.md) |
+| Host | [crypto](host/crypto.md), [url](host/url.md), [querystring](host/querystring.md), [assert, assert/strict](host/assert.md), [util](host/util.md), [perf_hooks](host/perf_hooks.md), [console](host/console.md) |
+| Input and output | [fs, fs/promises](io/fs.md), [buffer](io/buffer.md), [string_decoder](io/string_decoder.md), [events](io/events.md), [stream, stream/consumers, stream/promises](io/stream.md) |
 | Input and output | [readline, readline/promises](io/readline.md), [timers, timers/promises](io/timers.md), [tty](io/tty.md), [zlib](io/zlib.md) |
 | Network | [net](net/net.md), [tls](net/tls.md), [http](net/http.md), [https](net/https.md), [http2](net/http2.md), [dns, dns/promises](net/dns.md), [dgram](net/dgram.md) |
 
-[Modules outside the portable library](scope.md#boundary-of-the-portable-library) are listed with their reasons.
+## Excluded Node modules
+
+These decisions apply to the portable library on every target. A missing implementation of a covered operation remains work for that target.
+
+| Node 26.13.1 module | Reason |
+| --- | --- |
+| `sqlite` | The project has no current requirement for the SQLite binding. |
+| `test`, `test/reporters` | Compiled programs do not need the Node test runner or its reporters. |
+| `vm`, `repl`, `module` | These modules load or execute JavaScript source at run time. |
+| `v8`, `inspector`, `inspector/promises`, `trace_events` | These tools inspect or trace the JavaScript engine. |
+| `cluster` | Programs can use `child_process`, `worker_threads` and `net` for processes, workers and sockets. |
+| `async_hooks`, `diagnostics_channel` | Their resource and message values can have arbitrary JavaScript types. |
+| `wasi`, `ffi`, `sea` | WebAssembly hosting, foreign calls and single-executable packaging each require a separate design. |
+| `constants`, `domain`, `punycode`, `sys` | These are legacy names and APIs. |
+| [`util/types`](host/util-types.md) | JavaScript object identity predicates have no use with Tsonic's typed values. |
+| [`stream/web`](io/stream.md#nodestreamweb) | The web streams API belongs to the `js:` library. |
+
+Names beginning with an underscore are private to Node.
 
 ## Evidence
 
-`test/scope.mjs` compares declarations and exports in both directions.
-`test/run.mjs` builds clients from `contract/cases` against the installed
+`test/contract/scope.mjs` compares declarations and exports in both directions.
+`test/support/run.mjs` builds clients from `contract/cases` against the installed
 library and compares their output. Section 6 of the common design specifies
 the phase A comparisons between targets and with Node.

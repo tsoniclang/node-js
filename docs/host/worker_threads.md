@@ -4,12 +4,12 @@ Product tree:
 
     src/worker_threads.ts               public node:worker_threads
     src/worker_threads/options.ts       internal: WorkerOptions/ResourceLimits conversion
-    src/internal/environment.ts           nullable environment snapshot shared with child_process
+    src/process/environment.ts           nullable environment snapshot shared with child_process
     src/worker_threads/native.ts          private handle and record types
     src/worker_threads/native.rules.json  handle identities
     src/worker_threads.mjs                platform operations and typed message delivery
     src/worker_threads.rules.json         input, callback and failure facts
-    contract/cases/threads/               installed clients, including a compiled worker
+    contract/cases/worker_threads/               installed clients, including a compiled worker
 
 The options and native modules are private. Use the existing stream adapters and EventSubscription directly.
 
@@ -133,7 +133,7 @@ a port without exposing a getter. Clients cannot supply that input.
 - `receiveMessageOnPort`, `moveMessagePortToContext`, `MessageEvent` objects and `once` helpers: `receiveMessageOnPort` returns dynamic event records with transfer lists; `moveMessagePortToContext` requires JS contexts excluded by `docs/scope.md` (`vm`); `once` duplicates the single `EventSubscription` form.
 - `workerData` and `postMessage` numeric/boolean/array primitives beyond text and bytes, and `worker.on('message')` string dispatch: the closed value union is `string | uint8[]` plus transferred ports; the form has no `Unknown` or string event dispatch.
 
-### Required scenarios for `contract/cases/threads`
+### Required scenarios for `contract/cases/worker_threads`
 
 `worker-is-main-thread`, `worker-thread-id-meaning`, `worker-spawn-text-message`, `worker-spawn-bytes-message`, `worker-message-copy-safety`, `worker-message-union-shape`, `worker-message-error-is-error`, `worker-data-text`, `worker-data-bytes`, `worker-data-both-error`, `worker-options-env`, `worker-options-argv`, `worker-options-exec-argv`, `worker-options-name`, `worker-options-resource-limits-null-defaults`, `worker-resource-limits-read`, `worker-resource-limits-copy`, `worker-thread-name`, `worker-options-stdin-null`, `worker-terminate-code`, `worker-terminate-twice-error`, `worker-exit-event`, `worker-error-event-missing-file`, `worker-stdin-write`, `worker-stdout-read`, `worker-stderr-read`, `worker-stdio-close-not-process-wide`, `worker-broadcast-text`, `worker-broadcast-bytes`, `worker-broadcast-name`, `worker-broadcast-close-error`, `worker-broadcast-is-closed`, `worker-channel-ports-present`, `worker-channel-port-transfer`, `worker-channel-close-alias`, `worker-channel-transfer-sender-closed`, `worker-port-on-message-ports`, `worker-parent-port-null-main`, `worker-parent-port-close-idempotent`, `worker-event-subscription-close`, `worker-no-import-side-effect`.
 
@@ -154,3 +154,28 @@ the first message and normal termination.
 The handle inputs of factory-created classes belong to the private module
 `src/worker_threads/native.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
+
+Check an invalid worker path, posting after exit, effective limits after
+exit, returned byte data and port transfer to the parent. A native test
+sends unsupported payloads followed by supported ones on each transport
+and closes a port or channel during delivery to a second listener.
+
+The constructor without options always has null standard input. Only
+the constructor with options needs to inspect the returned input stream.
+
+An accepted Node worker termination resolves on exit or immediately
+after exit. The wrapper rejects a repeated outstanding termination
+before calling Node. Exiting with a nonzero status still resolves.
+
+### Files of worker_threads
+
+- `contract/cases/worker_threads/broadcast.out`, `contract/cases/worker_threads/broadcast.ts`
+- `contract/cases/worker_threads/channel.out`, `contract/cases/worker_threads/channel.ts`
+- `contract/cases/worker_threads/exit.out`, `contract/cases/worker_threads/exit.ts`
+- `contract/cases/worker_threads/isolation.out`, `contract/cases/worker_threads/isolation.ts`
+- `contract/cases/worker_threads/limits.out`, `contract/cases/worker_threads/limits.ts`
+- `contract/cases/worker_threads/live.out`, `contract/cases/worker_threads/live.ts`
+- `contract/cases/worker_threads/transfer.out`, `contract/cases/worker_threads/transfer.ts`
+- `src/worker_threads.mjs`, `src/worker_threads.rules.json`, `src/worker_threads.ts`
+- `src/worker_threads/native.rules.json`, `src/worker_threads/native.ts`
+- `src/worker_threads/options.ts`

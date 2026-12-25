@@ -41,10 +41,17 @@ the interface cancels the read and leaves the underlying streams open.
 Node readline owns UTF-8 decoding, split CRLF, EOF, history, tab expansion,
 terminal editing and cursor preservation. Set terminal explicitly for a
 terminal sink. A plain WritableSink has no terminal metadata and defaults to
-line mode. crlfDelay is in milliseconds, at most 2147483647, with Node's
-100 ms floor. tabSize must be positive. Invalid ranges fail synchronously.
+line mode. crlfDelay accepts the full uint32 range in milliseconds, with Node's
+100 ms floor. The editor compares elapsed time without scheduling a timer. tabSize must be positive. Invalid ranges fail synchronously.
 The prompt defaults to `> `. A question writes its query without changing
 the configured prompt. Prompt and edit output go to the sink in order.
+The reader and its asynchronous output observer share the reader's ended
+flag. After interface close, prompt writes already in flight can finish on
+a retained output. If the caller also closes that output, an interrupted
+prompt write belongs to teardown. A write failure while the reader is
+live and unrelated failures during teardown still reach the error handler.
+Cancelling an outstanding write on interface close would break a shared
+output that the caller keeps using.
 
 Only one lines sequence can be active per interface. A second fails with
 ERR_INVALID_STATE. The sequence yields lines without terminators and ends
@@ -57,7 +64,7 @@ The task version removes its subscription on cancellation.
 
 ## Ownership and platform operations
 
-The private editor in src/internal/readline-platform.mjs accepts bytes or text
+The private editor in src/readline/platform.mjs accepts bytes or text
 and returns completed lines and rendered text from the host interface.
 It retains no program source, sink or task. Tsonic owns the read task,
 output queue and the registered listeners through node:events. The generator
@@ -99,4 +106,39 @@ line. EOF or explicit close before the answer fails it with ERR_USE_AFTER_CLOSE.
 The InterfaceHandle constructor parameter is internal. No native object
 crosses the public API. Installed tests in contract/cases/readline cover
 both forms, prompt behavior, line endings, terminal editing, early exit,
-invalid options, errors and cancellation.
+invalid options, the maximum CRLF delay, unanswered questions at EOF,
+errors and cancellation. A closed interface ignores a prompt.
+
+
+The installed client `readline/shutdown.ts` closes both kinds of interface
+and their shared streams with pending prompts, in both orders. The client
+`readline/prompts.ts` reads the rendered prompts and verifies the combined
+input from `write` and the input stream.
+
+A failing prompt sink reports its error to the uncaught exception listener
+even though writing the prompt does not return a task.
+
+When a question and a line iterator share an interface, both receive
+the first answer. The iterator stays active for the next line.
+
+### Files of readline
+
+- `contract/cases/readline/shared.out`, `contract/cases/readline/shared.ts`
+- `contract/cases/readline/output-failure.out`, `contract/cases/readline/output-failure.ts`
+- `contract/cases/readline/cancel.out`, `contract/cases/readline/cancel.ts`
+- `contract/cases/readline/close.out`, `contract/cases/readline/close.ts`
+- `contract/cases/readline/inputerror.out`, `contract/cases/readline/inputerror.ts`
+- `contract/cases/readline/lines.out`, `contract/cases/readline/lines.ts`
+- `contract/cases/readline/options.out`, `contract/cases/readline/options.ts`
+- `contract/cases/readline/prompts.out`, `contract/cases/readline/prompts.ts`
+- `contract/cases/readline/question.out`, `contract/cases/readline/question.ts`
+- `contract/cases/readline/restart.out`, `contract/cases/readline/restart.ts`
+- `contract/cases/readline/shutdown.out`, `contract/cases/readline/shutdown.ts`
+- `contract/cases/readline/terminal.out`, `contract/cases/readline/terminal.ts`
+- `src/readline.ts`
+- `src/readline/core.ts`
+- `src/readline/engine.ts`
+- `src/readline/handles.ts`
+- `src/readline/platform.mjs`, `src/readline/platform.rules.json`, `src/readline/platform.ts`
+- `src/readline/promises.ts`
+- `src/readline/state.ts`

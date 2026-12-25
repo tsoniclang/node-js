@@ -1,4 +1,4 @@
-export { coded, premature, writeFailure, subscribe } from "../internal/transport.mjs";
+export { coded, premature, writeFailure, subscribe } from "../events/transport.mjs";
 
 export function abortError() {
     return new Error("ECONNRESET: The request was aborted");
@@ -18,36 +18,15 @@ export function headerObject(names, values) {
 }
 
 export function headerRecord(message, trailers) {
-    if (trailers) {
-        if (message.trailersDistinct && typeof message.trailersDistinct === "object") {
-            return message.trailersDistinct;
-        }
-        return message.trailers && typeof message.trailers === "object" ? message.trailers : {};
-    }
-    if (message.headersDistinct && typeof message.headersDistinct === "object") {
-        return message.headersDistinct;
-    }
-    return message.headers && typeof message.headers === "object" ? message.headers : {};
+    return trailers ? message.trailersDistinct : message.headersDistinct;
 }
 
 export function headersToArrays(record) {
     const names = [];
     const values = [];
-    if (record !== null && typeof record === "object") {
-        for (const name of Object.keys(record)) {
-            const raw = record[name];
-            if (Array.isArray(raw)) {
-                const list = [];
-                for (const item of raw) {
-                    list.push(String(item));
-                }
-                names.push(name);
-                values.push(list);
-            } else if (raw !== undefined && raw !== null) {
-                names.push(name);
-                values.push([String(raw)]);
-            }
-        }
+    for (const [name, raw] of Object.entries(record)) {
+        names.push(name);
+        values.push(Array.isArray(raw) ? raw.map(String) : [String(raw)]);
     }
-    return { names: names, values: values };
+    return { names, values };
 }

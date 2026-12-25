@@ -4,7 +4,7 @@ import {
     StreamStage,
     WritableSink
 } from "./contracts";
-import { Transform } from "./transform";
+import { Transform } from "./transform/stage";
 import { valuesOf } from "./values";
 
 async function identityChunk(chunk: owned<uint8[]>): Task<uint8[]> {

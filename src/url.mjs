@@ -1,4 +1,4 @@
-import { coded } from "./internal/transport.mjs";
+import { coded } from "./events/transport.mjs";
 import { fileURLToPath as nodeFileURLToPath, format as nodeFormat, parse as nodeParse } from "url";
 
 function queryRecords(query) {
@@ -42,21 +42,21 @@ export function paramsToStringNative(params) {
 
 export function parseLegacyNative(input, parseQueryString) {
     const parsed = nodeParse(input, parseQueryString);
-    const query = parseQueryString && parsed.query !== null && typeof parsed.query === "object"
+    const query = parseQueryString
         ? queryRecords(parsed.query) : [];
     return {
-        protocol: parsed.protocol ?? null,
-        slashes: parsed.slashes ?? null,
-        auth: parsed.auth ?? null,
-        host: parsed.host ?? null,
-        port: parsed.port ?? null,
-        hostname: parsed.hostname ?? null,
-        hash: parsed.hash ?? null,
-        search: parsed.search ?? null,
+        protocol: parsed.protocol,
+        slashes: parsed.slashes,
+        auth: parsed.auth,
+        host: parsed.host,
+        port: parsed.port,
+        hostname: parsed.hostname,
+        hash: parsed.hash,
+        search: parsed.search,
         query: query,
-        pathname: parsed.pathname ?? null,
-        path: parsed.path ?? null,
-        href: parsed.href ?? null
+        pathname: parsed.pathname,
+        path: parsed.path,
+        href: parsed.href
     };
 }
 

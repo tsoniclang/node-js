@@ -180,7 +180,11 @@ bytes. A synchronous read fills only the given view. A pending asynchronous
 read owns its result storage. Never retain a mutable loan across a wait.
 
 Copy honors the recursion, overwrite, symlink and timestamp options on the
-host. Conflicting link policies fail with ERR_INVALID_ARG_VALUE. Removing
+host. Both overloads of each copy operation use the same native call and
+the existing `coded` conversion. Node's `ERR_FS_CP_EEXIST` and
+`ERR_FS_CP_EINVAL` are carried separately from the message. Add the
+code to the message only when it is absent. Conflicting link policies
+fail with ERR_INVALID_ARG_VALUE. Removing
 a nonempty directory fails. Permission errors from link, chown and time
 changes are reported unchanged. StatFs copies exact integer counts. Glob
 uses the selected working directory and exclusion patterns. The directory
@@ -188,13 +192,21 @@ and glob iterators close on failure, exhaustion or early exit. Cover all
 these cases, an empty directory, short I/O and a nonzero slice offset.
 
 
-`createReadStream` and `createWriteStream` return the shared `node:stream` `Readable` and `Writable` classes, not a platform fs stream class, through the internal stream factory in `src/internal/stream.ts`; the native fs stream never appears in a public signature. `start`/`end` are inclusive byte offsets (`end` at most file size minus one, otherwise the stream ends at EOF); `flags` is `"r"` for reading and `"w"`, `"a"`, `"r+"`, `"wx"` or `"ax"` for writing; default is `"r"`/`"w"`. `encoding` is `"utf8"` only; other text is `ERR_INVALID_ARG_VALUE` (use `node:string_decoder` on bytes otherwise). Closing the returned stream closes the underlying native file; `close()` on the shared handle destroys it and fails pending tasks with `ERR_STREAM_DESTROYED`. `watch` starts one native watcher; the owned listener runs for every native event with a `WatchEvent` value copy whose `eventType` is `"rename"` or `"change"` and whose `filename` is the changed path relative to the watched path or `null`; listener errors propagate according to the subscription contract. `onChange` returns an `EventSubscription` from `node:events` and removes the listener on `close()`. `FSWatcher.close()` is idempotent and stops watching; `recursive` is supported only where the platform supports it and otherwise fails at `watch` with the native code (`ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`). `onChange` takes an owned listener and is the typed subscription reused from `node:events`; there is no second subscription class. `accessSync(path)` checks existence (`F_OK`); `accessSync(path, mode)` uses the `constants` bits and fails with `ENOENT` or `EACCES` as the platform says. `chmodSync` accepts mode bits 0..4095 (`ERR_OUT_OF_RANGE` outside). `utimesSync` takes seconds since the Unix epoch as `float64`; `NaN` or infinite values fail with `ERR_INVALID_ARG_VALUE`. `appendFileSync(path, Slice<uint8>)` copies the borrowed slice only for the call and appends bytes; the text overload appends UTF-8.
+`createReadStream` and `createWriteStream` return the shared `node:stream` `Readable` and `Writable` classes, not a platform fs stream class, through the internal stream factory in `src/stream/platform.ts`; the native fs stream never appears in a public signature. `start`/`end` are inclusive byte offsets (`end` at most file size minus one, otherwise the stream ends at EOF); Node validates the supplied open flags, with defaults `"r"` and `"w"`. The shared stream contracts carry bytes and write text as UTF-8, so the encoding option accepts UTF-8 and its aliases. A different encoding would require a stream of text chunks or a different text writer. Use a decoder or encoder on the bytes in that case. Closing the returned stream closes the underlying native file; `close()` on the shared handle destroys it and fails pending tasks with `ERR_STREAM_DESTROYED`. `watch` starts one native watcher; the owned listener runs for every native event with a `WatchEvent` value copy whose `eventType` is `"rename"` or `"change"` and whose `filename` is the changed path relative to the watched path or `null`; listener errors propagate according to the subscription contract. `onChange` returns an `EventSubscription` from `node:events` and removes the listener on `close()`. `FSWatcher.close()` is idempotent and stops watching; `recursive` is supported only where the platform supports it and otherwise fails at `watch` with the native code (`ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`). `onChange` takes an owned listener and is the typed subscription reused from `node:events`; there is no second subscription class. `accessSync(path)` checks existence (`F_OK`); `accessSync(path, mode)` uses the `constants` bits and fails with `ENOENT` or `EACCES` as the platform says. `chmodSync`, `chmod`, open and write-stream creation pass numeric modes through to Node up to 2147483647. The operating system applies the permission bits. A higher mode fails with `ERR_OUT_OF_RANGE` in `src/fs/options.ts` because the Node 26.13.1 native binding can terminate the process on a mode outside the signed 32-bit range. `utimesSync` takes seconds since the Unix epoch as `float64`; `NaN` or infinite values fail with `ERR_INVALID_ARG_VALUE`. `appendFileSync(path, Slice<uint8>)` copies the borrowed slice only for the call and appends bytes; the text overload appends UTF-8.
+
+The text overloads of `readFileSync` and `readFile` pass the requested
+encoding to Node, which performs the read and conversion in one operation.
+An empty name selects bytes in Node and fails with `ERR_INVALID_ARG_VALUE`
+in the text form. Use the overload without an encoding for bytes.
+Nonempty names and their aliases follow Node. Dynamic names need the
+native functions in `src/fs.mjs` and `src/fs/promises.mjs` because the
+described overload has a literal encoding parameter.
 
 **Errors.** Synchronous functions throw `Error` with the Node code at the start of the message (`ENOENT`, `EEXIST`, `EACCES`, `EPERM`, `ENOTDIR`, `EISDIR`, `ERR_INVALID_ARG_VALUE`, `ERR_OUT_OF_RANGE`, and platform codes such as `ENOTEMPTY`). Task-returning members and fs/promises functions always deliver errors in the task, including validation errors. `FileHandle.read` with a negative `position` or an unrepresentable position is `ERR_OUT_OF_RANGE` or `ERR_INVALID_ARG_VALUE` in the task. `Dirent.name` is text and never bytes; a name that is not valid UTF-8 is replaced with U+FFFD by Node's string conversion. The public form has no byte-name operation. `existsSync` returns false for broken links, missing paths and paths containing U+0000.
 
-**Native handle representation.** `FileHandle`, `FSWatcher`, and the native objects inside `Readable`/`Writable` are the only native owners. Each holds exactly one private platform object or descriptor; no descriptor number, watcher object, platform stream class or numeric handle token is exported, accepted in a public signature, or stored in a global table. The internal module `src/internal/stream.ts` (listed in `tsonic.json` `internal`) exposes `readableFromNative(native)` and `writableFromNative(native)` to sibling modules only; they are not exported from `node:stream`, and the native types never appear in public signatures. Byte ownership is explicit: sync byte inputs are `Slice<uint8>` borrowed for the call; `write` inputs are `owned<uint8[]>` retained until the write settles; every byte result is an owned `uint8[]`.
+**Native handle representation.** `FileHandle`, `FSWatcher`, and the native objects inside `Readable`/`Writable` are the only native owners. Each holds exactly one private platform object or descriptor; no descriptor number, watcher object, platform stream class or numeric handle token is exported, accepted in a public signature, or stored in a global table. The internal module `src/stream/platform.ts` (listed in `tsonic.json` `internal`) exposes `readableFromNative(native)` and `writableFromNative(native)` to sibling modules only; they are not exported from `node:stream`, and the native types never appear in public signatures. Byte ownership is explicit: sync byte inputs are `Slice<uint8>` borrowed for the call; `write` inputs are `owned<uint8[]>` retained until the write settles; every byte result is an owned `uint8[]`.
 
-**JavaScript implementation.** Directly described functions handle simple file operations. The internal file handle owns its descriptor, pending operations and final close. A pending open has one cancellation guard until the descriptor reaches its owner. The public synchronous functions delegate to the corresponding methods on FileHandle. The private from-node module owns the shared stat, file system and directory-entry conversions, and options owns position, length and time validation. File streams use the shared Readable and Writable factories. They carry bytes even when utf8 is selected. A caller who disables automatic close owns the explicit close of the stream. No descriptor leaves the private module.
+**JavaScript implementation.** Directly described functions handle simple file operations. The internal file handle owns its descriptor, pending operations and final close. A pending open has one cancellation guard until the descriptor reaches its owner. The public synchronous functions delegate to the corresponding methods on FileHandle. The private from-node module owns the shared stat, file system and directory-entry conversions, and options owns mode, position, length, text encoding and time validation. A native descriptor operation either throws at the call or invokes its callback once. The handle accounts for that completion once and performs the deferred close after the last completion. A cancelled open closes both a later descriptor and one already delivered to the guard. File streams use the shared Readable and Writable factories. They carry bytes even when utf8 is selected. A caller who disables automatic close owns the explicit close of the stream. No descriptor leaves the private module.
 
 Watchers use the platform event registration and one removal closure per additional subscription. The initial listener belongs to the lifetime of the watcher. The asynchronous form consumes the platform watch iterator. Closing a pending iteration aborts the watch, and the Tsonic generator converts each result into an owned WatchEvent. No event table or second queue is required.
 
@@ -226,12 +238,16 @@ src/fs.mjs, src/fs.rules.json
 src/fs/promises.mjs, src/fs/promises.rules.json
 src/fs/watch.ts, src/fs/watch.mjs, src/fs/watch.rules.json
 src/fs/streams.ts, src/fs/streams.mjs, src/fs/streams.rules.json
-src/internal/fs-handles.ts, src/internal/fs-handles.mjs, src/internal/fs-handles.rules.json
-src/internal/fs-watch-handles.ts, src/internal/fs-watch-handles.rules.json
+src/fs/handles.ts, src/fs/handles.mjs, src/fs/handles.rules.json
+src/fs/watch-handles.ts, src/fs/watch-handles.rules.json
 ```
 
-The installed clients under `contract/cases/fs/` include `filehandle.ts`,
-`filesync.ts`, `fileoptions.ts`, `streams.ts` and `watch.ts`.
+The installed clients under `contract/cases/fs/` include `handles/handle.ts`,
+`handles/sync.ts`, `handles/options.ts`, `streams.ts` and `watch.ts`.
+The directory-defaults case checks omitted options and an empty iterator.
+The handles/zero case checks empty reads and writes and wrong-direction I/O.
+The native stream checks in `test/platform/streams.mjs` include cancellation
+on both sides of file open completion, and close while a read is pending.
 The following names identify required scenarios.
 - `dirent-kinds`: file, directory, link, FIFO and socket entries report exact predicates and string names.
 - `readdir-entries-recursive`: order-independent sorted check of entries in a temporary tree.
@@ -241,7 +257,7 @@ The following names identify required scenarios.
 - `write-stream-text-bytes`: write, write, end, flush, queued order, close error.
 - `fs-watch-event`: create/change/rename in a temporary folder, close stops events, subscription close removes listener.
 - `access-modes`: F_OK/R_OK/W_OK/X_OK on existing, missing and non-readable cases as the platform allows.
-- `chmod-utimes`: chmod bits and read back; utimes sets times, NaN/infinity errors, missing path ENOENT.
+- `chmod-utimes`: exercise modes 4096 and 65535, verify executable access, check the signed upper bound, utimes sets times, a negative timestamp selects the current wall time, NaN/infinity errors, missing path ENOENT.
 - `link-and-readlink`: symlinkSync then readlinkSync; broken link lstat distinguishes link.
 - `append-bytes`: appendFileSync slice appends exact bytes.
 - `stat-options-null`: lstatSync missing with `throwIfNoEntry=false` returns null; `true` throws ENOENT.
@@ -292,8 +308,13 @@ These are the task forms of the same `node:fs` operations, with the same behavio
 
 **Omissions.** Numeric descriptors expose process-private host identities. The public handle keeps them private. A callback version of each task would duplicate its completion channel.
 
-The installed clients under `contract/cases/fs-promises/` are `bytes.ts`,
-`directories.ts`, `folders.ts`, `missing.ts`, `text.ts` and `watch.ts`.
+The installed clients under `contract/cases/fs/promises/` are `bytes.ts`,
+`directories.ts`, `folders.ts`, `missing.ts`, `operations.ts`, `text.ts` and
+`watch.ts`. The operations case compares file and tree copy decisions,
+link targets, timestamp preservation, read and write access and recursive
+directory results. Exercise synchronous and task forms on the same tree.
+A file handle closes only after work it has accepted, even when the
+caller drops a close task.
 The task tests must cover open, read, write, nullable lstat, typed directory
 entries, access, chmod, utimes, byte append, watch events and early close.
 Check that validation fails at `await` and writes keep the bytes through
@@ -302,5 +323,67 @@ completion. Each signature and named error code requires a case.
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/internal/fs-handles.ts` or `src/internal/fs-watch-handles.ts`. Only this package can name them. The constructor
+`src/fs/handles.ts` or `src/fs/watch-handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
+
+Check directory and junction link kinds, invalid kinds, incompatible copy
+flags, default glob exclusions, an explicitly auto-closing stream,
+nonfinite times and an invalid path when opening a stream.
+
+With both watch options absent a missing path still reports ENOENT.
+The native iterator cancels an outstanding read on return. Both the
+pending and subsequent reads then report completion.
+
+The final close of a live private descriptor supplies a valid descriptor
+number and callback. Node reports I/O failure through that callback.
+Native checks cover operating system errors after a descriptor has gone
+away and rejected operations on a closed handle. Force a synchronous
+position error on the native read boundary. The failed operation must
+leave the descriptor usable and permit its final close.
+
+### Files of fs
+
+- `contract/cases/fs/promises/options.out`, `contract/cases/fs/promises/options.ts`
+- `contract/cases/fs/append.out`, `contract/cases/fs/append.ts`
+- `contract/cases/fs/link-kinds.out`, `contract/cases/fs/link-kinds.ts`
+- `contract/cases/fs/bytes.out`, `contract/cases/fs/bytes.ts`
+- `contract/cases/fs/empty.out`, `contract/cases/fs/empty.ts`
+- `contract/cases/fs/errors/copy-over.out`, `contract/cases/fs/errors/copy-over.ts`
+- `contract/cases/fs/errors/exists-already.out`, `contract/cases/fs/errors/exists-already.ts`
+- `contract/cases/fs/errors/mkdir-missing-parent.out`, `contract/cases/fs/errors/mkdir-missing-parent.ts`
+- `contract/cases/fs/errors/not-empty.out`, `contract/cases/fs/errors/not-empty.ts`
+- `contract/cases/fs/errors/read-missing.out`, `contract/cases/fs/errors/read-missing.ts`
+- `contract/cases/fs/errors/rm-missing.out`, `contract/cases/fs/errors/rm-missing.ts`
+- `contract/cases/fs/errors/symlink-missing.out`, `contract/cases/fs/errors/symlink-missing.ts`
+- `contract/cases/fs/errors/wrong-encoding.out`, `contract/cases/fs/errors/wrong-encoding.ts`
+- `contract/cases/fs/handles/zero.out`, `contract/cases/fs/handles/zero.ts`
+- `contract/cases/fs/handles/close.out`, `contract/cases/fs/handles/close.ts`
+- `contract/cases/fs/handles/handle.out`, `contract/cases/fs/handles/handle.ts`
+- `contract/cases/fs/handles/options.out`, `contract/cases/fs/handles/options.ts`
+- `contract/cases/fs/handles/sync.out`, `contract/cases/fs/handles/sync.ts`
+- `contract/cases/fs/nested-folders.out`, `contract/cases/fs/nested-folders.ts`
+- `contract/cases/fs/directory-defaults.out`, `contract/cases/fs/directory-defaults.ts`
+- `contract/cases/fs/option-values.out`, `contract/cases/fs/option-values.ts`
+- `contract/cases/fs/promises/bytes.out`, `contract/cases/fs/promises/bytes.ts`
+- `contract/cases/fs/promises/directories.out`, `contract/cases/fs/promises/directories.ts`
+- `contract/cases/fs/promises/folders.out`, `contract/cases/fs/promises/folders.ts`
+- `contract/cases/fs/promises/missing.out`, `contract/cases/fs/promises/missing.ts`
+- `contract/cases/fs/promises/operations.out`, `contract/cases/fs/promises/operations.ts`
+- `contract/cases/fs/promises/text.out`, `contract/cases/fs/promises/text.ts`
+- `contract/cases/fs/promises/watch.out`, `contract/cases/fs/promises/watch.ts`
+- `contract/cases/fs/rename.out`, `contract/cases/fs/rename.ts`
+- `contract/cases/fs/stat-everywhere.out`, `contract/cases/fs/stat-everywhere.ts`
+- `contract/cases/fs/stats.out`, `contract/cases/fs/stats.ts`
+- `contract/cases/fs/streams.out`, `contract/cases/fs/streams.ts`
+- `contract/cases/fs/symlink-stat.out`, `contract/cases/fs/symlink-stat.ts`
+- `contract/cases/fs/text-utf8.out`, `contract/cases/fs/text-utf8.ts`
+- `contract/cases/fs/watch.out`, `contract/cases/fs/watch.ts`
+- `src/fs.mjs`, `src/fs.rules.json`, `src/fs.ts`
+- `src/fs/from-node.mjs`, `src/fs/from-node.ts`
+- `src/fs/handles.mjs`, `src/fs/handles.rules.json`, `src/fs/handles.ts`
+- `src/fs/options.ts`
+- `src/fs/promises.mjs`, `src/fs/promises.rules.json`, `src/fs/promises.ts`
+- `src/fs/stats.ts`
+- `src/fs/streams.mjs`, `src/fs/streams.rules.json`, `src/fs/streams.ts`
+- `src/fs/watch-handles.rules.json`, `src/fs/watch-handles.ts`
+- `src/fs/watch.mjs`, `src/fs/watch.rules.json`, `src/fs/watch.ts`

@@ -1,5 +1,5 @@
 import { emitWarning } from "process";
-import { Wake } from "./internal/wake";
+import { Wake } from "./events/wake";
 
 class QueueState<T extends Copyable> {
     private incoming: T[];
@@ -238,11 +238,8 @@ export class EventEmitter<T extends Copyable> {
         if (snapshot.count === 0) {
             throw new Error(error.message);
         }
-        return dispatchSnapshot<Error>(
-            snapshot,
-            (id: uint64): void => { removeError<T>(state, id); },
-            (callback: (value: Error) => void): void => { callback(error); }
-        );
+        for (const entry of snapshot) entry.value.callback(error);
+        return true;
     }
 
     removeAllListeners(): void {
@@ -285,9 +282,7 @@ export class EventEmitter<T extends Copyable> {
         using guard = state.value.lock();
         let names: string[] = [];
         for (const entry of guard.value.events) {
-            if (entry.value.entries.count > 0) {
-                names.add(copy(entry.key));
-            }
+            names.add(copy(entry.key));
         }
         if (guard.value.errors.entries.count > 0 && !guard.value.events.has("error")) names.add("error");
         return move(names);

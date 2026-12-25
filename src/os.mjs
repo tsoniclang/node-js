@@ -20,9 +20,8 @@ export function networkInterfacesSnapshot() {
     const interfaces = networkInterfaces();
     const entries = [];
     for (const name of Object.keys(interfaces).sort()) {
-        const found = interfaces[name] ?? [];
         const addresses = [];
-        for (const address of found) {
+        for (const address of interfaces[name]) {
             addresses.push({
                 address: address.address,
                 netmask: address.netmask,

@@ -1,8 +1,8 @@
 # node:net
 
-TCP and local-stream sockets. This module owns `AddressInfo`, `SocketAddress`, `BlockList`, `ConnectOptions`, `ServerOptions`, `Server` and `Socket`; `node:http`, `node:https`, `node:http2`, `node:tls` and `node:dgram` import `AddressInfo` from here and name it explicitly. `EventSubscription` is from `node:events`; `Duplex` is from `node:stream`. `Socket` exposes the shared stream methods as its own methods and does not inherit from `node:stream`; it can be used through the `node:stream` read/write surface where a consumer only needs those methods.
+TCP and local-stream sockets. This module owns `AddressInfo`, `SocketAddress`, `BlockList`, `ConnectOptions`, `ServerOptions`, `Server` and `Socket`; `node:http`, `node:https`, `node:http2`, `node:tls` and `node:dgram` import `AddressInfo` from here and name it explicitly. `EventSubscription` belongs to `node:events`. `Socket` implements the `ReadableSource`, `WritableSink`, `StreamStage` and `StreamCompletion` interfaces of `node:stream` directly.
 
-Text encoding is UTF-8 only, as in `node:fs`. Invalid UTF-8 becomes U+FFFD on read; writes use no BOM.
+Socket text operations use UTF-8. Invalid UTF-8 becomes U+FFFD on read. Writes use no BOM.
 
 ## node:net
 
@@ -138,16 +138,19 @@ export function isIPv6(input: string): boolean;
 All timeout and delay fields and arguments in this module are milliseconds.
 
 - `listen` resolves with the bound address once the listener is listening; port `0` returns the assigned port. A second active listen call rejects with `ERR_SERVER_ALREADY_LISTEN`. A bind failure rejects the returned task with the platform error (`EADDRINUSE`, `EADDRNOTAVAIL`, `EACCES`) and also reaches `onError`; when the caller does not await the task, `onError` still receives it and no unhandled rejection is produced.
+- The maximum connection count is a signed setting as in Node. An unset limit reads back as zero.
 - `address()` returns `null` before listening and after `close()`; it is a copy. `close()` rejects with `ERR_SERVER_NOT_RUNNING` if the server never listened; otherwise it stops accepting, waits for open connections and resolves. It does not force sockets shut; a handler that never closes a socket prevents settlement. `close()` after a completed close is idempotent and resolves.
 - `connect` connects and resolves with the connected socket only after the connection is established. Connection failures reject the task with the platform error and close the internal socket; no `Socket` value is produced. `connectPath` is the local-stream form; on a system without local sockets it fails in the task with the platform error. `createConnection` has the same behavior and overloads as `connect`, including the path overload.
-- `ConnectOptions.autoSelectFamily` and `autoSelectFamilyAttemptTimeout` control the family selection attempt; `null` uses the current defaults. `getDefaultAutoSelectFamily`/`setDefaultAutoSelectFamily` and `getDefaultAutoSelectFamilyAttemptTimeout`/`setDefaultAutoSelectFamilyAttemptTimeout` read and change the process defaults; the attempt timeout is a positive millisecond value passed to Node for validation. `BlockList` is an independent mutable value. It validates `type` as `ipv4` or `ipv6`, validates addresses and ranges, `check` tests an address or a `SocketAddress` copy, and `rules()` returns an independent copy of the textual rule list in insertion order. `SocketAddress` is an immutable copied value; each constructor initializes all four fields, and the no-argument constructor initializes address and family to empty text, port to 0 and flowlabel to 0.
+- `ConnectOptions.autoSelectFamily` and `autoSelectFamilyAttemptTimeout` control the family selection attempt; `null` uses the current defaults. `getDefaultAutoSelectFamily`/`setDefaultAutoSelectFamily` and `getDefaultAutoSelectFamilyAttemptTimeout`/`setDefaultAutoSelectFamilyAttemptTimeout` read and change the process defaults; the attempt timeout is a positive millisecond value passed to Node for validation. `BlockList` is an independent mutable value. Insertions validate the case-insensitive family, then the address and range or prefix. The respective errors are `ERR_INVALID_ARG_VALUE`, `ERR_INVALID_ADDRESS`, `ERR_INVALID_ARG_VALUE` for reversed ranges and `ERR_OUT_OF_RANGE` for invalid prefixes. An invalid address in a text lookup gives false. For text lookup Node 26.13.1 uses IPv4 for a case-insensitive `ipv4` and IPv6 for any other family string. This includes an unknown family, although an insertion with that family fails. A `SocketAddress` carries its own family, so a separate family argument has no effect. `rules()` returns an independent list of normalized text rules. Exact addresses come first, followed by subnets and then ranges. Exact addresses are deduplicated and follow the platform map order. Programs must not rely on their order. Subnets and ranges each run newest first. IPv4-mapped IPv6 addresses match their IPv4 equivalents.
+- `SocketAddress` is an immutable copied value. With no arguments its address is `127.0.0.1`, family is `ipv4`, and port and flow label are zero. The four-argument form requires an explicit address. Use `::` for the IPv6 unspecified address. An empty address or an address of the wrong family fails with `ERR_INVALID_ADDRESS`.
+- The family is case-insensitive and reads back as `ipv4` or `ipv6`. IPv4 always reads back a zero flow label. IPv6 keeps a label from 0 through 1048575 and reports `ERR_OUT_OF_RANGE` above that range. The native IPv6 constructor in Node 26.13.1 can terminate the process on a larger label, so this bound is checked before constructing the address. IPv6 text follows Node's numeric spelling, with lowercase hexadecimal, compressed zeros, a dotted IPv4 tail where applicable and no zone suffix.
 - `write` resolves when Node accepts the chunk into its send buffer; awaiting it is the backpressure contract. `write` encodes UTF-8. `end()` flushes and half-closes the write side; `end(text)` and `end(bytes)` write then half-close, and their task settles when the write side is finished. A failed or closed socket fails pending tasks and rejects later ones; nothing throws at the call for a runtime socket failure.
-- `resetAndDestroy()` closes with a transport reset where the platform supports it and destroys the socket. It fails pending tasks once with `ERR_STREAM_PREMATURE_CLOSE` or the socket error, rejects later operations, and is safe after `close()`. On a transport without a reset distinction it has the same effect as `close()`.
+- `resetAndDestroy()` closes with a transport reset where the platform supports it and destroys the socket. It fails pending tasks once with `ERR_STREAM_PREMATURE_CLOSE` or the socket error, rejects later operations, and is safe after `close()`. On a connected Unix socket Node reports `ERR_INVALID_HANDLE_TYPE` at the call. The connection stays open. Verify that the next write and read succeed.
 - A pending read uses the same readiness watch as the other byte streams. Cancelling the task detaches the watch. Concurrent reads fail with `ERR_STREAM_BUSY`.
 - `read()` returns chunks in arrival order; `readText()` decodes incrementally across chunk boundaries and flushes at EOF; `null` means EOF. The whole body is obtained by repeating until `null`. `close()` destroys immediately: pending `read`/`write`/`end` tasks fail once with `ERR_STREAM_PREMATURE_CLOSE` or the socket error, and later operations fail. A close during a pending read is explicit cancellation.
 - Handler tasks for `createServer`, `onConnection`, `onConnect`, `onTimeout` and `onDrain` are started and observed by the wrapper. A failure is reported to the socket's or server's `onError` (creating a socket error report for a connection handler), closes that socket, and never escapes the event loop or becomes an unobserved rejection. If no `onError` subscriber exists, the wrapper still observes the failure and closes the socket.
 - `Server` hands each accepted `Socket` to `onConnection` handlers and stops owning it; the handler must close it. With no handler, the socket is closed immediately. `Socket` from `connect` is owned by the caller.
-- `setTimeout` arms an idle timer; `onTimeout` fires once and does not close the socket; `0` clears the timer. `pause`/`resume` stop and restart `read` delivery; buffered data stays with Node. `setNoDelay` toggles Nagle; `setKeepAlive` toggles keep-alive and uses `initialDelay` in milliseconds.
+- `setTimeout` arms an idle timer. A timeout leaves the socket open. New traffic can start another idle period and the same `onTimeout` listener can fire again. A delay of `0` clears the timer. `pause`/`resume` stop and restart `read` delivery; buffered data stays with Node. `setNoDelay` toggles Nagle; `setKeepAlive` toggles keep-alive and uses `initialDelay` in milliseconds.
 - `EventSubscription.close()` stops future calls and sets `isClosed()` to true; a call already in progress finishes. `ref`/`unref` return nothing; handles are not passed around.
 
 ## errors
@@ -177,7 +180,7 @@ The following scenarios are test requirements.
 - bind error also reaches `onError` without unhandled rejection.
 - `close()` fails a waiting `read` with `ERR_STREAM_PREMATURE_CLOSE`.
 - many large awaited writes arrive intact in order.
-- idle `setTimeout` fires once; `setTimeout(0)` clears it.
+- one idle period delivers one timeout, `setTimeout(0)` clears it.
 - `end()` flushes and the peer observes EOF; `end(text)` and `end(bytes)` work.
 - a port above 65535 fails at `await` with `ERR_SOCKET_BAD_PORT`. Empty paths and an invalid address family fail at `await` with `ERR_INVALID_ARG_VALUE`.
 - limit refuses extra connections without closing the listener.
@@ -191,17 +194,101 @@ The following scenarios are test requirements.
 
 ## JavaScript implementation
 
-Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Native helpers only adapt uncopied Node option objects, dynamic address records and typed events.
+Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Native helpers adapt uncopied Node option objects, dynamic address records, typed events and block list access.
 
 `src/net.mjs` with `src/net.rules.json`:
-- `createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay): native net.Server` and `connectNode(host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout): native net.Socket`, `connectPathNode(path): native net.Socket` build Node's plain options objects (a description cannot pass plain data that is not copied) and call `net.createServer`/`net.connect`. `createConnection` reuses the same builders. `server.listen` calls with a port/host or path use the typed descriptions directly. `BlockList` matching, address parsing and `SocketAddress` copying are platform-independent algorithms in Tsonic and need no native helper. `resetAndDestroy` and the default auto-select accessors call the described Node operations directly.
-- `serverAddressText(server): string | null`, `serverAddressFamily(server): string | null`, `serverAddressPort(server): uint32 | null`, and the same three for `socketRemote...` and `socketLocal...` read Node's dynamic address records into strings and numbers. `null` means no address. They never return a native address object.
+- `createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay): native net.Server` and `connectNode(host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout): native net.Socket`, `connectPathNode(path): native net.Socket` build Node's plain options objects (a description cannot pass plain data that is not copied) and call `net.createServer`/`net.connect`. `createConnection` reuses the same builders. `server.listen` calls with a port/host or path use the typed descriptions directly. Address parsing for `isIP` and `SocketAddress` and the copying of `SocketAddress` values stay in Tsonic. `resetSocket` calls `resetAndDestroy` and preserves its error code. It can fail on a local socket and keeps no input. The default auto-select accessors call the described Node operations directly.
+- `serverAddressFields`, `socketRemoteFields` and `socketLocalFields` read each address once. A missing address gives null. A local socket listener gives its path with an empty family and port zero. TCP and UDP endpoints return the fields of the private `AddressFields` record declared in `src/net/addresses.ts`. Its `addressInfo` function constructs the public snapshot. TLS and HTTP servers reuse the listener operation. No native socket is exposed.
 - Typed event helpers taking the native object and a void-returning sink, returning a remover `() => void`: `onConnection`, `onServerListening`, `onServerError`, `onServerClose`, `onSocketConnect`, `onSocketClose`, `onSocketError`, `onSocketTimeout`, `onSocketDrain`. Node's event arguments are one `Unknown[]`; each helper fixes the event name and argument shape. The wrapper starts and observes the returned `Task`; the sink returns `void`.
 - Each entry in `net.rules.json` fixes inputs, `thread: "program"`, `requires: "nothing"`, whether the synchronous Node call can throw and reentry according to actual listener invocation. No state, cache, timers or second socket implementation.
 
 
+### Block list storage
+
+Each Tsonic `BlockList` owns a single Node `BlockList` through
+`BlockListHandle` in `src/net/handles.ts`. Node owns the index, matching,
+deduplication and order. A typed method supplies the default family
+or the family carried by `SocketAddress`. It calls the corresponding
+handle method, converting any insertion error through the shared
+`coded` adapter. The `blockRules` getter returns Node's fresh array
+directly. The handle stays on the program thread. None of its operations
+calls user code. Only insertions can fail because Node validates the
+address, family, range and prefix. The constructor has no arguments,
+a malformed lookup returns false and reading the rules needs no I/O.
+
+The prefix client mixes all three kinds, checks both group boundaries
+and newest-first order within subnets and ranges, and compares distinct
+exact addresses as a set. Editing a returned list leaves the index intact.
+
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/internal/net-handles.ts`. Only this package can name them. The constructor
+`src/net/handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
+
+The callback client checks a timeout handler that fails on an idle
+loopback connection. The error reaches the socket listener and the
+connection is destroyed. Reconnect after close checks the connect event.
+
+Connect, listen, write and end use the shared `finishOnce` in
+`src/events/transport.mjs` for completion after listener removal.
+
+The installed TCP checks cover local binding, explicit connection
+options and the returned payload. The lifecycle client checks duplicate
+listen, unstarted close, repeated close and signed limits. The platform
+checks in `test/platform/network.mjs` verify completed, destroyed and failed
+sockets, pending writes, finish and listener cleanup.
+
+The TCP server adapter also owns the listener operations for the HTTP
+families. `listenServer` starts a listener and waits for its ready event.
+`closeServer` treats a second simultaneous close after successful listen
+as complete. The public wrapper diagnoses a first close before listen.
+`getConnectionsNative` reports Node's active count. All three use the
+platform error code. Server creation only stores typed options. A socket
+or server returned by Node supports idempotent destruction or close.
+Test refusal on a released loopback port, queued accepts without handlers,
+TCP and local listener errors, and delivery of a synchronous callback
+failure to the error handler.
+
+An accepted socket with no connection listener is destroyed. Exercise
+this on a loopback server. Test a bad local address on both connection
+forms and verify the error at await. In IPv6 formatting every low
+four-bit digit must produce an ASCII character. An invalid result is an
+internal error because omitting the digit would change the address.
+
+The tail client reads bytes 61 E2 in hexadecimal until EOF. It checks
+that the decoder emits `a` and one replacement character and a second
+read at EOF returns null. Native checks cover a saved socket error at close
+and a close after the final write has finished.
+
+A local path must name a socket. Passing an empty path to Node's
+options form selects its TCP defaults, which would open the wrong
+transport. The typed path operations reject that ambiguity. With a
+nonempty string Node reports connection failures on the socket. Typed
+writes use only text or bytes and end takes no payload. Both report
+errors through callbacks and events. A close callback receives either
+success or ERR_SERVER_NOT_RUNNING, both of which mean the listener has
+stopped. An early exit from socket values closes the connection. Check
+the first byte and await the close without an explicit socket close.
+
+### Files of net
+
+- `contract/cases/net/break.out`, `contract/cases/net/break.ts`
+- `contract/cases/net/tail.out`, `contract/cases/net/tail.ts`
+- `contract/cases/net/connection-errors.out`, `contract/cases/net/connection-errors.ts`
+- `contract/cases/net/lifecycle.out`, `contract/cases/net/lifecycle.ts`
+- `contract/cases/net/tcp-options.out`, `contract/cases/net/tcp-options.ts`
+- `contract/cases/net/prefixes.out`, `contract/cases/net/prefixes.ts`
+- `contract/cases/net/callbacks.out`, `contract/cases/net/callbacks.ts`
+- `contract/cases/net/addresses.out`, `contract/cases/net/addresses.ts`
+- `contract/cases/net/busy.out`, `contract/cases/net/busy.ts`
+- `contract/cases/net/cancel-read.out`, `contract/cases/net/cancel-read.ts`
+- `contract/cases/net/connections.out`, `contract/cases/net/connections.ts`
+- `contract/cases/net/echo.out`, `contract/cases/net/echo.ts`
+- `contract/cases/net/ip-comparison.out`, `contract/cases/net/ip-comparison.ts`
+- `contract/cases/net/option-values.out`, `contract/cases/net/option-values.ts`
+- `src/net.mjs`, `src/net.rules.json`, `src/net.ts`
+- `src/net/addresses.ts`
+- `src/net/blocklist.ts`
+- `src/net/handles.mjs`, `src/net/handles.rules.json`, `src/net/handles.ts`
+- `src/net/ip.ts`

@@ -4,6 +4,9 @@
   "description": "The modules node:fs, node:path, node:os and others for programs in Tsonic.",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=26.13.1"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tsoniclang/node-js.git"
@@ -16,7 +19,7 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node test/scope.mjs && node test/run.mjs"
+    "test": "node test/contract/structure.mjs && node test/contract/scope.mjs && node test/platform/streams.mjs && node test/platform/process.mjs && node test/platform/network.mjs && node test/platform/http.mjs && node test/support/run.mjs"
   },
   "dependencies": {
     "@types/node": "25.9.1"

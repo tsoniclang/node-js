@@ -1,10 +1,10 @@
 import type { Server as NodeServer } from "http";
 import type { TLSSocket as NodeTLSSocket } from "tls";
-import { observeTask } from "../internal/transport";
-import { emitServerError } from "../internal/http-handles";
-import { destroySecureSocket } from "../internal/https-handles";
+import { observeTask } from "../events/transport";
+import { emitServerError } from "../http/handles";
+import { destroySecureSocket } from "./handles";
 import { TLSSocket } from "../tls";
-import { TLSSocketHandle } from "../internal/tls-handles";
+import { TLSSocketHandle } from "../tls/handles";
 
 function reportSecureConnectionFailure(server: NodeServer, socket: NodeTLSSocket, error: Error): void {
     try {

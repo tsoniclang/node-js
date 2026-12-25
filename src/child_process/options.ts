@@ -1,4 +1,4 @@
-import { environmentSnapshot } from "../internal/environment";
+import { environmentSnapshot } from "../process/environment";
 import { validateSignal } from "../process/events";
 import type { NativeOptions } from "./native";
 
@@ -107,11 +107,7 @@ export class SpawnSyncOptions {
 }
 
 function shellValue(shell: boolean | string | null, command: boolean): boolean | string | null {
-    if (is<string>(shell)) {
-        if (shell.isEmpty) throw new Error("ERR_INVALID_ARG_VALUE: The shell must not be empty");
-        return shell;
-    }
-    if (command) return true;
+    if (command && !is<string>(shell)) return true;
     return shell;
 }
 
@@ -140,7 +136,7 @@ function buildNative(
     windowsVerbatimArguments: boolean | null
 ): NativeOptions {
     if (killSignal !== null) {
-        validateSignal(killSignal);
+        validateSignal(killSignal, true);
     }
     return {
         cwd: cwd,
@@ -173,7 +169,6 @@ export function buildExecFileSyncOptions(options: ExecFileSyncOptions, command: 
 }
 
 export function buildSpawnOptions(options: SpawnOptions): NativeOptions {
-    const shell = shellValue(options.shell, false);
     return buildNative(
         options.cwd,
         options.env,
@@ -181,7 +176,7 @@ export function buildSpawnOptions(options: SpawnOptions): NativeOptions {
         streamChoice(options.stdout),
         streamChoice(options.stderr),
         options.detached,
-        shell,
+        options.shell,
         options.timeout,
         null,
         options.killSignal,
@@ -191,7 +186,6 @@ export function buildSpawnOptions(options: SpawnOptions): NativeOptions {
 }
 
 export function buildSpawnSyncOptions(options: SpawnSyncOptions): NativeOptions {
-    const shell = shellValue(options.shell, false);
     return buildNative(
         options.cwd,
         options.env,
@@ -199,7 +193,7 @@ export function buildSpawnSyncOptions(options: SpawnSyncOptions): NativeOptions 
         streamChoice(options.stdout),
         streamChoice(options.stderr),
         options.detached,
-        shell,
+        options.shell,
         options.timeout,
         options.maxBuffer,
         options.killSignal,

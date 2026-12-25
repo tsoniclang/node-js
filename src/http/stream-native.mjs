@@ -1,5 +1,5 @@
 import { finished } from "stream/promises";
-import { coded, premature, writeFailure } from "../internal/transport.mjs";
+import { coded, premature, writeFailure } from "../events/transport.mjs";
 import { abortError } from "./base-native.mjs";
 
 function send(stream, data, end) {
@@ -18,10 +18,7 @@ function send(stream, data, end) {
             else resolve();
         }
         function failed(error) { done(error); }
-        function closed() {
-            if (end && stream.writableFinished) done();
-            else done(stream.errored ?? premature());
-        }
+        function closed() { done(stream.errored ?? premature()); }
         function aborted() { done(abortError()); }
         stream.on("error", failed);
         stream.on("close", closed);

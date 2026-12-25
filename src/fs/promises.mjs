@@ -1,3 +1,4 @@
+import { coded } from "../events/transport.mjs";
 import { statRecord, entryRecord } from "./from-node.mjs";
 import {
     chmod as nodeChmod,
@@ -7,10 +8,16 @@ import {
     lutimes as nodeLutimes,
     mkdir as nodeMkdir,
     opendir as nodeOpendir,
+    readFile,
     readdir as nodeReaddir,
     statfs as nodeStatfs,
     utimes as nodeUtimes
 } from "fs/promises";
+
+export async function readTextNative(path, encoding) {
+    try { return await readFile(path, encoding); }
+    catch (error) { throw coded(error); }
+}
 
 export async function mkdirNative(path, recursive) {
     if (!recursive) {
@@ -84,14 +91,11 @@ export async function cpNative(
     preserveTimestamps,
     verbatimSymlinks
 ) {
-    await nodeCp(from, to, {
-        recursive: recursive,
-        dereference: dereference,
-        force: force,
-        errorOnExist: errorOnExist,
-        preserveTimestamps: preserveTimestamps,
-        verbatimSymlinks: verbatimSymlinks
-    });
+    try {
+        await nodeCp(from, to, { recursive, dereference, force, errorOnExist, preserveTimestamps, verbatimSymlinks });
+    } catch (error) {
+        throw coded(error);
+    }
 }
 
 export async function* directoryEntries(path) {

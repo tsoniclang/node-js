@@ -1,5 +1,5 @@
 import { execFile, spawn, spawnSync } from "child_process";
-import { coded, subscribe } from "./internal/transport.mjs";
+import { coded, subscribe } from "./events/transport.mjs";
 
 function argumentsOf({ data, start, count }) {
     return start === 0 && count === data.length ? data : data.slice(start, start + count);
@@ -77,7 +77,7 @@ export function spawnSyncProcess(file, args, options, input) {
     return {
         pid: pid > 0 ? pid : null, status: status ?? null, signal: signal ?? null,
         stdout: stdout ?? new Uint8Array(), stderr: stderr ?? new Uint8Array(),
-        errorCode: error && !timedOut ? error.code ?? coded(error).message : null
+        errorCode: error && !timedOut ? error.code : null
     };
 }
 

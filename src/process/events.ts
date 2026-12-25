@@ -6,27 +6,10 @@ import {
     signalSupported
 } from "./native";
 
-export function validateSignal(signal: string): void {
-    if (!isKnownSignal(signal)) {
-        throw new Error("ERR_INVALID_ARG_VALUE: The signal is not supported: " + signal);
-    }
-    if (!signalSupported(signal)) {
+export function validateSignal(signal: string, child: boolean): void {
+    if (!signalSupported(signal, child)) {
         throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
     }
-}
-
-function isKnownSignal(signal: string): boolean {
-    return signal === "SIGINT"
-        || signal === "SIGTERM"
-        || signal === "SIGKILL"
-        || signal === "SIGHUP"
-        || signal === "SIGQUIT"
-        || signal === "SIGUSR1"
-        || signal === "SIGUSR2"
-        || signal === "SIGBREAK"
-        || signal === "SIGWINCH"
-        || signal === "SIGSTOP"
-        || signal === "SIGCONT";
 }
 
 export function subscribeOutputError(

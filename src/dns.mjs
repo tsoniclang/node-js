@@ -4,20 +4,7 @@ export class NodeAnyRecord {}
 
 // Node DNS errors put the code after query text; the library contract puts it first.
 function coded(error) {
-    if (error !== null && typeof error === "object") {
-        const code = error.code;
-        if (typeof code === "string" && code.length > 0) {
-            const message = typeof error.message === "string" ? error.message : "";
-            if (message.startsWith(code + ":")) {
-                return error;
-            }
-            return new Error(code + ": " + message);
-        }
-        if (typeof error.message === "string") {
-            return new Error(error.message);
-        }
-    }
-    return new Error(String(error));
+    return new Error(error.code + ": " + error.message);
 }
 
 function sync(work) {
@@ -37,20 +24,9 @@ async function task(work) {
 }
 
 function lookupOptions(family, hints, verbatim, order, all) {
-    const options = { all: all };
-    if (family !== 0) {
-        options.family = family;
-    }
-    if (hints !== null) {
-        options.hints = hints;
-    }
-    if (verbatim !== null) {
-        options.verbatim = verbatim;
-    }
-    if (order !== null) {
-        options.order = order;
-    }
-    return options;
+    return {
+        all, family, hints: hints ?? undefined, verbatim: verbatim ?? undefined, order: order ?? undefined,
+    };
 }
 
 function lookupNative(hostname, family, hints, verbatim, order, all) {
@@ -135,19 +111,7 @@ export function setServersNative(servers) {
 }
 
 export function createResolverNative(timeout, tries) {
-    return sync(() => {
-        if (timeout === null && tries === null) {
-            return new dns.Resolver();
-        }
-        const options = {};
-        if (timeout !== null) {
-            options.timeout = timeout;
-        }
-        if (tries !== null) {
-            options.tries = tries;
-        }
-        return new dns.Resolver(options);
-    });
+    return sync(() => timeout === null ? new dns.Resolver() : new dns.Resolver({ timeout, tries }));
 }
 
 export function resolverSetLocalAddressNative(resolver, ipv4, ipv6) {

@@ -1,12 +1,8 @@
 import { monitorEventLoopDelay } from "perf_hooks";
-import { coded } from "./internal/transport.mjs";
+import { coded } from "./events/transport.mjs";
 
 export function observeNode(observer, entryTypes, buffered) {
-    try {
-        observer.observe({ entryTypes, buffered: buffered ?? undefined });
-    } catch (error) {
-        throw coded(error);
-    }
+    observer.observe({ entryTypes, buffered: buffered ?? undefined });
 }
 
 export function performanceMarkWithDetailNative(handle, name, detail) {

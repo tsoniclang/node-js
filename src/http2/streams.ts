@@ -14,12 +14,12 @@ import {
     closeNative,
     endNative,
     writeNative
-} from "../internal/stream";
-import { StreamPlatform } from "../internal/http2-handles";
+} from "../stream/platform";
+import { StreamPlatform } from "./handles";
 import { StringDecoder } from "../string_decoder";
-import { Wake } from "../internal/wake";
-import { chooseError, wakeAll } from "../stream/state";
-import { snapshotResponseHeaders, snapshotTrailerHeaders } from "./headers";
+import { Wake } from "../events/wake";
+import { chooseError, wakeAll, WaitTicket } from "../stream/state";
+import { snapshotHeaders } from "./headers";
 import { StreamResponseState } from "./state";
 
 declare function http2Stream(stream: StreamPlatform): NativeStream;
@@ -48,7 +48,7 @@ export function headersFromNative(native: HeaderSnapshot): Headers {
 }
 
 function submitTrailers(native: StreamPlatform, headers: Headers): void {
-    const snapshot = snapshotTrailerHeaders(headers);
+    const snapshot = snapshotHeaders(headers);
     sendTrailers(native, snapshot.names, snapshot.values);
 }
 
@@ -126,10 +126,8 @@ function deliverResponse(state: Shared<Mutex<StreamResponseState>>, nativeHeader
     let wakes: Wake[] = [];
     {
         using guard = state.value.lock();
-        if (guard.value.failure === null && guard.value.headers === null) {
-            guard.value.headers = move(nativeHeaders);
-            wakes = guard.value.waiters.drain();
-        }
+        guard.value.headers = move(nativeHeaders);
+        wakes = guard.value.waiters.drain();
     }
     wakeAll(move(wakes));
 }
@@ -239,22 +237,22 @@ export class ServerHttp2Stream implements ReadableSource, WritableSink, StreamSt
     }
 
     respond(headers: Headers, endStream: boolean, waitForTrailers: boolean): void {
-        const snapshot = snapshotResponseHeaders(headers);
+        const snapshot = snapshotHeaders(headers);
         respond(this.handle, snapshot.names, snapshot.values, endStream, waitForTrailers);
     }
 
     respond(headers: Headers, endStream: boolean): void {
-        const snapshot = snapshotResponseHeaders(headers);
+        const snapshot = snapshotHeaders(headers);
         respond(this.handle, snapshot.names, snapshot.values, endStream, null);
     }
 
     respond(headers: Headers): void {
-        const snapshot = snapshotResponseHeaders(headers);
+        const snapshot = snapshotHeaders(headers);
         respond(this.handle, snapshot.names, snapshot.values, false, null);
     }
 
     additionalHeaders(headers: Headers): void {
-        const snapshot = snapshotResponseHeaders(headers);
+        const snapshot = snapshotHeaders(headers);
         additionalHeaders(this.handle, snapshot.names, snapshot.values);
     }
 
@@ -329,37 +327,19 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
     async responseHeaders(): Task<Headers> {
         const state = copy(this.response);
         while (true) {
-            let wake: Wake | null = null;
-            let id: uint64 = 0;
-            let failure: string | null = null;
-            let headers: Headers | null = null;
+            let ticket: WaitTicket;
             {
                 using guard = state.value.lock();
-                const storedFailure = guard.value.failure;
-                if (guard.value.headers !== null) {
-                    headers = headersFromNative(guard.value.headers);
-                } else if (storedFailure !== null) {
-                    failure = copy(storedFailure);
-                } else {
-                    const ticket = guard.value.waiters.add();
-                    wake = copy(ticket.wake);
-                    id = ticket.id;
-                }
+                if (guard.value.headers !== null) return headersFromNative(guard.value.headers);
+                const failure = guard.value.failure;
+                if (failure !== null) throw new Error(failure);
+                ticket = guard.value.waiters.add();
             }
-            if (headers !== null) {
-                return move(headers);
-            }
-            if (failure !== null) {
-                throw new Error(move(failure));
-            }
-            const pendingWake = move(wake);
-            if (pendingWake !== null) {
-                try {
-                    await pendingWake.wait();
-                } finally {
-                    using guard = state.value.lock();
-                    guard.value.waiters.remove(id);
-                }
+            try {
+                await ticket.wake.wait();
+            } finally {
+                using guard = state.value.lock();
+                guard.value.waiters.remove(ticket.id);
             }
         }
     }

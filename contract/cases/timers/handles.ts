@@ -20,5 +20,23 @@ export async function main(): Task<void> {
     const timed = setTimeout((): void => { stdout().write("timer\n"); }, 0);
     await delay(10);
     if (!timed.isClosed()) throw new Error("timeout");
-    try { timed.refresh(); } catch (error) { stdout().write("closed\n"); }
+    timer.refresh();
+    timed.refresh();
+    timer.ref();
+    timed.unref();
+    if (!timer.isClosed() || !timed.isClosed() || timed.hasRef()) throw new Error("reopened");
+    next.close();
+    next.ref();
+    next.unref();
+    if (next.hasRef()) throw new Error("late ref");
+    const count = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const observed = copy(count);
+    const live = setInterval(move((): void => { observed.value.store(observed.value.load() + 1); }), 1);
+    while (count.value.load() < 2) await delay(2);
+    if (live.isClosed()) throw new Error("interval stopped");
+    live.close();
+    const last = count.value.load();
+    await delay(4);
+    if (count.value.load() !== last) throw new Error("interval leaked");
+    stdout().write("closed\n");
 }

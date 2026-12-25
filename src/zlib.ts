@@ -1,5 +1,5 @@
 import { Transform } from "./stream";
-import { NativeStream, transformFromNative } from "./internal/stream";
+import { NativeStream, transformFromNative } from "./stream/platform";
 
 type NativeOptions = {
     level: int32 | null,

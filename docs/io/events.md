@@ -40,20 +40,23 @@ export function defaultMaxListeners(): uint32;
 
 ### Ownership and dispatch
 
-The portable implementation in `src/events.ts` uses the described process warning operation. Only the private wait primitive needs a native file.
+The portable implementation in `src/events.ts` uses the described process warning operation. The private wait primitive and transport adapter provide native waiting, callback observation and coded errors. The portable emitter uses the wait primitive only.
 EventSubscription owns one removal callback and calls it at most once. Its
 closed state is observable even after an error. A registration holds a
 strong reference to its listener and returns the removable subscription.
 Removal must not create a strong ownership cycle. No lock may be held
 when calling user code. Snapshot the listeners before dispatch. Remove a
 one-shot listener before invoking it so a nested emit cannot call it twice.
-Changes to registrations affect the next emission. Dispatch is synchronous
+Changes to registrations affect the next emission. This applies to
+explicit subscription removal and to Node emitters whose registrations
+use the native transport adapter. The host emitter owns that snapshot. Dispatch is synchronous
 in list order. A prepend puts its listener first. A thrown error stops it and propagates. With no
 error listener, `emitError` throws its input. Return false for an ordinary
 event with no listeners.
 
 The default listener warning threshold is ten. Each emitter owns its
-threshold. Zero disables the warning. The first registration beyond the
+threshold. Zero disables the warning. The map has no empty lists after a mutation, so each key names a live event.
+The first registration beyond the
 threshold emits `MaxListenersExceededWarning` once per list. Removing the last
 listener resets the warning. No mutable module state exists in Tsonic.
 The module-level setter with no emitter is excluded for that reason.
@@ -70,7 +73,7 @@ early close. A private Wake supplies the pending wait. No timer polling is neede
 - Error payload as a generic `T`: `Error` is not `Copyable`; the dedicated `onError`/`emitError` channel keeps Node's throwing semantics without a shared or borrowed error value.
 - `on` and `once` over `EventEmitter` payloads that are handles: not expressible through `Copyable`; owners provide their own concrete subscription methods.
 
-**Installed clients.** `contract/cases/events/` contains `dispatch.ts`,
+**Installed clients.** `contract/cases/events/` contains `dispatch.ts`, `errors.ts`,
 `nested.ts`, `once-task.ts`, `order.ts`, `release.ts`, `remove-during.ts`
 and `sequence.ts`.
 
@@ -81,15 +84,16 @@ and `sequence.ts`.
 - emit propagates the thrown error and later listeners do not run.
 - a listener closed during the current emit still runs in that call and not in the next.
 - removeAllListeners with a name and with `null`; listenerCount and eventNames.
-- set/get max, zero unlimited, default value and warning count.
+- set/get max, zero unlimited, default value and warning count. The error
+  event checks both the installed warning listener and the platform warning type.
 - `emitError` with no listener throws the same error; with listener returns true.
 - `await once(emitter, "ready")`; dropping an awaited task removes the temporary listener.
 - `for await` over payloads, early break removes listener, queued payloads keep their order.
 
 ### Waking a task
 
-`src/internal/wake.ts` is private to the package. Its native operations
-live in `src/internal/wake.mjs` and `src/internal/wake.rules.json`. The
+`src/events/wake.ts` is private to the package. Its native operations
+live in `src/events/wake.mjs` and `src/events/wake.rules.json`. The
 independent globals package uses native promises and cancellation guards.
 
 ```ts
@@ -118,3 +122,34 @@ before calling it. A nested emit can consume a one-shot listener that also
 appears in an outer snapshot. Its shared fired flag prevents a second call.
 An ordinary removal leaves existing snapshots intact. Build the snapshot in
 one pass. No transfer by repeated removal from the front of a list.
+
+Error subscriptions are persistent. Emit the snapshot in order, outside
+the lock. Only ordinary named events need a one-shot claim and removal.
+Check warning and removal on the dedicated error channel.
+Closing the error subscription twice removes the listener once. The next
+error with no listener is thrown.
+
+The native transport adapter supplies `finishOnce` for a wait on several
+events. The first completion removes the listeners before resolving or
+rejecting. Further completions have no effect. The calling module owns
+the event list, success condition and error selection.
+
+A subscription may outlive its emitter. Closing it twice then does
+nothing. Test two queued events followed by one emitted during the wait.
+Allow a turn of the event loop between buffered delivery and the next
+notification. A wait either consumes a signal or installs one non-null handle.
+
+### Files of events
+
+- `contract/cases/events/life.out`, `contract/cases/events/life.ts`
+- `contract/cases/events/dispatch.out`, `contract/cases/events/dispatch.ts`
+- `contract/cases/events/errors.out`, `contract/cases/events/errors.ts`, `contract/cases/events/errors.warnings`
+- `contract/cases/events/nested.out`, `contract/cases/events/nested.ts`
+- `contract/cases/events/once-task.out`, `contract/cases/events/once-task.ts`
+- `contract/cases/events/order.out`, `contract/cases/events/order.ts`, `contract/cases/events/order.warnings`
+- `contract/cases/events/release.out`, `contract/cases/events/release.ts`
+- `contract/cases/events/remove-during.out`, `contract/cases/events/remove-during.ts`
+- `contract/cases/events/sequence.out`, `contract/cases/events/sequence.ts`
+- `src/events.ts`
+- `src/events/transport.mjs`, `src/events/transport.rules.json`, `src/events/transport.ts`
+- `src/events/wake.mjs`, `src/events/wake.rules.json`, `src/events/wake.ts`

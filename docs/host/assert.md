@@ -133,15 +133,26 @@ export function ifError(error: string | null): void;
 
 ### Tests
 
-The installed clients are `contract/cases/assert/overloads.ts` and
+The installed clients are `contract/cases/assert/synchronous.ts`, `contract/cases/assert/overloads.ts` and
 `contract/cases/assert/rejections.ts`. Required checks include the following.
 
 - Exercise true and false assertions, supplied, empty and null messages,
   generated text, the error code prefix, `fail` and both `ifError` paths.
 - Compare equal and unequal texts, numbers and byte sequences. Check the
-  first differing byte, deep comparisons, negation and the strict aliases.
+  first differing byte, including a shorter prefix, deep comparisons,
+  negation and the strict aliases. Diagnostic text quotes single quotes,
+  backslashes, tabs, line feeds and carriage returns. Preserve Unicode
+  characters directly, without decoding their scalar values again.
 - Match, fail to match and reject malformed patterns.
 - Check normal return and failure for `throws`, `doesNotThrow`, `rejects`
   and `doesNotReject`. Include synchronous callback failure in a task,
   matching and mismatched error codes and strict rejection checks.
 - Check that importing either module leaves the program unchanged.
+
+### Files of assert
+
+- `contract/cases/assert/overloads.out`, `contract/cases/assert/overloads.ts`
+- `contract/cases/assert/rejections.out`, `contract/cases/assert/rejections.ts`
+- `contract/cases/assert/synchronous.out`, `contract/cases/assert/synchronous.ts`
+- `src/assert.ts`
+- `src/assert/strict.ts`

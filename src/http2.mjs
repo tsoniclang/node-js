@@ -3,28 +3,16 @@ import {
     createSecureServer as nodeCreateSecureServer,
     connect as nodeConnect
 } from "http2";
-import { coded, premature, subscribe } from "./internal/transport.mjs";
+import { finishOnce, coded, premature, subscribe } from "./events/transport.mjs";
 import { headersToArrays } from "./http/base-native.mjs";
-import { buildServerOptions, buildContextOptions } from "./internal/tls-options.mjs";
-import { waitListening as waitNetListening } from "./net.mjs";
+import { buildServerOptions, buildContextOptions } from "./tls/context.mjs";
 
 export {
     emitServerError,
     closeServer,
-    serverAddressText,
-    serverAddressFamily,
-    serverAddressPort
+    listenServer,
+    serverAddressFields
 } from "./net.mjs";
-
-export function listenServer(server, port, host) {
-    try {
-        if (host === null) server.listen(port);
-        else server.listen(port, host);
-    } catch (error) {
-        return Promise.reject(coded(error));
-    }
-    return waitNetListening(server);
-}
 
 function configure(options, settings, peerMaxConcurrentStreams) {
     if (settings !== null) {
@@ -38,8 +26,7 @@ function configure(options, settings, peerMaxConcurrentStreams) {
 }
 
 export function createServerNode(settings, peers) {
-    try { return nodeCreateServer(configure({}, settings, peers)); }
-    catch (error) { throw coded(error); }
+    return nodeCreateServer(configure({}, settings, peers));
 }
 
 export function createSecureServerNode(
@@ -70,34 +57,22 @@ export function connectNode(
 
 export function waitConnectSession(session) {
     return new Promise((resolve, reject) => {
-        if (session.errored) {
-            reject(coded(session.errored));
-            return;
-        }
         if (session.destroyed) {
             reject(premature());
             return;
         }
         let connected = session.connecting === false;
         let settingsReceived = false;
-        let settled = false;
+        const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             session.removeListener("connect", onConnect);
             session.removeListener("remoteSettings", onRemoteSettings);
             session.removeListener("error", onError);
             session.removeListener("close", onClose);
         }
-        function finish(action) {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
-        }
         function check() {
             if (connected && settingsReceived) {
-                finish(() => resolve());
+                finish();
             }
         }
         function onConnect() {
@@ -109,14 +84,10 @@ export function waitConnectSession(session) {
             check();
         }
         function onError(error) {
-            finish(() => reject(coded(error)));
+            finish(coded(error));
         }
         function onClose() {
-            if (session.errored) {
-                finish(() => reject(coded(session.errored)));
-            } else {
-                finish(() => reject(premature()));
-            }
+            finish(premature());
         }
         session.on("connect", onConnect);
         session.on("remoteSettings", onRemoteSettings);
@@ -130,7 +101,7 @@ export function guardServer(server) {
     server.on("error", () => {});
     server.on("stream", (stream) => {
         if (server.listenerCount("stream") === 1) {
-            if (!stream.destroyed) stream.close();
+            stream.close();
         }
     });
 }

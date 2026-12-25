@@ -4,20 +4,20 @@ import type {
 } from "tls";
 import {
     NativePort, NativeStream, StreamReader, adoptNative, closeNative, endNative, writeNative
-} from "./internal/stream";
+} from "./stream/platform";
 import { EventSubscription } from "./events";
 import type {
     ReadableSource, WritableSink, StreamStage, StreamCompletion
 } from "./stream/contracts";
 import { AddressInfo } from "./net";
-import { checkPort } from "./net/addresses";
+import { checkPort, AddressFields, addressInfo } from "./net/addresses";
 import { isIP } from "./net/ip";
-import { SecureContextHandle, ServerHandle, TLSSocketHandle } from "./internal/tls-handles";
+import { SecureContextHandle, ServerHandle, TLSSocketHandle } from "./tls/handles";
 import {
     ConnectOptions, PeerCertificate, SecureContextOptions, ServerOptions,
     validateConnectOptions, validateSecureContextOptions, validateServerOptions, validateTicketKeys
 } from "./tls/options";
-import { addressInfoOf, tlsSocketValues } from "./tls/support";
+import { tlsSocketValues } from "./tls/support";
 
 export {
     ConnectOptions, PeerCertificate, SecureContextOptions, ServerOptions
@@ -69,7 +69,6 @@ declare function socketProtocol(socket: NodeTLSSocket): string | null;
 declare function socketAlpnProtocol(socket: NodeTLSSocket): string | null;
 declare function socketServername(socket: NodeTLSSocket): string | null;
 declare function socketAuthorized(socket: NodeTLSSocket): boolean | null;
-declare function setServernameNative(socket: NodeTLSSocket, name: string): void;
 declare function checkServerIdentityNative(
     hostname: string, subject: string, issuer: string, subjectAltName: string,
     validFrom: string, validTo: string, fingerprint256: string
@@ -83,15 +82,9 @@ declare function tlsStream(socket: NodeTLSSocket): NativeStream;
 declare function waitListening(server: NodeServer): Task<void>;
 declare function closeServer(server: NodeServer): Task<void>;
 declare function getConnectionsNative(server: NodeServer): Task<uint32>;
-declare function serverAddressText(server: NodeServer): string | null;
-declare function serverAddressFamily(server: NodeServer): string | null;
-declare function serverAddressPort(server: NodeServer): uint32 | null;
-declare function socketRemoteText(socket: NodeTLSSocket): string | null;
-declare function socketRemoteFamily(socket: NodeTLSSocket): string | null;
-declare function socketRemotePort(socket: NodeTLSSocket): uint32 | null;
-declare function socketLocalText(socket: NodeTLSSocket): string | null;
-declare function socketLocalFamily(socket: NodeTLSSocket): string | null;
-declare function socketLocalPort(socket: NodeTLSSocket): uint32 | null;
+declare function serverAddressFields(server: NodeServer): AddressFields | null;
+declare function socketRemoteFields(socket: NodeTLSSocket): AddressFields | null;
+declare function socketLocalFields(socket: NodeTLSSocket): AddressFields | null;
 declare function socketIsConnected(socket: NodeTLSSocket): boolean;
 declare function socketIsDestroyed(socket: NodeTLSSocket): boolean;
 declare function socketBytesRead(socket: NodeTLSSocket): float64;
@@ -101,12 +94,11 @@ declare function onSecureConnection(server: NodeServer, sink: owned<(socket: Nod
 declare function onServerListening(server: NodeServer, sink: owned<() => void>): origins<() => void, sink>;
 declare function onServerError(server: NodeServer, sink: owned<(error: Error) => void>): origins<() => void, sink>;
 declare function onServerClose(server: NodeServer, sink: owned<() => void>): origins<() => void, sink>;
-declare function onSecureConnect(socket: NodeTLSSocket, sink: owned<() => void>): origins<() => void, sink>;
 declare function onSocketTimeout(socket: NodeTLSSocket, sink: owned<() => void>): origins<() => void, sink>;
 declare function onSocketDrain(socket: NodeTLSSocket, sink: owned<() => void>): origins<() => void, sink>;
 declare function onSocketError(socket: NodeTLSSocket, sink: owned<(error: Error) => void>): origins<() => void, sink>;
 declare function onSocketClose(socket: NodeTLSSocket, sink: owned<(hadError: boolean) => void>): origins<() => void, sink>;
-import { observeTask } from "./internal/transport";
+import { observeTask } from "./events/transport";
 declare function emitServerError(server: NodeServer, error: Error): void;
 declare function emitSocketError(socket: NodeTLSSocket, error: Error): void;
 declare function destroySocket(socket: NodeTLSSocket): void;
@@ -129,7 +121,7 @@ export class Server {
         return this.listenTcp(port, null);
     }
 
-    address(): AddressInfo | null { return serverAddressOf(this.handle.native()); }
+    address(): AddressInfo | null { return addressInfo(serverAddressFields(this.handle.native())); }
     close(): Task<void> { return this.closeTask(); }
 
     async getConnections(): Task<uint32> {
@@ -193,7 +185,7 @@ export class Server {
         else native.listen(float64(port), host);
         await waitListening(native);
         handle.markListening();
-        const info = serverAddressOf(native);
+        const info = addressInfo(serverAddressFields(native));
         if (info === null) throw new Error("ERR_SERVER_NOT_RUNNING: The server has no address");
         return move(info);
     }
@@ -280,26 +272,19 @@ export class TLSSocket implements ReadableSource, WritableSink, StreamStage, Str
 
     getServername(): string | null { return socketServername(this.handle.native()); }
 
-    setServername(name: string): void { setServernameNative(this.handle.native(), name); }
 
     remoteAddress(): AddressInfo | null {
         const native = this.handle.native();
-        return addressInfoOf(socketRemoteText(native), socketRemoteFamily(native), socketRemotePort(native));
+        return addressInfo(socketRemoteFields(native));
     }
 
     localAddress(): AddressInfo | null {
         const native = this.handle.native();
-        return addressInfoOf(socketLocalText(native), socketLocalFamily(native), socketLocalPort(native));
+        return addressInfo(socketLocalFields(native));
     }
 
     bytesRead(): int64 { return int64(socketBytesRead(this.handle.native())); }
     bytesWritten(): int64 { return int64(socketBytesWritten(this.handle.native())); }
-
-    onSecureConnect(handler: owned<() => Task<void>>): origins<EventSubscription, handler> {
-        const sink = tlsTaskSink(this.handle.native(), move(handler));
-        const remove = onSecureConnect(this.handle.native(), move(sink));
-        return new EventSubscription(move(remove));
-    }
 
     onTimeout(handler: owned<() => Task<void>>): origins<EventSubscription, handler> {
         const sink = tlsTaskSink(this.handle.native(), move(handler));
@@ -484,8 +469,4 @@ function tlsTaskSink(
             reportSocketFailure(captured, error);
         }
     });
-}
-
-function serverAddressOf(native: NodeServer): AddressInfo | null {
-    return addressInfoOf(serverAddressText(native), serverAddressFamily(native), serverAddressPort(native));
 }

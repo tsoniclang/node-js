@@ -449,19 +449,9 @@ These are the implemented declarations. [The design](HLD.md) links the module co
 
 ## Boundary of the portable library
 
-The following groups cover the other public built-ins of Node 26.13.1.
-These exclusions concern the portable interface. A platform-specific program
+The [excluded Node modules](HLD.md#excluded-node-modules) and the reasons for
+their exclusion are part of the common design. A platform-specific program
 can use its platform directly, including a native file for a prefix-only name.
-
-| Modules | Reason |
-| --- | --- |
-| async_hooks, diagnostics_channel, trace_events | Observe and manipulate the Node async resource graph, named channels with arbitrary JS values or Node tracing. A portable task has no Node resource identity. |
-| cluster | Coordinates Node processes with the Node IPC and server handle protocol. Ordinary processes and sockets have their own typed modules. |
-| module, repl, vm, v8, inspector, inspector/promises | Require the JS loader, evaluator, heap or debugger. The public form has no JS contexts, scripts, remote objects or module records. |
-| domain, sys, constants, punycode | Legacy error domains depend on Node execution context. The other three duplicate util, per-module constants or URL domain conversion. |
-| wasi, node:ffi, node:sea | Hosting Wasm instances, calling raw foreign addresses and Node single-executable assets belong to the target or its build tools. |
-| node:test, node:test/reporters | Require the Node test runner, its execution context and event protocol. Assertions remain available separately. |
-| node:sqlite | The database interface includes JS callbacks, extension loading and dynamically keyed rows. A portable typed database interface needs its own row and value contract. |
 
 Underscore-prefixed internals are private to Node. This package has no
 third-party package discovery, package installation or compatibility layer.

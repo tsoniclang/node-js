@@ -1,9 +1,9 @@
-import { observeTask } from "./internal/transport";
+import { observeTask } from "./events/transport";
 import { EventSubscription } from "./events";
 import { Headers, HeaderSnapshot } from "./http/headers";
 import { AddressInfo } from "./net";
-import { checkPort } from "./net/addresses";
-import { ServerPlatform, ServerHandle, SessionPlatform, StreamPlatform, destroySession, destroyStream, setServerTimeout } from "./internal/http2-handles";
+import { AddressFields, addressInfo, checkPort } from "./net/addresses";
+import { ServerPlatform, ServerHandle, SessionPlatform, StreamPlatform, destroySession, destroyStream, setServerTimeout } from "./http2/handles";
 import {
     ClientSessionOptions,
     SecureServerOptions,
@@ -68,9 +68,7 @@ declare function connectNode(
 declare function waitConnectSession(session: SessionPlatform): Task<void>;
 declare function listenServer(server: ServerPlatform, port: uint32, host: string | null): Task<void>;
 declare function closeServer(server: ServerPlatform): Task<void>;
-declare function serverAddressText(server: ServerPlatform): string | null;
-declare function serverAddressFamily(server: ServerPlatform): string | null;
-declare function serverAddressPort(server: ServerPlatform): uint32 | null;
+declare function serverAddressFields(server: ServerPlatform): AddressFields | null;
 declare function guardServer(server: ServerPlatform): void;
 declare function guardSecureServer(server: ServerPlatform): void;
 declare function emitServerError(server: ServerPlatform, error: Error): void;
@@ -109,27 +107,13 @@ class ConnectSessionGuard {
     }
 }
 
-function serverAddressOf(server: ServerPlatform): AddressInfo | null {
-    const text = serverAddressText(server);
-    if (text === null) {
-        return null;
-    }
-    const family = serverAddressFamily(server);
-    const port = serverAddressPort(server);
-    return new AddressInfo(
-        text,
-        family === null ? "" : family,
-        port === null ? 0 : port
-    );
-}
-
 async function startListening(
     server: ServerPlatform,
     port: uint32,
     host: string | null
 ): Task<AddressInfo> {
     await listenServer(server, port, host);
-    const info = serverAddressOf(server);
+    const info = addressInfo(serverAddressFields(server));
     if (info === null) {
         throw new Error("ERR_SERVER_NOT_RUNNING: The server has no address");
     }
@@ -203,7 +187,7 @@ export class Server {
         return this.listenTask(port, null);
     }
 
-    address(): AddressInfo | null { return serverAddressOf(this.handle.native()); }
+    address(): AddressInfo | null { return addressInfo(serverAddressFields(this.handle.native())); }
     close(): Task<void> { return this.closeTask(); }
     setTimeout(milliseconds: uint32): void { setServerTimeout(this.handle.native(), milliseconds); }
 

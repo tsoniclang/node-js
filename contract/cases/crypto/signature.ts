@@ -26,6 +26,11 @@ export function main(): void {
     let verifier = createVerify("sha256");
     verifier.update(message);
     if (!verifier.verify(pair.publicKey, signature)) throw new Error("signature verify");
+    const byte: uint8[] = [0];
+    try { signer.update(byte); throw new Error("signed twice"); }
+    catch (error) { if (!error.message.startsWith("ERR_CRYPTO_INVALID_STATE:")) throw move(error); }
+    try { verifier.update(byte); throw new Error("verified twice"); }
+    catch (error) { if (!error.message.startsWith("ERR_CRYPTO_INVALID_STATE:")) throw move(error); }
     stdout().write("signature verified\n");
 
     let hexSigner = createSign("sha256");

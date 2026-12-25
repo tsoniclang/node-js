@@ -74,4 +74,9 @@ return value of cursor operations is the platform write result.
 src/tty.ts imports isatty from the host. src/process/streams.ts owns stream
 behavior. src/process/native.mjs calls the terminal methods on the selected
 process output. It keeps no application values. Installed tests exercise
-pipes and closed handles. A pseudo-terminal is needed for live control.
+null rows and columns on pipes, default color count and closed handles. The pseudo-terminal also receives the clear sequence from `node:console`.
+
+### Files of tty
+
+- `contract/cases/tty/standard.out`, `contract/cases/tty/standard.ts`
+- `src/tty.ts`

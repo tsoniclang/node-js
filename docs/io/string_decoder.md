@@ -33,3 +33,8 @@ module. Where the reader omits an overload, `src/string_decoder.mjs` and
 Test split multibyte sequences, one byte at a time, empty writes, incomplete
 input, reuse, every encoding and alias, a view of part of an array and an
 unknown encoding. Compare against the native decoder.
+
+### Files of string_decoder
+
+- `contract/cases/string_decoder/partial.out`, `contract/cases/string_decoder/partial.ts`
+- `src/string_decoder.mjs`, `src/string_decoder.rules.json`, `src/string_decoder.ts`

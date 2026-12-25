@@ -7,7 +7,7 @@ import {
     removeOutgoingHeader,
     outgoingHeaderValues,
     addTrailers
-} from "../internal/http-handles";
+} from "./handles";
 
 export function checkHeaderWritable(message: NodeOutgoingMessage): void {
     if (readOutgoingFields(message).headersSent) {

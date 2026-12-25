@@ -1,7 +1,7 @@
 import type { Headers } from "../http";
 import { checkPort } from "../net/addresses";
 import type { SecureContext } from "../tls";
-import { validateCredentials, validateTicketKeys } from "../tls/options";
+import { checkVersion, validateTicketKeys } from "../tls/options";
 import type { Agent } from "../https";
 
 export class AgentOptions {
@@ -170,26 +170,8 @@ export class RequestOptions {
     }
 }
 
-export function validateAgentOptions(options: AgentOptions): void {
-    const scheduling = options.scheduling;
-    if (scheduling !== null && scheduling !== "fifo" && scheduling !== "lifo") {
-        throw new Error("ERR_INVALID_ARG_VALUE: The scheduling must be fifo or lifo");
-    }
-    const maxSockets = options.maxSockets;
-    if (maxSockets !== null && maxSockets === 0) {
-        throw new Error("ERR_OUT_OF_RANGE: The maxSockets must be at least 1");
-    }
-    const maxTotalSockets = options.maxTotalSockets;
-    if (maxTotalSockets !== null && maxTotalSockets === 0) {
-        throw new Error("ERR_OUT_OF_RANGE: The maxTotalSockets must be at least 1");
-    }
-    const maxFreeSockets = options.maxFreeSockets;
-    if (maxFreeSockets !== null && maxFreeSockets === 0) {
-        throw new Error("ERR_OUT_OF_RANGE: The maxFreeSockets must be at least 1");
-    }
-}
-
 export function validateHttpsServerOptions(options: ServerOptions): void {
-    validateCredentials(options.key, options.cert, options.pfx, options.minVersion, options.maxVersion);
+    checkVersion(options.minVersion, "minVersion");
+    checkVersion(options.maxVersion, "maxVersion");
     if (options.ticketKeys !== null) validateTicketKeys(options.ticketKeys);
 }
