@@ -22,6 +22,7 @@ const names = inventory.filter(name => !parts.length || parts.some(part => name.
 const driver = process.env.TSONIC_DRIVER;
 if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) throw new Error("Specify TSONIC_DRIVER and TSONIC_PROVIDER together");
 const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
+const clients = !driver && !parts.length ? [] : null;
 const pending = new Map();
 if (driver) {
     const list = JSON.parse(readFileSync(join(provider, "test/pending.json"), "utf8"));
@@ -101,6 +102,7 @@ async function check(name, folder, endpoint) {
             "-keyout", "loopback.key", "-out", "loopback.crt"], folder);
         if (!identity.ok) return "Cannot create local TLS test identity. " + identity.errors;
     }
+    clients?.push(readFileSync(join(folder, "src/main.ts"), "utf8"));
     const { ok, code, output, errors } = await runClient(folder, provider);
     if (!ok) {
         if (pending.has(name) && code === "build" && unresolved(name, errors + output)) return undefined;
@@ -147,3 +149,10 @@ for (const text of waiting.sort()) console.log(text);
 for (const text of failed.sort()) console.log(text);
 console.log(`${names.length - failed.length - waiting.length} of ${names.length} cases passed, ${waiting.length} pending`);
 process.exitCode = failed.length === 0 && names.length > 0 ? 0 : 1;
+
+if (clients && process.exitCode === 0) {
+    const reader = resolve(process.env.TSONIC_USES ?? join(root, "../tsonic-js/test/support/uses.mjs"));
+    const { collectUses } = await import(pathToFileURL(reader));
+    const { checkUses } = await import("./scope.mjs");
+    checkUses(collectUses(root, clients));
+}

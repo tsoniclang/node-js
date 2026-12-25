@@ -27,6 +27,12 @@ function fieldOrder(members) {
 // Resolve named re-exports before comparing signatures, including every overload.
 const plain = text => text.trim().replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").replace(/^(?:public )?(?:async )?/, "");
 const modules = new Map();
+const key = (file, start, slot) => `${file}:${start}:${slot}`;
+
+function publicRows(path) {
+    return [...exportsOf(path).values()].flat();
+}
+
 function exportsOf(path, parents = []) {
     if (modules.has(path)) return modules.get(path);
     assert(!parents.includes(path), "Cyclic re-export in " + path);
@@ -36,6 +42,11 @@ function exportsOf(path, parents = []) {
         if (!found.has(name)) found.set(name, []);
         found.get(name).push(...signatures);
     }
+    function declaration(name, text, start = null, slot = null) {
+        const file = path + ".ts";
+        const id = start === null ? null : key(file, start, slot);
+        add(name, [{ text, file, id, signature: text }]);
+    }
     for (const { index } of text.matchAll(/^export\s/gm)) {
         const source = text.slice(index + 7).replace(/^declare (?=class )/, "");
         const reexport = source.match(/^(?:type )?\{([^}]+)\}\s+from "([.][^"]+)";/);
@@ -44,24 +55,40 @@ function exportsOf(path, parents = []) {
             for (const name of reexport[1].split(",").map(item => item.trim()).filter(Boolean)) {
                 const [before, after = before] = name.replace(/^type /, "").split(/\s+as\s+/);
                 assert(origin.has(before), path + " forwards an unknown name " + before);
-                add(after, origin.get(before).map(line => line.replace(/^(function |class |interface |type )?\w+/, (_, kind) => (kind ?? "") + after)));
+                add(after, origin.get(before).map(row => ({
+                    ...row, text: row.text.replace(/^(function |class |interface |type )?\w+/, (_, kind) => (kind ?? "") + after)
+                })));
             }
             continue;
         }
         const alias = source.match(/^type (\w+) = [^;]+;/);
         if (alias) {
-            add(alias[1], [plain(alias[0].slice(0, -1))]);
+            declaration(alias[1], plain(alias[0].slice(0, -1)));
+            continue;
+        }
+        const constant = source.match(/^const (\w+): [^;]+;/);
+        if (constant) {
+            declaration(constant[1], plain(constant[0].slice(0, -1)), index);
             continue;
         }
         const [, kind, name] = source.match(/^(?:async )?(function|class|interface) (\w+)/) ?? assert.fail(path + " unrecognized export " + source.split("\n")[0]);
         const open = source.indexOf("{");
         assert(open > 0, path + " missing declaration body for " + name);
-        add(name, [plain(source.slice(0, open))]);
+        declaration(name, plain(source.slice(0, open)), kind === "function" ? index : null);
         if (kind === "function") continue;
         const end = source.indexOf("\n}", open);
         assert(end > open, path + " missing class end for " + name);
         const body = source.slice(open + 1, end);
-        for (const [, header] of body.matchAll(/^ {4}(?!\s|\}|\)|private |\/\/|@)([^{;]+)[{;]/gm)) add(name, [name + ": " + plain(header)]);
+        let slot = 0;
+        const at = text.length - source.length + open + 1;
+        for (const match of body.matchAll(/^ {4}(?!\s|\}|\)|private |\/\/|@)([^{;]+)[{;]/gm)) {
+            const header = name + ": " + plain(match[1]);
+            if (kind === "interface") declaration(name, header, index, slot++);
+            else {
+                const field = match[1].match(/^((?:(?:public|readonly) )*)\w+: /);
+                declaration(name, header, at + match.index + 4 + (field?.[1].length ?? 0));
+            }
+        }
     }
     modules.set(path, found);
     return found;
@@ -113,7 +140,7 @@ const files = readdirSync(join(provider, "src"), { recursive: true }).filter(fil
 const names = files.map(file => file.replaceAll("\\", "/"));
 const { internal } = installed;
 assert.deepEqual(names.map(file => file.slice(0, -3)).filter(file => !isBuiltin("node:" + file)).sort(), internal.toSorted(), "Files in src that are no module of Node, and internal in tsonic.json");
-const exported = new Map(names.filter(file => !internal.includes(file.slice(0, -3))).map(file => [file.slice(0, -3), [...exportsOf(file.slice(0, -3)).values()].flat()]));
+const exported = new Map(names.filter(file => !internal.includes(file.slice(0, -3))).map(file => [file.slice(0, -3), publicRows(file.slice(0, -3)).map(row => row.text)]));
 
 assert.deepEqual([...listed.keys()].sort(), [...exported.keys()].sort(), "The modules of docs/scope.md and src");
 const differences = [...exported].flatMap(([module, own]) => {
@@ -126,3 +153,26 @@ const differences = [...exported].flatMap(([module, own]) => {
 for (const line of differences) console.error(line);
 console.log(`${[...exported.values()].flat().length} exports and members, ${differences.length} differences`);
 process.exitCode = differences.length === 0 ? 0 : 1;
+
+// Multiple names for one declaration share its test and its outstanding entry.
+export function checkUses(rows) {
+    const declarations = new Map();
+    for (const path of exported.keys()) {
+        for (const row of publicRows(path)) if (row.id !== null) declarations.set(row.id, row);
+    }
+    const used = new Set(rows.filter(row => row.instance === installed.name).map(row => key(row.module, row.start, row.slot)));
+    const outstanding = new Map();
+    let covered = 0;
+    for (const { id, file, signature } of declarations.values()) {
+        if (used.has(id)) {
+            covered++;
+            continue;
+        }
+        if (!outstanding.has(file)) outstanding.set(file, []);
+        outstanding.get(file).push(signature);
+    }
+    const missing = [...outstanding.keys()].sort().map(file => [file, outstanding.get(file).sort()]);
+    console.log(`${covered} of ${declarations.size} public declarations used, ${declarations.size - covered} outstanding`);
+    const listed = JSON.parse(readFileSync(join(root, "test/uncovered.json"), "utf8"));
+    assert.deepEqual(missing, listed, "Uncovered declarations differ from test/uncovered.json");
+}
