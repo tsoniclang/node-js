@@ -20,7 +20,7 @@ export function createReadStream(path: string, options: StreamOptions): Readable
     const start = options.start;
     const end = options.end;
     if (start !== null && end !== null && end < start) throw new Error("ERR_OUT_OF_RANGE: end precedes start");
-    return readableFromNative(openReadStream(path, flags, start, end, options.highWaterMark, options.autoClose));
+    return readableFromNative(openReadStream(path, flags, options));
 }
 
 export function createWriteStream(path: string): Writable {
@@ -30,7 +30,5 @@ export function createWriteStream(path: string): Writable {
 export function createWriteStream(path: string, options: WriteStreamOptions): Writable {
     const flags = options.flags ?? "w";
     checkEncoding(options.encoding);
-    return writableFromNative(openWriteStream(
-        path, flags, options.start, options.mode, options.highWaterMark, options.autoClose
-    ));
+    return writableFromNative(openWriteStream(path, flags, options));
 }
