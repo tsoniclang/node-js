@@ -279,7 +279,10 @@ The handle inputs of factory-created classes belong to the private module
 transfers ownership without exposing a platform object.
 
 The JavaScript implementation calls the Node 26 memory and thread CPU
-queries directly. POSIX credential setters can be absent on worker threads.
+queries directly. A single availability check for POSIX credentials rejects
+an absent operation with `ERR_UNSUPPORTED_OPERATION`. A present operation
+retains its own failure. In a Node worker the setters are present and
+report `ERR_WORKER_UNSUPPORTED_OPERATION`.
 The installed `tty/standard.ts` case checks both output dimensions, color capability, cursor
 operations and raw mode. The pipe case reads through EOF. A process signal
 test targets only the client itself.
