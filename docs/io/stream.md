@@ -211,7 +211,11 @@ its first failure even when the other side later completes successfully.
 records the first end request and selects the next ticket. Each endpoint
 keeps this queue under its own lock with its error and completion state.
 A transform delivers buffered bytes before EOF. Completion waits for
-both end and consumption of the last chunk.
+both end and consumption of the last chunk. Derive completion from
+the write side having ended and the output queue being empty. Wake
+completion waiters on whichever of the two transitions is last.
+No additional read is required. A close in that state is normal even
+when the reader waiting for EOF has yet to resume.
 
 ReadableCore alone rejects concurrent reads, caches EOF and marks the
 handle disturbed. The sequence source supplies one item per request.
@@ -262,7 +266,11 @@ write after end, sequence failure after a chunk and the closed state
 of a transform backed by a duplex. Check concurrent and cancelled writes,
 end during a write, a second end joining it, released first end, close during
 a transform, buffered chunks under backpressure and iterator failure.
-Verify the outcomes of both the pending tasks and completion. Include a
+Verify the outcomes of both the pending tasks and completion. Hold
+a write on an explicit event for cancellation, checking registration
+and detachment. Exercise close before a reader, while the reader is
+waiting and after it observes EOF. Check completion after the last
+chunk, including an empty byte array, and failure on discarded output. Include a
 duplex whose first side fails, early EOF and failed first-stage operations
 of a composition, queue compaction, and an incomplete UTF-8 final chunk.
 An aggregate larger than one uint32-sized byte array fails at the first
@@ -283,6 +291,7 @@ chunk that would overflow the count and closes the source.
 - `contract/cases/stream/compose/pipeline.out`, `contract/cases/stream/compose/pipeline.ts`
 - `contract/cases/stream/consumers.out`, `contract/cases/stream/consumers.ts`
 - `contract/cases/stream/direct.out`, `contract/cases/stream/direct.ts`
+- `contract/cases/stream/drained.out`, `contract/cases/stream/drained.ts`
 - `contract/cases/stream/dispatch.out`, `contract/cases/stream/dispatch.ts`
 - `contract/cases/stream/failed-stage.out`, `contract/cases/stream/failed-stage.ts`
 - `contract/cases/stream/flush.out`, `contract/cases/stream/flush.ts`
