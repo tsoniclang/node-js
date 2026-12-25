@@ -19,6 +19,12 @@ export ${main} {
 
 export const processCases = new Map([
     ["process/status-end.ts", status("")],
+    ["process/status-exit.ts", {
+        source: `import { exit } from "node:process";
+export function main(): void { exit(4); }
+`,
+        expected: "", code: 4
+    }],
     ["process/status-wait.ts", status(`const data = await readFile("src/main.ts");
     if (data.count === 0 || (exitCode() ?? 0) !== 3) throw new Error("after wait");`, { wait: true })],
     ["process/status-throw.ts", status('throw new Error("uncaught after 3");',
@@ -65,7 +71,7 @@ export function main(): void {
     if (resourceUsage().maxRSS <= 0 || memoryUsage().rss <= 0 || availableMemory() <= 0 || constrainedMemory() < 0) throw new Error("memory");
     if (uptime() < 0 || hrtime() < start) throw new Error("time");
     try { kill(pid(), "fake"); throw new Error("signal"); }
-    catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error); }
+    catch (error) { if (!error.message.startsWith("ERR_UNKNOWN_SIGNAL:")) throw move(error); }
     try { setuid("tsonic-absent-account-name-for-process-test"); throw new Error("user"); }
     catch (error) { if (!error.message.startsWith("ERR_UNKNOWN_CREDENTIAL:")) throw move(error); }
     try { setgid("tsonic-absent-account-name-for-process-test"); throw new Error("group"); }

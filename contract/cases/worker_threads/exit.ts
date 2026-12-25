@@ -50,6 +50,8 @@ async function workerInput(): Task<void> {
     if (input.isClosed() || input.destroyed() || view.isClosed()) throw new Error("premature close");
     const message = await input.readText();
     if ((message ?? "") !== "from parent") throw new Error("worker input");
+    const tail = await input.readText();
+    if ((tail ?? "") !== "�") throw new Error("incomplete UTF-8 at EOF");
     const end = await input.read();
     if (end !== null) throw new Error("extra worker data");
     for await (const chunk of input.values()) throw new Error("extra worker chunk");
@@ -87,12 +89,30 @@ export async function main(): Task<void> {
     }));
     const done = once(signal.value, "exit");
     if (worker.stdin === null) throw new Error("worker stdin");
-    await worker.stdin.write("from parent");
+    const bytes: uint8[] = [102, 114, 111, 109, 32, 112, 97, 114, 101, 110, 116, 226];
+    await worker.stdin.write(move(bytes));
     await worker.stdin.end();
     const output = await text(copy(worker.stdout));
     const code = await move(done);
     if (code !== "ok" || output !== "stdout from worker") throw new Error("exit");
     exit.close();
+    try {
+        worker.postMessage("late");
+        throw new Error("post after exit");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_WORKER_NOT_RUNNING:")) throw move(error);
+    }
+    const final = worker.resourceLimits();
+    if (final.maxOldGenerationSizeMb !== null || final.maxYoungGenerationSizeMb !== null ||
+        final.codeRangeSizeMb !== null || final.stackSizeMb !== null || worker.threadName() !== null) {
+        throw new Error("live limits after worker exit");
+    }
+    try {
+        const invalid = new Worker("badfilename");
+        throw new Error("bare entry accepted");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_WORKER_PATH:")) throw move(error);
+    }
     try {
         await worker.terminate();
         throw new Error("terminated an exited worker");

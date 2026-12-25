@@ -1,3 +1,5 @@
+import { signalSupported } from "./native";
+
 export class WarningOptions {
     type: string | null;
     code: string | null;
@@ -153,16 +155,8 @@ export function validateEnvironmentValue(value: string): void {
     }
 }
 
-export function isKnownSignal(signal: string): boolean {
-    return signal === "SIGINT"
-        || signal === "SIGTERM"
-        || signal === "SIGKILL"
-        || signal === "SIGHUP"
-        || signal === "SIGQUIT"
-        || signal === "SIGUSR1"
-        || signal === "SIGUSR2"
-        || signal === "SIGBREAK"
-        || signal === "SIGWINCH"
-        || signal === "SIGSTOP"
-        || signal === "SIGCONT";
+export function validateSignal(signal: string, child: boolean): void {
+    if (!signalSupported(signal, child)) {
+        throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
+    }
 }

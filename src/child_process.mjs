@@ -77,7 +77,7 @@ export function spawnSyncProcess(file, args, options, input) {
     return {
         pid: pid > 0 ? pid : null, status: status ?? null, signal: signal ?? null,
         stdout: stdout ?? new Uint8Array(), stderr: stderr ?? new Uint8Array(),
-        errorCode: error && !timedOut ? error.code ?? coded(error).message : null
+        errorCode: error && !timedOut ? error.code : null
     };
 }
 

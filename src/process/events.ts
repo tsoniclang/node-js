@@ -1,20 +1,9 @@
-import { isKnownSignal } from "./values";
 import { EventSubscription } from "../events";
 import {
     onInputError,
     onOutputDrain,
-    onOutputError,
-    signalSupported
+    onOutputError
 } from "./native";
-
-export function validateSignal(signal: string): void {
-    if (!isKnownSignal(signal)) {
-        throw new Error("ERR_INVALID_ARG_VALUE: The signal is not supported: " + signal);
-    }
-    if (!signalSupported(signal)) {
-        throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
-    }
-}
 
 export function subscribeOutputError(
     isError: boolean,

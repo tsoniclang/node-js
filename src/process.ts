@@ -24,6 +24,7 @@ import {
     toUint32Value,
     toSignedInt64,
     toNonNegativeInt64,
+    validateSignal,
     validateEnvironmentName,
     validateEnvironmentValue
 } from "./process/values";
@@ -57,7 +58,6 @@ import {
     initGroups
 } from "./process/native";
 import { ReadStream, WriteStream } from "./process/streams";
-import { validateSignal } from "./process/events";
 
 export { ReadStream, WriteStream } from "./process/streams";
 export {
@@ -377,7 +377,7 @@ export function initgroups(user: uint32, extraGroup: string): void {
 }
 
 export function kill(pid: int32, signal: string): boolean {
-    validateSignal(signal);
+    validateSignal(signal, false);
     return killProcess(pid, signal);
 }
 
@@ -409,7 +409,7 @@ export function onSignal(
     signal: string,
     listener: owned<() => void>
 ): origins<EventSubscription, listener> {
-    validateSignal(signal);
+    validateSignal(signal, false);
     const remove = onSignalNative(signal, move(listener));
     return new EventSubscription(move(remove));
 }

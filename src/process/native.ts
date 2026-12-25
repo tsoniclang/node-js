@@ -52,7 +52,7 @@ export declare function stdoutStream(): NativeStream;
 export declare function stderrStream(): NativeStream;
 export declare function stdinIsRaw(): boolean;
 export declare function setStdinRawMode(enabled: boolean): void;
-export declare function signalSupported(signal: string): boolean;
+export declare function signalSupported(signal: string, child: boolean): boolean;
 export declare function writeOut(text: string): void;
 export declare function writeError(text: string): void;
 export declare function stdoutIsTTY(): boolean;

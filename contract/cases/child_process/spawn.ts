@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, execFile, ExecFileOptions } from "node:child_process";
 import { execPath, stdout } from "node:process";
 import { bytes as readBytes } from "node:stream/consumers";
 
@@ -10,6 +10,23 @@ function expectBytes(actual: Slice<uint8>, expected: Slice<uint8>, label: string
 }
 
 export async function main(): Task<void> {
+    try {
+        spawn("bad\x00file");
+        throw new Error("spawn accepted NUL");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
+    }
+    const invalid = execFile("bad\x00file");
+    try {
+        await move(invalid);
+        throw new Error("execFile accepted NUL");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
+    }
+    let options = new ExecFileOptions();
+    options.timeout = 200;
+    const stopped = await execFile(execPath(), ["-e", "setTimeout(() => {}, 30000)"], options);
+    if (stopped.exitCode !== null || (stopped.signal ?? "") !== "SIGTERM") throw new Error("timeout signal");
     const helloBytes: uint8[] = [111, 117, 116, 58, 104, 101, 108, 108, 111];
     const badBytes: uint8[] = [111, 117, 116, 58, 98, 97, 100];
     const errBytes: uint8[] = [101, 114, 114];
@@ -59,7 +76,8 @@ export async function main(): Task<void> {
     }
     {
         const child = spawn(execPath(), ["-e", "setInterval(() => {}, 1000)"]);
-        if (!child.kill("SIGTERM") || !child.killed()) throw new Error("failed to stop child");
+        if (child.exitCode() !== null) throw new Error("early exit code");
+        if (!child.kill("sigterm") || !child.killed()) throw new Error("failed to stop child");
         const result = await child.wait();
         if ((result.signal ?? "") !== "SIGTERM" || result.exitCode !== null) throw new Error("child exit signal");
         if (child.kill("SIGTERM")) throw new Error("signalled exited child");

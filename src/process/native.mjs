@@ -38,24 +38,19 @@ export function stderrStream() {
 }
 
 export function stdinIsRaw() {
-    const stream = process.stdin;
-    return stream !== null && typeof stream === "object" && stream.isRaw === true;
+    return process.stdin.isRaw === true;
 }
 
 export function setStdinRawMode(enabled) {
-    const stream = process.stdin;
-    if (stream.isTTY !== true || typeof stream.setRawMode !== "function") {
-        throw new Error("ERR_TTY_INIT_FAILED: The input stream is not a TTY");
-    }
     try {
-        stream.setRawMode(enabled);
+        process.stdin.setRawMode(enabled);
     } catch (error) {
         throw coded(error);
     }
 }
 
-export function signalSupported(signal) {
-    return Object.hasOwn(osConstants.signals, signal);
+export function signalSupported(signal, child) {
+    return Object.hasOwn(osConstants.signals, child ? signal.toUpperCase() : signal);
 }
 
 export function onOutputError(isError, listener) {
@@ -92,10 +87,7 @@ export function onInputError(listener) {
 }
 
 export function processReleaseName() {
-    const release = process.release;
-    return release !== null && typeof release === "object" && typeof release.name === "string"
-        ? release.name
-        : "node";
+    return process.release.name;
 }
 
 export function hrtimeNanoseconds() {
@@ -118,27 +110,25 @@ export function cpuUsageSnapshot() {
     return { user: usage.user, system: usage.system };
 }
 
+function cpuUsage(query, previous) {
+    try {
+        const usage = query(previous);
+        return { user: usage.user, system: usage.system };
+    } catch (error) {
+        throw coded(error);
+    }
+}
+
 export function cpuUsageDiffSnapshot(user, system) {
-    const usage = process.cpuUsage({ user: Number(user), system: Number(system) });
-    return { user: usage.user, system: usage.system };
+    return cpuUsage(process.cpuUsage, { user: Number(user), system: Number(system) });
 }
 
 export function threadCpuUsageSnapshot() {
-    try {
-        const usage = process.threadCpuUsage();
-        return { user: usage.user, system: usage.system };
-    } catch (error) {
-        throw coded(error);
-    }
+    return cpuUsage(process.threadCpuUsage);
 }
 
 export function threadCpuUsageDiffSnapshot(user, system) {
-    try {
-        const usage = process.threadCpuUsage({ user: Number(user), system: Number(system) });
-        return { user: usage.user, system: usage.system };
-    } catch (error) {
-        throw coded(error);
-    }
+    return cpuUsage(process.threadCpuUsage, { user: Number(user), system: Number(system) });
 }
 
 export function resourceUsageSnapshot() {
@@ -164,19 +154,11 @@ export function resourceUsageSnapshot() {
 }
 
 export function availableMemoryBytes() {
-    try {
-        return process.availableMemory();
-    } catch (error) {
-        throw coded(error);
-    }
+    return process.availableMemory();
 }
 
 export function constrainedMemoryBytes() {
-    try {
-        return process.constrainedMemory();
-    } catch (error) {
-        throw coded(error);
-    }
+    return process.constrainedMemory();
 }
 
 export function versionsSnapshot() {
@@ -194,15 +176,11 @@ export function readExitCode() {
 }
 
 export function writeExitCode(value) {
-    try {
-        process.exitCode = value === null ? undefined : value;
-    } catch (error) {
-        throw coded(error);
-    }
+    process.exitCode = value ?? undefined;
 }
 
 export function readTitle() {
-    return typeof process.title === "string" ? process.title : "";
+    return process.title;
 }
 
 export function writeTitle(title) {

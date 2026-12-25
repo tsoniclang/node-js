@@ -1,4 +1,4 @@
-import { stdout, versions, resourceUsage, cpuUsage, memoryUsage, pid, kill, hrtime, platform, cwd, onExit, onSignal } from "node:process";
+import { CpuUsage, threadCpuUsage, stdout, versions, resourceUsage, cpuUsage, memoryUsage, pid, kill, hrtime, platform, cwd, onExit, onSignal } from "node:process";
 
 import { EventEmitter, once } from "node:events";
 import { setImmediate } from "node:timers/promises";
@@ -8,6 +8,21 @@ export async function main(): Task<void> {
     cancelled.close();
     const kept = onExit((code: int32): void => { stdout().write("exit\n"); });
     if (platform() === "linux") {
+        const pipe = onSignal("SIGPIPE", (): void => {});
+        pipe.close();
+        try {
+            const inactive = onSignal("sigpipe", (): void => {});
+            inactive.close();
+            throw new Error("lowercase event accepted");
+        } catch (error) {
+            if (!error.message.startsWith("ERR_UNKNOWN_SIGNAL:")) throw move(error);
+        }
+        try {
+            kill(pid(), "sigcont");
+            throw new Error("lowercase process signal accepted");
+        } catch (error) {
+            if (!error.message.startsWith("ERR_UNKNOWN_SIGNAL:")) throw move(error);
+        }
         const seen = new Shared<EventEmitter<string>>(new EventEmitter<string>());
         const post = copy(seen);
         const received = once(seen.value, "signal");
@@ -24,6 +39,19 @@ export async function main(): Task<void> {
             rejected = error.message.startsWith("EINVAL:");
         }
         if (!rejected) throw new Error("expected invalid listener");
+    }
+    const invalid = new CpuUsage(-1, 0);
+    try {
+        cpuUsage(invalid);
+        throw new Error("negative process usage");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
+    }
+    try {
+        threadCpuUsage(invalid);
+        throw new Error("negative thread usage");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
     }
     const start = hrtime();
     const usage = cpuUsage();

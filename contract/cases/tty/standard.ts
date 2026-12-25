@@ -11,13 +11,14 @@ function checkOutput(stream: WriteStream, fd: int32): void {
         if (columns !== size.columns || rows !== size.rows) throw new Error("window size mismatch");
         if (size.columns !== 80 || size.rows !== 24) throw new Error("terminal dimensions");
         const bits = stream.getColorDepth();
-        if (bits < 1 || !stream.hasColors(2)) throw new Error("color capability");
+        if (bits < 1 || !stream.hasColors(2) || stream.hasColors() !== (bits >= 4)) throw new Error("color capability");
         stream.cursorTo(0);
         stream.cursorTo(0, 0);
         stream.moveCursor(1, 0);
         stream.clearLine(0);
         stream.clearScreenDown();
     } else {
+        if (stream.columns() !== null || stream.rows() !== null) throw new Error("pipe dimensions");
         if (stream.hasColors() || stream.cursorTo(0) || stream.moveCursor(1, 0)) throw new Error("pipe");
         if (stream.clearScreenDown() || stream.clearLine(0)) throw new Error("pipe clear");
         try {

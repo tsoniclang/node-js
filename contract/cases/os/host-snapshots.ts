@@ -26,6 +26,8 @@ export function main(): void {
     requireValue(freemem() >= 0 && totalmem() > 0);
     requireValue(!userInfo().homedir.isEmpty);
     const priority = getPriority();
+    setPriority(priority);
+    requireValue(getPriority() === priority);
     requireValue(priority >= -20 && priority <= 19);
     let denied = false;
     try { setPriority(20); }

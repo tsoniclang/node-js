@@ -53,7 +53,7 @@ async function lifecycle(): Task<void> {
         child.kill("invalid");
         throw new Error("invalid signal");
     } catch (error) {
-        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
+        if (!error.message.startsWith("ERR_UNKNOWN_SIGNAL:")) throw move(error);
     }
     const input = copy(child.stdin);
     if (input === null) throw new Error("child input");
