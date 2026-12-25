@@ -40,7 +40,7 @@ export function defaultMaxListeners(): uint32;
 
 ### Ownership and dispatch
 
-The portable implementation in `src/events.ts` uses the described process warning operation. The private wait primitive and transport adapter provide native waiting, callback observation and coded errors. The portable emitter uses the wait primitive only.
+The portable implementation in `src/events.ts` uses the described process warning operation through `src/events/warning.ts`. The private wait primitive and transport adapter provide native waiting, callback observation and coded errors. The portable emitter uses the wait primitive only.
 EventSubscription owns one removal callback and calls it at most once. Its
 closed state is observable even after an error. A registration holds a
 strong reference to its listener and returns the removable subscription.
@@ -139,6 +139,22 @@ nothing. Test two queued events followed by one emitted during the wait.
 Allow a turn of the event loop between buffered delivery and the next
 notification. A wait either consumes a signal or installs one non-null handle.
 
+### Kept callbacks
+
+Use one copy of the globals-js `src/subscriptions/kept.mjs` helper in
+`src/events/kept.mjs`. Compare the pin in the platform test. It owns the
+actual supplied callback, even when the source also needs an argument
+adapter. Detach immediately. End once after the last active call has
+returned, including a throw or self-removal. Final source events and
+failed registration must also end retained callbacks. An end failure
+uses the invocation error channel. JavaScript cannot guarantee release
+when the program exits while a callback is still attached.
+
+The task observer holds its failure callback until success, failure or
+abandonment. The end of that callback follows the same error path as
+invocation. A removable native registration ends when detached.
+A Tsonic emitter still dispatches its in-progress snapshot.
+
 ### Files of events
 
 - `contract/cases/events/life.out`, `contract/cases/events/life.ts`
@@ -151,5 +167,6 @@ notification. A wait either consumes a signal or installs one non-null handle.
 - `contract/cases/events/remove-during.out`, `contract/cases/events/remove-during.ts`
 - `contract/cases/events/sequence.out`, `contract/cases/events/sequence.ts`
 - `src/events.ts`
+- `src/events/kept.mjs`, `src/events/warning.ts`
 - `src/events/transport.mjs`, `src/events/transport.rules.json`, `src/events/transport.ts`
 - `src/events/wake.mjs`, `src/events/wake.rules.json`, `src/events/wake.ts`

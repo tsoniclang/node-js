@@ -164,7 +164,8 @@ diffieHellman operation on compatible key objects supplies key agreement.
 Use the one-shot provider sign and verify operations with a nullable
 algorithm for keys that specify their own algorithm. A signature mismatch
 returns false. Invalid input and incompatible keys produce the host error.
-Validate lengths before allocation. A synchronous input is never retained.
+Validate lengths before allocation. JavaScript limits on random and
+derived byte counts are checked by `test/platform/numbers.ts`. A synchronous input is never retained.
 Async inputs are owned through completion. A native callback failure
 rejects its Promise. Closing the waiter never reuses the input storage.
 
@@ -205,7 +206,6 @@ Check ERR_OSSL_XOF_DIGESTS_NOT_ALLOWED at await on Node 26.13.1.
 - `contract/cases/crypto/md5-abc.out`, `contract/cases/crypto/md5-abc.ts`
 - `contract/cases/crypto/md5-empty.out`, `contract/cases/crypto/md5-empty.ts`
 - `contract/cases/crypto/operations.out`, `contract/cases/crypto/operations.ts`
-- `contract/cases/crypto/random-too-many.out`, `contract/cases/crypto/random-too-many.ts`
 - `contract/cases/crypto/random.out`, `contract/cases/crypto/random.ts`
 - `contract/cases/crypto/roundtrip.out`, `contract/cases/crypto/roundtrip.ts`
 - `contract/cases/crypto/sha256/abc.out`, `contract/cases/crypto/sha256/abc.ts`

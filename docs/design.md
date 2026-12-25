@@ -21,7 +21,11 @@ The rules of the language for such libraries are in [part 16 of the design of th
         return nodeRandomUUID();                                return Guid.NewGuid().ToString("D");
     }                                                       }
 
-The platform implementation must match the Node result. For example, `existsSync` returns false for a link whose target is missing. Each library passes the same cases.
+Public names, signatures and the purpose of each operation are common.
+Numeric limits, numeric edge cases and text indexing follow the host.
+In particular, a native integer stays an integer all the way to a native
+system call. A target documents its differences from JavaScript.
+Protocols still use the units and formats specified by the protocol. For example, `existsSync` returns false for a link whose target is missing. Each library passes the same cases.
 
 | Rule | |
 | --- | --- |
@@ -74,7 +78,7 @@ The test column names installed clients, grouped by module.
 | network | https | HTTP requests and servers over TLS | events, http, net, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
 | tests | contract | Package structure, signatures and checked client uses | — | `test/contract` | — | `docs/design.md` | `test/contract` |
 | tests | support | Installed builds, fixtures and Node controls | contract | `test/support` | — | `docs/design.md` | `test/support` |
-| tests | platform | Native event ordering and resource lifetime | child_process, dgram, events, fs, http, http2, net, process, stream, tls, worker_threads, zlib | `test/platform` | — | `docs/design.md` | `test/platform` |
+| tests | platform | Native event ordering and resource lifetime | child_process, dgram, events, fs, http, http2, net, process, stream, timers, tls, worker_threads, zlib | `test/platform` | — | `docs/design.md` | `test/platform` |
 
 ### Structure check
 
@@ -121,7 +125,7 @@ The import name of each public Node module determines its path.
 | any number of inputs (`join`, `resolve`) | one rest parameter `...parts: Slice<string>` | preserves zero, one and many arguments |
 | a value that is known only at run time (`EOL`, `argv`, `pid`, `platform`, `sep`) | a function: `EOL()`, `argv()` | a module of Tsonic runs nothing when it is loaded |
 | `exit` in a worker ends the worker only | `exit` ends the program and can only be called on the thread on which the program began. Elsewhere it fails with `ERR_WORKER_UNSUPPORTED_OPERATION`. | the same meaning on every platform |
-| the size of a file as `number` | `int64`, up to 9007199254740991 bytes. A larger file fails with `ERR_OUT_OF_RANGE`. | Node has rounded a larger number before it gives it to us |
+| the size of a file as `number` | `int64`, up to 9007199254740991 bytes. On JavaScript a larger file fails with `ERR_OUT_OF_RANGE`. | Node has rounded a larger number before it gives it to us |
 | the first two entries of `argv()` | the program that runs the code and the code; on a platform without that difference both are the program | |
 | `process.env.NAME` | `env(name): string \| null` | |
 | `Promise<T>` | `Task<T>` | |
@@ -228,6 +232,8 @@ error for both `lstat` forms. Task `stat` takes no options.
 
 ### Native event checks
 
+`test/platform/callbacks.mjs` checks the shared source pin and native
+callback ownership on completion, error and cancellation.
 The platform tests use real Node handles. Deliver events at the native
 boundary when public clients cannot determine the order of a close,
 cancellation or failure. Check the error code, listener removal and
@@ -301,6 +307,12 @@ a value of that type. Count an actual call to that declaration reachable
 from the checked client. Other declarations require client uses. The
 closed bodies establish reachability. Ordinary, limit and error cases
 still have to run.
+
+Run the installed `test/platform/numbers.ts` with `--platform` only on
+JavaScript. Keep JavaScript-specific limits on file positions, modes,
+random and derived lengths, and the Node overflow warning on that side.
+Require its output and warning checks separately. No platform-only
+client receives common declaration credit.
 
 Once per full provider run, `test/support/run.mjs` supplies the exact client
 sources, including generated programs, to the test reader in
@@ -391,7 +403,7 @@ No host import, native declaration or host-only field belongs there.
 | src/fs/options.ts | File, directory, stream and watch options |
 | src/os/values.ts | CPU, network, user and constant snapshots |
 | src/path/parts.ts | The single ParsedPath used by all three path modules |
-| src/process/values.ts | Process snapshots, integral conversions and environment validation |
+| src/process/values.ts | Process snapshots and environment validation |
 | src/url/parts.ts | QueryEntry, LegacyUrl and HttpUrlOptions |
 | src/querystring/options.ts | ParseOptions and StringifyOptions |
 
@@ -428,6 +440,8 @@ Only a class with no public construction path uses a private constructor.
 ### Files of platform
 
 - `test/platform/http.mjs`
+- `test/platform/callbacks.mjs`
+- `test/platform/numbers.ts`, `test/platform/numbers.out`, `test/platform/numbers.warnings`
 - `test/platform/network.mjs`
 - `test/platform/process.mjs`
 - `test/platform/streams.mjs`

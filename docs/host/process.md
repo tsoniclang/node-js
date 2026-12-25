@@ -5,10 +5,10 @@ Product tree:
     src/process.ts               public node:process
     src/process/streams.ts       internal: shared stream wrappers for process stdio
     src/process/events.ts        internal: typed process listeners and EventSubscription wiring
-    src/process/native.ts        internal platform declarations
+    src/process/native.ts        internal platform declarations and Number conversions
     src/process/native.mjs       stream handles and platform records
     src/process/native.rules.json   contracts for the internal operations
-    src/process/values.ts        snapshot values, integral conversions and environment validation
+    src/process/values.ts        snapshot values and environment validation
     src/process.mjs              environment, warnings, signals and standard stream helpers
     src/process.rules.json       contracts for declarations in process.ts
     docs/host/process.md
