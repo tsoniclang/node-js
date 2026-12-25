@@ -21,12 +21,12 @@ export class StreamReader implements Copyable {
     private readonly busy: Shared<Atomic<boolean>>;
 
     constructor(port: NativePort) {
-        this.port = port;
+        this.port = copy(port);
         this.busy = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
     }
 
     async read(): Task<uint8[] | null> {
-        const port = this.port;
+        const port = copy(this.port);
         const busy = copy(this.busy);
         if (busy.value.load()) throw new Error("ERR_STREAM_BUSY: A read is already pending");
         busy.value.store(true);
@@ -77,7 +77,7 @@ export function writableFromBorrowedNative(native: NativeStream): Writable {
 
 export function duplexFromNative(native: NativeStream): Duplex {
     const port = adoptNative(native, true);
-    return new Duplex(new NativeReadableSource(port), new NativeWritableSink(port));
+    return new Duplex(new NativeReadableSource(copy(port)), new NativeWritableSink(move(port)));
 }
 
 export function transformFromNative(native: NativeStream): Transform {
