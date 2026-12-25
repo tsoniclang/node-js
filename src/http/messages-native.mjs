@@ -4,7 +4,6 @@ import {
     createServer as nodeCreateServer,
     request as nodeRequest
 } from "http";
-import { Agent } from "./agent-native.mjs";
 import { coded, headerObject, headerRecord } from "./base-native.mjs";
 
 export function methodsNative() {
@@ -59,9 +58,7 @@ export function createRequestNative(
         if (setHost !== null) {
             options.setHost = setHost;
         }
-        if (agent !== null) {
-            options.agent = Agent.nativeOf(agent);
-        }
+        options.agent = agent;
         return nodeRequest(options);
     } catch (error) {
         throw coded(error);

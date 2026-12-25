@@ -51,10 +51,6 @@ export function globalAgentNode() {
     return nodeGlobalAgent;
 }
 
-export function destroyAgentNode(agent) {
-    agent.destroy();
-}
-
 export function createServerNode(
     key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion,
     ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, select, negotiate,

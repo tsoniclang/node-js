@@ -1,5 +1,4 @@
 import type { ClientRequest as NodeClientRequest, Server as NodeServer } from "http";
-import type { Agent as NodeAgent } from "https";
 import type { TLSSocket as NodeTLSSocket } from "tls";
 import {
     METHODS as httpMethods,
@@ -18,10 +17,12 @@ import type { AddressInfo } from "./net";
 import type { Duplex } from "./stream";
 import { observeTask } from "./events/transport";
 import {
+    NativeAgent,
+    AgentSlot,
     ClientRequestHandle,
     ServerHandle as HttpServerHandle
 } from "./http/handles";
-import { AgentSlot, ServerHandle } from "./https/handles";
+import { ServerHandle } from "./https/handles";
 import {
     AgentOptions,
     ServerOptions,
@@ -50,9 +51,8 @@ declare function createAgent(
     ciphers: string | null,
     sigalgs: string | null,
     ecdhCurve: string | null
-): NodeAgent;
-declare function globalAgentNode(): NodeAgent;
-declare function destroyAgentNode(agent: NodeAgent): void;
+): NativeAgent;
+declare function globalAgentNode(): NativeAgent;
 declare function createServerNode(
     key: string | null, cert: string | null, pfx: string | uint8[] | null,
     ca: string | null, passphrase: string | null, requestCert: boolean | null,
@@ -110,12 +110,12 @@ declare function requestNode(
     minVersion: string | null,
     maxVersion: string | null,
     alpnProtocols: string[] | null,
-    names: owned<string[]>, values: owned<string[][]>, agent: NodeAgent
+    names: owned<string[]>, values: owned<string[][]>, agent: NativeAgent
 ): NodeClientRequest;
 declare function requestUrlNode(url: string, method: string | null): NodeClientRequest;
 
-export class Agent implements ImplicitlyCopyable {
-    private readonly nativeAgent: NodeAgent;
+export class Agent implements Copyable {
+    private readonly nativeAgent: NativeAgent;
 
     constructor() { this.nativeAgent = pool(new AgentOptions()); }
     constructor(options: AgentOptions) { this.nativeAgent = pool(options); }
@@ -123,11 +123,11 @@ export class Agent implements ImplicitlyCopyable {
     select(slot: mut<AgentSlot>): void { slot.value = this.nativeAgent; }
 
     destroy(): void {
-        destroyAgentNode(this.nativeAgent);
+        this.nativeAgent.destroy();
     }
 }
 
-function pool(options: AgentOptions): NodeAgent {
+function pool(options: AgentOptions): NativeAgent {
     return createAgent(
         options.keepAlive, options.keepAliveMsecs, options.maxSockets, options.maxTotalSockets,
         options.maxFreeSockets, options.timeout, options.scheduling, options.ca, options.cert,

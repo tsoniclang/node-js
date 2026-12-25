@@ -136,7 +136,7 @@ async function exercise(port: uint32, cert: string): Task<void> {
     let options = new RequestOptions("127.0.0.1", port);
     options.ca = cert;
     options.servername = "localhost";
-    options.agent = agent;
+    options.agent = copy(agent);
     const replies = new Shared<EventEmitter<string>>(new EventEmitter<string>());
     const first = once(replies.value, "reply");
     const one = copy(replies);

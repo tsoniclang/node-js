@@ -122,7 +122,7 @@ async function withHeaders(port: uint32, agent: Agent): Task<void> {
     let postOptions = new RequestOptions("127.0.0.1", port);
     postOptions.method = "POST";
     postOptions.path = "/post";
-    postOptions.agent = agent;
+    postOptions.agent = copy(agent);
     const post = request(postOptions);
     post.setHeader("x-single", "one");
     if ((post.getHeader("x-single") ?? "") !== "one") throw new Error("getHeader");

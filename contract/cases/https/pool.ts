@@ -42,7 +42,7 @@ export async function main(): Task<void> {
     let headers = new Headers();
     headers.set("X-Request", "hello");
     options.headers = move(headers);
-    options.agent = agent;
+    options.agent = copy(agent);
     const first = get(options);
     const second = get(options);
     const reply = await first.response();

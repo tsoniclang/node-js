@@ -1,4 +1,4 @@
-import { globalAgentInstance, methodsNative, statusCodesNative } from "./http/handles";
+import { NativeAgent, AgentSlot, globalAgentInstance, methodsNative, statusCodesNative } from "./http/handles";
 import { validateHeaderNameStrict, validateHeaderValueText } from "./http/headers";
 
 export declare class AgentOptions implements ImplicitlyCopyable {
@@ -12,13 +12,19 @@ export declare class AgentOptions implements ImplicitlyCopyable {
     scheduling: string | null;
 }
 
-export declare class Agent implements ImplicitlyCopyable {
-    constructor();
-    constructor(options: AgentOptions);
-    destroy(): void;
+declare function createAgent(options: AgentOptions): NativeAgent;
+
+export class Agent implements Copyable {
+    private readonly nativeAgent: NativeAgent;
+
+    constructor() { this.nativeAgent = createAgent(new AgentOptions()); }
+    constructor(options: AgentOptions) { this.nativeAgent = createAgent(options); }
+    constructor(slot: AgentSlot) { this.nativeAgent = slot.value; }
+    select(slot: mut<AgentSlot>): void { slot.value = this.nativeAgent; }
+    destroy(): void { this.nativeAgent.destroy(); }
 }
 
-export function globalAgent(): Agent { return globalAgentInstance(); }
+export function globalAgent(): Agent { return new Agent(new AgentSlot(globalAgentInstance())); }
 export function METHODS(): string[] { return methodsNative(); }
 
 export function STATUS_CODES(): Map<uint32, string> {

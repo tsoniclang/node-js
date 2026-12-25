@@ -15,32 +15,18 @@ export class AgentOptions {
     }
 }
 
-export class Agent {
-    #native;
-
-    constructor(options, internal) {
-        if (internal !== undefined) {
-            this.#native = internal;
-            return;
-        }
-        const nativeOptions = {};
-        for (const [key, value] of Object.entries(options ?? {})) {
-            if (value !== null) nativeOptions[key] = value;
-        }
-        try {
-            this.#native = new NodeAgent(nativeOptions);
-        } catch (error) {
-            throw coded(error);
-        }
+export function createAgent(options) {
+    const nativeOptions = {};
+    for (const [key, value] of Object.entries(options)) {
+        if (value !== null) nativeOptions[key] = value;
     }
-
-    destroy() { this.#native.destroy(); }
-
-    static nativeOf(agent) {
-        return agent.#native;
+    try {
+        return new NodeAgent(nativeOptions);
+    } catch (error) {
+        throw coded(error);
     }
 }
 
 export function globalAgentInstance() {
-    return new Agent(null, nodeGlobalAgent);
+    return nodeGlobalAgent;
 }

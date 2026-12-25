@@ -23,6 +23,8 @@ import {
     applyTrailers
 } from "./outgoing";
 import {
+    AgentSlot,
+    globalAgentInstance,
     ClientRequestHandle,
     observeRequest,
     IncomingMessageHandle,
@@ -318,7 +320,9 @@ function buildRequest(options: RequestOptions, forceGet: boolean): ClientRequest
     }
     let method = options.method;
     if (forceGet) method = "GET";
-    const native = createRequestNative(options.hostname, options.port, options.protocol, options.path, method, move(names), move(values), options.timeout, options.setHost, options.agent);
+    let slot = new AgentSlot(globalAgentInstance());
+    if (options.agent !== null) options.agent.select(slot);
+    const native = createRequestNative(options.hostname, options.port, options.protocol, options.path, method, move(names), move(values), options.timeout, options.setHost, slot.value);
     return new ClientRequest(new ClientRequestHandle(native));
 }
 

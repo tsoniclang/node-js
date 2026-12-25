@@ -9,6 +9,8 @@
     "ServerHandle.wasListened": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "ServerHandle.markClosed": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "ServerHandle.wasClosed": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "NativeAgent": { "category": "handle", "identity": true },
+    "NativeAgent.destroy": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "globalAgentInstance": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "methodsNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "statusCodesNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },

@@ -1,8 +1,5 @@
 {
     "AgentOptions": { "category": "value" },
     "AgentOptions.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
-    "Agent": { "category": "handle", "identity": true },
-    "Agent.constructor()": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
-    "Agent.constructor(AgentOptions)": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
-    "Agent.destroy": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] }
+    "createAgent": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] }
 }

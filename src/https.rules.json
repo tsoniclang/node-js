@@ -1,7 +1,6 @@
 {
     "createAgent": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {"escapes": "no"}, {}, {}, {}]},
     "globalAgentNode": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
-    "destroyAgentNode": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "createServerNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {"escapes": "no"}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {"escapes": "no"}, {"escapes": "no"}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}, {}, {}, {}, {}, {}]},
     "setSecureContextNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {"escapes": "no"}, {}, {}, {}, {}, {}, {}, {}, {}]},
     "setTicketKeysNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},

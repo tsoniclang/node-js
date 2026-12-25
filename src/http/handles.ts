@@ -9,7 +9,6 @@ import type {
 import type { Duplex as NodeDuplex } from "stream";
 import { StringDecoder } from "../string_decoder";
 import { NativeStream, StreamReader, adoptNative } from "../stream/platform";
-import type { Agent } from "../http";
 import type { AddressFields } from "../net/addresses";
 
 export type HttpStatusCodeEntry = { code: uint32, message: string };
@@ -80,7 +79,16 @@ export class ClientRequestHandle implements ImplicitlyCopyable {
 
 export declare function observeRequest(source: NodeClientRequest, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 export declare function observeServer(source: NodeServer, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
-export declare function globalAgentInstance(): Agent;
+export declare class NativeAgent implements ImplicitlyCopyable {
+    destroy(): void;
+}
+
+export class AgentSlot {
+    value: NativeAgent;
+    constructor(value: NativeAgent) { this.value = value; }
+}
+
+export declare function globalAgentInstance(): NativeAgent;
 export declare function methodsNative(): string[];
 export declare function statusCodesNative(): HttpStatusCodeEntry[];
 
@@ -136,7 +144,7 @@ export declare function onResponseTimeout(response: NodeServerResponse, sink: ow
 export declare function onResponseError(response: NodeServerResponse, sink: owned<(error: Error) => void>): origins<() => void, sink>;
 export declare function onResponseClose(response: NodeServerResponse, sink: owned<() => void>): origins<() => void, sink>;
 
-export declare function createRequestNative(hostname: string, port: uint32, protocol: string | null, path: string | null, method: string | null, headerNames: string[], headerValues: string[][], timeout: uint32 | null, setHost: boolean | null, agent: Agent | null): NodeClientRequest;
+export declare function createRequestNative(hostname: string, port: uint32, protocol: string | null, path: string | null, method: string | null, headerNames: string[], headerValues: string[][], timeout: uint32 | null, setHost: boolean | null, agent: NativeAgent): NodeClientRequest;
 export declare function requestUrlNative(url: string, method: string | null): NodeClientRequest;
 export declare function destroyRequest(request: NodeClientRequest): void;
 export declare function abortRequest(request: NodeClientRequest): void;
