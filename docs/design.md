@@ -225,13 +225,22 @@ client, including the listed ones. A listed success or an unlisted failure
 fails the check. Count pending clients separately and show their dependency.
 They grant no scope exception. The completed provider has no pending clients.
 
+| Additional installed clients under `contract/cases` | Checks |
+| --- | --- |
+| `child/overloads.ts`, `threads/limits.ts` | Spawn, completion, worker options, parent communication and transfer |
+| `crypto/operations.ts`, `util/records.ts` | Overloaded calls, byte and text results, option records |
+| `stream/dispatch.ts`, `stream/failed-stage.ts` | Interface calls and the effect of a transform failure on the source and sink |
+| `net/connections.ts`, `net/tls-sockets.ts` | Local and remote addresses, session delivery, bytes and close |
+| `net/http-client.ts`, `net/http-server.ts`, `net/http-header-values.ts`, `net/https-server.ts` | Request and response callbacks, headers and upgrade delivery with loopback peers |
+
 ### Shared client coverage
 
 Each public function, overload, constructor, method, field or constant
 requires a use in a checked common client. Aliases share the declaration
 they forward. Type names and headings alone do not count. A field read
 or write counts. A client release of a class value counts its release
-hook. An interface member requires a call through that interface or a bound
+hook. Its source position starts at the `@drop` annotation, as in the
+checked declaration. An interface member requires a call through that interface or a bound
 that includes it. A call through the class counts the class member.
 
 A declaration with an input type outside the public module exports,

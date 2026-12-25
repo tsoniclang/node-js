@@ -121,7 +121,8 @@ export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopU
 ### Tests
 
 The installed clients under `contract/cases/perf/` are `marks.ts`,
-`measures.ts`, `observer.ts` and `loop.ts`. Check monotonic time and
+`measures.ts`, `observer.ts`, `records.ts` and `loop.ts`. Check record constructors,
+option values, monotonic time and
 origin, marks and measures with and without options, detail copies,
 named and numeric endpoints, missing names, conflicting inputs and
 signed results. Exercise query order and filters, copying and both clear
