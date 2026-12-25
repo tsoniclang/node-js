@@ -445,7 +445,6 @@ These are the implemented declarations. [The design](HLD.md) links the module co
 | Function | Difference | Reason |
 | --- | --- | --- |
 | `hash` | bytes can be a slice, and the result is always hex | the program that needs it, and one result |
-| `readFileSync(path, encoding)` | only `"utf8"`; bytes that are not UTF-8 become U+FFFD, as in Node | a program that has to know reads bytes and decodes them itself |
 
 ## Boundary of the portable library
 
