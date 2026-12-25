@@ -71,7 +71,24 @@ function checkOrder(): void {
         || text[5] !== "Range: IPv4 192.0.2.1-192.0.2.6") throw new Error("group order");
 }
 
+function checkMapped(): void {
+    let exact = new BlockList();
+    exact.addAddress("1.2.3.4");
+    exact.addAddress("::ffff:1.2.3.4", "ipv6");
+    const rules = exact.rules();
+    if (rules.count !== 1 || rules[0] !== "Address: IPv6 ::ffff:1.2.3.4") throw new Error("mapped duplicate");
+    let all = new BlockList();
+    all.addSubnet("::", 0, "ipv6");
+    if (!all.check("1.2.3.4")) throw new Error("lookup under ::/0");
+    let range = new BlockList();
+    range.addRange("::", "::ffff:255.255.255.255", "ipv6");
+    if (range.check("1.2.3.4") || !range.check("::ffff:1.2.3.4", "ipv6")) throw new Error("mixed range");
+    range.addRange("::ffff:0.0.0.0", "::ffff:255.255.255.255", "ipv6");
+    if (!range.check("1.2.3.4")) throw new Error("mapped range");
+}
+
 export function main(): void {
+    checkMapped();
     checkOrder();
     checkFamilies();
     let all = new BlockList();

@@ -1,8 +1,8 @@
 import { SocketAddress } from "./addresses";
-import { BlockListHandle, blockRules, coded } from "./handles";
+import { BlockListHandle, blockRules } from "./handles";
 
 export class BlockList {
-    private readonly handle: BlockListHandle;
+    private handle: BlockListHandle;
 
     constructor() {
         this.handle = new BlockListHandle();
@@ -13,11 +13,7 @@ export class BlockList {
     }
 
     addAddress(this: mut<BlockList>, address: string, type: string): void {
-        try {
-            this.handle.addAddress(address, type);
-        } catch (error) {
-            throw coded(move(error));
-        }
+        this.handle.addAddress(address, type);
     }
 
     addSubnet(this: mut<BlockList>, network: string, prefixLength: int32): void {
@@ -25,11 +21,7 @@ export class BlockList {
     }
 
     addSubnet(this: mut<BlockList>, network: string, prefixLength: int32, type: string): void {
-        try {
-            this.handle.addSubnet(network, prefixLength, type);
-        } catch (error) {
-            throw coded(move(error));
-        }
+        this.handle.addSubnet(network, prefixLength, type);
     }
 
     addRange(this: mut<BlockList>, start: string, end: string): void {
@@ -37,11 +29,7 @@ export class BlockList {
     }
 
     addRange(this: mut<BlockList>, start: string, end: string, type: string): void {
-        try {
-            this.handle.addRange(start, end, type);
-        } catch (error) {
-            throw coded(move(error));
-        }
+        this.handle.addRange(start, end, type);
     }
 
     check(address: string): boolean {

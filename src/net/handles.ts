@@ -28,4 +28,3 @@ export declare class BlockListHandle implements ImplicitlyCopyable {
 }
 
 export declare function blockRules(handle: BlockListHandle): string[];
-export declare function coded(error: owned<Error>): Error;

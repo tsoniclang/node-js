@@ -1,4 +1,5 @@
-import { holdListeners } from "../events/transport.mjs";
+import { BlockList } from "node:net";
+import { coded, holdListeners } from "../events/transport.mjs";
 import { StringDecoder } from "string_decoder";
 
 export class ServerHandle {
@@ -62,8 +63,22 @@ export class SocketHandle {
     }
 }
 
-export { BlockList as BlockListHandle } from "net";
-export { coded } from "../events/transport.mjs";
+export class BlockListHandle extends BlockList {
+    addAddress(address, type) {
+        try { super.addAddress(address, type); }
+        catch (error) { throw coded(error); }
+    }
+
+    addSubnet(network, prefixLength, type) {
+        try { super.addSubnet(network, prefixLength, type); }
+        catch (error) { throw coded(error); }
+    }
+
+    addRange(start, end, type) {
+        try { super.addRange(start, end, type); }
+        catch (error) { throw coded(error); }
+    }
+}
 
 export function blockRules(handle) {
     return handle.rules;
