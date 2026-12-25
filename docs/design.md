@@ -257,8 +257,8 @@ sources, including generated programs, to the test reader in
 this script. `TSONIC_ROOT` names the compiler checkout. Without these
 overrides both projects are siblings of this package. The reader uses the Tsonic compiler's
 selected calls, fields and constants. `test/scope.mjs` matches each by
-declaring module and source offset. An interface call names its interface
-and ordered slot. A target that the compiler cannot identify counts for
+declaring module and source offset. An interface call uses the source offset of the interface name
+and the ordered slot. A target that the compiler cannot identify counts for
 no declaration. No target-specific provider repeats this check.
 
 `test/uncovered.json` lists outstanding signatures by defining file.
