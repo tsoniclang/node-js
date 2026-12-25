@@ -1,0 +1,440 @@
+import { observeTask } from "./internal/transport";
+import { EventSubscription } from "./events";
+import { Headers, HeaderSnapshot } from "./http/headers";
+import { AddressInfo } from "./net";
+import { checkPort } from "./net/addresses";
+import { ServerPlatform, ServerHandle, SessionPlatform, StreamPlatform, destroySession, destroyStream, setServerTimeout } from "./internal/http2-handles";
+import {
+    ClientSessionOptions,
+    SecureServerOptions,
+    ServerOptions,
+    snapshot,
+    SettingsSnapshot,
+    validateClientSessionOptions,
+    validateSecureServerOptions,
+    validateServerOptions
+} from "./http2/options";
+import {
+    ClientHttp2Session,
+    ServerHttp2Session
+} from "./http2/sessions";
+import {
+    ClientHttp2Stream,
+    ServerHttp2Stream,
+    headersFromNative
+} from "./http2/streams";
+import type { SecureContext } from "./tls";
+
+export {
+    Settings,
+    ServerOptions,
+    SecureServerOptions,
+    ClientSessionOptions,
+    ClientSessionRequestOptions
+} from "./http2/options";
+export { ClientHttp2Session, ServerHttp2Session } from "./http2/sessions";
+export { ClientHttp2Stream, ServerHttp2Stream } from "./http2/streams";
+
+declare function createServerNode(
+    settings: SettingsSnapshot | null,
+    peerMaxConcurrentStreams: uint32 | null
+): ServerPlatform;
+declare function createSecureServerNode(
+    key: string,
+    cert: string,
+    ca: string | null,
+    passphrase: string | null,
+    minVersion: string | null,
+    maxVersion: string | null,
+    alpnProtocols: string[] | null,
+    sniResolver: owned<((servername: string) => SecureContext | null) | null>,
+    settings: SettingsSnapshot | null,
+    peerMaxConcurrentStreams: uint32 | null
+): ServerPlatform;
+declare function connectNode(
+    authority: string,
+    ca: string | null,
+    cert: string | null,
+    key: string | null,
+    passphrase: string | null,
+    rejectUnauthorized: boolean | null,
+    servername: string | null,
+    minVersion: string | null,
+    maxVersion: string | null,
+    settings: SettingsSnapshot | null,
+    peerMaxConcurrentStreams: uint32 | null
+): SessionPlatform;
+
+declare function waitConnectSession(session: SessionPlatform): Task<void>;
+declare function listenServer(server: ServerPlatform, port: uint32, host: string | null): Task<void>;
+declare function closeServer(server: ServerPlatform): Task<void>;
+declare function serverAddressText(server: ServerPlatform): string | null;
+declare function serverAddressFamily(server: ServerPlatform): string | null;
+declare function serverAddressPort(server: ServerPlatform): uint32 | null;
+declare function guardServer(server: ServerPlatform): void;
+declare function guardSecureServer(server: ServerPlatform): void;
+declare function emitServerError(server: ServerPlatform, error: Error): void;
+declare function onSession(
+    server: ServerPlatform,
+    sink: owned<(session: SessionPlatform) => void>
+): origins<() => void, sink>;
+declare function onServerStream(
+    server: ServerPlatform,
+    sink: owned<(stream: StreamPlatform, headers: HeaderSnapshot) => void>
+): origins<() => void, sink>;
+declare function onServerSessionError(server: ServerPlatform, sink: owned<(error: Error) => void>): origins<() => void, sink>;
+declare function onServerError(server: ServerPlatform, sink: owned<(error: Error) => void>): origins<() => void, sink>;
+declare function onServerTimeout(server: ServerPlatform, sink: owned<() => void>): origins<() => void, sink>;
+declare function onServerListening(server: ServerPlatform, sink: owned<() => void>): origins<() => void, sink>;
+declare function onServerClose(server: ServerPlatform, sink: owned<() => void>): origins<() => void, sink>;
+
+class ConnectSessionGuard {
+    private readonly session: SessionPlatform;
+    private armed: boolean;
+
+    constructor(session: SessionPlatform) {
+        this.session = session;
+        this.armed = true;
+    }
+
+    disarm(this: mut<ConnectSessionGuard>): void {
+        this.armed = false;
+    }
+
+    @drop
+    release(this: mut<ConnectSessionGuard>): void {
+        if (this.armed) {
+            destroySession(this.session);
+        }
+    }
+}
+
+function serverAddressOf(server: ServerPlatform): AddressInfo | null {
+    const text = serverAddressText(server);
+    if (text === null) {
+        return null;
+    }
+    const family = serverAddressFamily(server);
+    const port = serverAddressPort(server);
+    return new AddressInfo(
+        text,
+        family === null ? "" : family,
+        port === null ? 0 : port
+    );
+}
+
+async function startListening(
+    server: ServerPlatform,
+    port: uint32,
+    host: string | null
+): Task<AddressInfo> {
+    await listenServer(server, port, host);
+    const info = serverAddressOf(server);
+    if (info === null) {
+        throw new Error("ERR_SERVER_NOT_RUNNING: The server has no address");
+    }
+    return move(info);
+}
+
+function reportSessionFailure(server: ServerPlatform, session: SessionPlatform, error: Error): void {
+    try {
+        emitServerError(server, error);
+    } finally {
+        destroySession(session);
+    }
+}
+
+function reportStreamFailure(server: ServerPlatform, stream: StreamPlatform, error: Error): void {
+    try {
+        emitServerError(server, error);
+    } finally {
+        destroyStream(stream);
+    }
+}
+
+function serverSessionSink(
+    server: ServerPlatform,
+    handler: owned<(session: owned<ServerHttp2Session>) => Task<void>>
+): origins<(session: SessionPlatform) => void, handler> {
+    const callback = move(handler);
+    return move((rawSession: SessionPlatform): void => {
+        const failureSession = rawSession;
+        try {
+            const session = new ServerHttp2Session(rawSession);
+            const task = callback(move(session));
+            observeTask(move(task), move((error: Error) => reportSessionFailure(server, failureSession, error)));
+        } catch (error) {
+            reportSessionFailure(server, rawSession, error);
+        }
+    });
+}
+
+function serverStreamSink(
+    server: ServerPlatform,
+    handler: owned<(stream: owned<ServerHttp2Stream>, headers: owned<Headers>) => Task<void>>
+): origins<(stream: StreamPlatform, headers: HeaderSnapshot) => void, handler> {
+    const callback = move(handler);
+    return move((rawStream: StreamPlatform, nativeHeaders: HeaderSnapshot): void => {
+        const failureStream = rawStream;
+        try {
+            const stream = new ServerHttp2Stream(rawStream);
+            const headers = headersFromNative(nativeHeaders);
+            const task = callback(move(stream), move(headers));
+            observeTask(move(task), move((error: Error) => reportStreamFailure(server, failureStream, error)));
+        } catch (error) {
+            reportStreamFailure(server, rawStream, error);
+        }
+    });
+}
+
+export class Server {
+    private readonly handle: ServerHandle;
+
+    constructor(handle: owned<ServerHandle>) {
+        this.handle = move(handle);
+        guardServer(this.handle.native());
+    }
+
+    listen(port: uint32, host: string): Task<AddressInfo> {
+        checkPort(port);
+        return this.listenTask(port, host);
+    }
+
+    listen(port: uint32): Task<AddressInfo> {
+        checkPort(port);
+        return this.listenTask(port, null);
+    }
+
+    address(): AddressInfo | null { return serverAddressOf(this.handle.native()); }
+    close(): Task<void> { return this.closeTask(); }
+    setTimeout(milliseconds: uint32): void { setServerTimeout(this.handle.native(), milliseconds); }
+
+    onSession(
+        handler: owned<(session: owned<ServerHttp2Session>) => Task<void>>
+    ): origins<EventSubscription, handler> {
+        const native = this.handle.native();
+        const sink = serverSessionSink(native, move(handler));
+        const remove = onSession(native, move(sink));
+        return new EventSubscription(move(remove));
+    }
+
+    onStream(
+        handler: owned<(stream: owned<ServerHttp2Stream>, headers: owned<Headers>) => Task<void>>
+    ): origins<EventSubscription, handler> {
+        const native = this.handle.native();
+        const sink = serverStreamSink(native, move(handler));
+        const remove = onServerStream(native, move(sink));
+        return new EventSubscription(move(remove));
+    }
+
+    onSessionError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
+        const callback = move(handler);
+        const remove = onServerSessionError(this.handle.native(), move(callback));
+        return new EventSubscription(move(remove));
+    }
+
+    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
+        const callback = move(handler);
+        const remove = onServerError(this.handle.native(), move(callback));
+        return new EventSubscription(move(remove));
+    }
+
+    onTimeout(handler: owned<() => void>): origins<EventSubscription, handler> {
+        const callback = move(handler);
+        const remove = onServerTimeout(this.handle.native(), move(callback));
+        return new EventSubscription(move(remove));
+    }
+
+    onListening(handler: owned<() => void>): origins<EventSubscription, handler> {
+        const callback = move(handler);
+        const remove = onServerListening(this.handle.native(), move(callback));
+        return new EventSubscription(move(remove));
+    }
+
+    onClose(handler: owned<() => void>): origins<EventSubscription, handler> {
+        const callback = move(handler);
+        const remove = onServerClose(this.handle.native(), move(callback));
+        return new EventSubscription(move(remove));
+    }
+
+    private async listenTask(port: uint32, host: string | null): Task<AddressInfo> {
+        const handle = this.handle;
+        if (handle.wasListened() && !handle.wasClosed()) {
+            throw new Error("ERR_SERVER_ALREADY_LISTEN: Listen method has been called more than once without closing");
+        }
+        const info = await startListening(handle.native(), port, host);
+        handle.markListening();
+        return move(info);
+    }
+
+    private async closeTask(): Task<void> {
+        const handle = this.handle;
+        if (handle.wasClosed()) {
+            return;
+        }
+        if (!handle.wasListened()) {
+            throw new Error("ERR_SERVER_NOT_RUNNING: Server is not running");
+        }
+        await closeServer(handle.native());
+        handle.markClosed();
+    }
+}
+
+export class SecureServer {
+    private readonly server: Server;
+
+    constructor(handle: owned<ServerHandle>) {
+        guardSecureServer(handle.native());
+        this.server = new Server(move(handle));
+    }
+
+    listen(port: uint32, host: string): Task<AddressInfo> {
+        return this.server.listen(port, host);
+    }
+
+    listen(port: uint32): Task<AddressInfo> {
+        return this.server.listen(port);
+    }
+
+    address(): AddressInfo | null {
+        return this.server.address();
+    }
+    close(): Task<void> {
+        return this.server.close();
+    }
+    setTimeout(milliseconds: uint32): void {
+        this.server.setTimeout(milliseconds);
+    }
+
+    onSession(
+        handler: owned<(session: owned<ServerHttp2Session>) => Task<void>>
+    ): origins<EventSubscription, handler> {
+        return this.server.onSession(move(handler));
+    }
+
+    onStream(
+        handler: owned<(stream: owned<ServerHttp2Stream>, headers: owned<Headers>) => Task<void>>
+    ): origins<EventSubscription, handler> {
+        return this.server.onStream(move(handler));
+    }
+
+    onSessionError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
+        return this.server.onSessionError(move(handler));
+    }
+
+    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
+        return this.server.onError(move(handler));
+    }
+
+    onTimeout(handler: owned<() => void>): origins<EventSubscription, handler> {
+        return this.server.onTimeout(move(handler));
+    }
+
+    onListening(handler: owned<() => void>): origins<EventSubscription, handler> {
+        return this.server.onListening(move(handler));
+    }
+
+    onClose(handler: owned<() => void>): origins<EventSubscription, handler> {
+        return this.server.onClose(move(handler));
+    }
+}
+
+function buildServer(options: ServerOptions): Server {
+    validateServerOptions(options);
+    const native = createServerNode(
+        snapshot(options.settings),
+        options.peerMaxConcurrentStreams
+    );
+    return new Server(new ServerHandle(native));
+}
+
+function buildSecureServer(options: owned<SecureServerOptions>): SecureServer {
+    validateSecureServerOptions(options);
+    const select = replace(options.sniCallback, null);
+    const native = createSecureServerNode(
+        options.key,
+        options.cert,
+        options.ca,
+        options.passphrase,
+        options.minVersion,
+        options.maxVersion,
+        options.alpnProtocols,
+        move(select),
+        snapshot(options.settings),
+        options.peerMaxConcurrentStreams
+    );
+    return new SecureServer(new ServerHandle(native));
+}
+
+async function connectTask(authority: string, options: ClientSessionOptions): Task<ClientHttp2Session> {
+    const native = connectNode(
+        authority,
+        options.ca,
+        options.cert,
+        options.key,
+        options.passphrase,
+        options.rejectUnauthorized,
+        options.servername,
+        options.minVersion,
+        options.maxVersion,
+        snapshot(options.settings),
+        options.peerMaxConcurrentStreams
+    );
+    let guard = new ConnectSessionGuard(native);
+    try {
+        await waitConnectSession(native);
+    } catch (error) {
+        guard.disarm();
+        destroySession(native);
+        throw move(error);
+    }
+    guard.disarm();
+    return new ClientHttp2Session(native);
+}
+
+export function createServer(
+    options: ServerOptions,
+    onSession: owned<(session: owned<ServerHttp2Session>) => Task<void>>
+): Server {
+    const server = buildServer(options);
+    server.onSession(move(onSession));
+    return move(server);
+}
+
+export function createServer(options: ServerOptions): Server {
+    return buildServer(options);
+}
+
+export function createServer(
+    onSession: owned<(session: owned<ServerHttp2Session>) => Task<void>>
+): Server {
+    const server = buildServer(new ServerOptions());
+    server.onSession(move(onSession));
+    return move(server);
+}
+
+export function createServer(): Server {
+    return buildServer(new ServerOptions());
+}
+
+export function createSecureServer(
+    options: owned<SecureServerOptions>,
+    onSession: owned<(session: owned<ServerHttp2Session>) => Task<void>>
+): SecureServer {
+    const server = buildSecureServer(move(options));
+    server.onSession(move(onSession));
+    return move(server);
+}
+
+export function createSecureServer(options: owned<SecureServerOptions>): SecureServer {
+    return buildSecureServer(move(options));
+}
+
+export function connect(authority: string, options: ClientSessionOptions): Task<ClientHttp2Session> {
+    validateClientSessionOptions(options);
+    return connectTask(authority, options);
+}
+
+export function connect(authority: string): Task<ClientHttp2Session> {
+    return connectTask(authority, new ClientSessionOptions());
+}

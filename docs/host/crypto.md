@@ -1,0 +1,172 @@
+## node:crypto
+
+Product tree:
+
+    src/crypto.ts        public node:crypto (existing exports plus the surface below)
+    docs/host/crypto.md
+
+Use the bare crypto library and the host provider. The private native file src/crypto.mjs with src/crypto.rules.json covers missing overloads. Native asynchronous calls return Promises.
+
+```ts
+export class Hash {
+    constructor(handle: owned<HashHandle>);
+    update(this: mut<Hash>, data: string): Hash;
+    update(this: mut<Hash>, data: Slice<uint8>): Hash;
+    update(this: mut<Hash>, data: string, encoding: string): Hash;
+    digest(this: mut<Hash>): uint8[];
+    digest(this: mut<Hash>, encoding: string): string;
+    copy(): Hash;
+}
+
+export class Hmac {
+    constructor(handle: owned<HmacHandle>);
+    update(this: mut<Hmac>, data: string): Hmac;
+    update(this: mut<Hmac>, data: Slice<uint8>): Hmac;
+    update(this: mut<Hmac>, data: string, encoding: string): Hmac;
+    digest(this: mut<Hmac>): uint8[];
+    digest(this: mut<Hmac>, encoding: string): string;
+}
+
+export class Cipher {
+    constructor(handle: owned<CipherHandle>);
+    update(this: mut<Cipher>, data: string): uint8[];
+    update(this: mut<Cipher>, data: Slice<uint8>): uint8[];
+    update(this: mut<Cipher>, data: string, inputEncoding: string): uint8[];
+    final(this: mut<Cipher>): uint8[];
+    final(this: mut<Cipher>, outputEncoding: string): string;
+    setAAD(this: mut<Cipher>, data: Slice<uint8>): void;
+    getAuthTag(this: mut<Cipher>): uint8[];
+    setAutoPadding(this: mut<Cipher>, enabled: boolean): Cipher;
+}
+
+export class Decipher {
+    constructor(handle: owned<DecipherHandle>);
+    update(this: mut<Decipher>, data: string): uint8[];
+    update(this: mut<Decipher>, data: Slice<uint8>): uint8[];
+    update(this: mut<Decipher>, data: string, inputEncoding: string): uint8[];
+    final(this: mut<Decipher>): uint8[];
+    final(this: mut<Decipher>, outputEncoding: string): string;
+    setAAD(this: mut<Decipher>, data: Slice<uint8>): void;
+    setAuthTag(this: mut<Decipher>, tag: Slice<uint8>): void;
+    setAutoPadding(this: mut<Decipher>, enabled: boolean): Decipher;
+}
+
+export class Sign {
+    constructor(handle: owned<SignHandle>);
+    update(this: mut<Sign>, data: string): Sign;
+    update(this: mut<Sign>, data: Slice<uint8>): Sign;
+    update(this: mut<Sign>, data: string, encoding: string): Sign;
+    sign(this: mut<Sign>, privateKey: string | uint8[]): uint8[];
+    sign(this: mut<Sign>, privateKey: string | uint8[], encoding: string): string;
+}
+
+export class Verify {
+    constructor(handle: owned<VerifyHandle>);
+    update(this: mut<Verify>, data: string): Verify;
+    update(this: mut<Verify>, data: Slice<uint8>): Verify;
+    update(this: mut<Verify>, data: string, encoding: string): Verify;
+    verify(this: mut<Verify>, publicKey: string | uint8[], signature: Slice<uint8>): boolean;
+    verify(this: mut<Verify>, publicKey: string | uint8[], signature: string, encoding: string): boolean;
+}
+
+export class ScryptOptions {
+    constructor();
+    N: uint32 | null;
+    r: uint32 | null;
+    p: uint32 | null;
+    maxmem: uint32 | null;
+}
+
+export class KeyPairOptions {
+    constructor();
+    constructor(modulusLength: uint32);
+    namedCurve: string | null;
+    modulusLength: uint32 | null;
+}
+
+export class KeyPair {
+    constructor(publicKey: string, privateKey: string);
+    readonly publicKey: string;
+    readonly privateKey: string;
+}
+
+export function hash(algorithm: string, data: string): string;
+export function hash(algorithm: string, data: Slice<uint8>): string;
+export function createHash(algorithm: string): Hash;
+export function createHmac(algorithm: string, key: Slice<uint8>): Hmac;
+export function createCipheriv(algorithm: string, key: Slice<uint8>, iv: uint8[] | null): Cipher;
+export function createDecipheriv(algorithm: string, key: Slice<uint8>, iv: uint8[] | null): Decipher;
+export function timingSafeEqual(a: Slice<uint8>, b: Slice<uint8>): boolean;
+export function randomBytes(count: uint32): uint8[];
+export function randomUUID(): string;
+export function randomInt(max: uint32): uint32;
+export function randomInt(min: uint32, max: uint32): uint32;
+export function pbkdf2Sync(password: Slice<uint8>, salt: Slice<uint8>, iterations: uint32, keylen: uint32, digest: string): uint8[];
+export function pbkdf2(password: owned<uint8[]>, salt: owned<uint8[]>, iterations: uint32, keylen: uint32, digest: string): Task<uint8[]>;
+export function scryptSync(password: Slice<uint8>, salt: Slice<uint8>, keylen: uint32): uint8[];
+export function scryptSync(password: Slice<uint8>, salt: Slice<uint8>, keylen: uint32, options: ScryptOptions): uint8[];
+export function scrypt(password: owned<uint8[]>, salt: owned<uint8[]>, keylen: uint32): Task<uint8[]>;
+export function scrypt(password: owned<uint8[]>, salt: owned<uint8[]>, keylen: uint32, options: ScryptOptions): Task<uint8[]>;
+export function createSign(algorithm: string): Sign;
+export function createVerify(algorithm: string): Verify;
+export function generateKeyPair(type: string, options: KeyPairOptions): Task<KeyPair>;
+export function generateKeyPairSync(type: string, options: KeyPairOptions): KeyPair;
+
+export class KeyObject {
+    constructor(handle: owned<KeyObjectHandle>);
+    readonly type: string;
+    readonly asymmetricKeyType: string | null;
+    readonly symmetricKeySize: uint32 | null;
+    supply(target: mut<KeyInput>): void;
+}
+export function createPrivateKey(pem: string): KeyObject;
+export function createPublicKey(pem: string): KeyObject;
+export function createPublicKey(key: KeyObject): KeyObject;
+export function createSecretKey(bytes: Slice<uint8>): KeyObject;
+export function diffieHellman(privateKey: KeyObject, publicKey: KeyObject): uint8[];
+export function hkdfSync(digest: string, key: Slice<uint8>, salt: Slice<uint8>, info: Slice<uint8>, length: uint32): uint8[];
+export function hkdf(digest: string, key: owned<uint8[]>, salt: owned<uint8[]>, info: owned<uint8[]>, length: uint32): Task<uint8[]>;
+export function sign(algorithm: string | null, data: Slice<uint8>, key: KeyObject): uint8[];
+export function verify(algorithm: string | null, data: Slice<uint8>, key: KeyObject, signature: Slice<uint8>): boolean;
+export function randomFillSync(buffer: mut<Slice<uint8>>): void;
+export function randomFill(buffer: owned<uint8[]>): Task<uint8[]>;
+export function getHashes(): string[];
+export function getCiphers(): string[];
+```
+
+### Values and failures
+
+Use standard host library operations. The existing hash overloads produce
+lowercase hex. Accept the existing algorithms and SHA-3 variants supported
+by the provider. Unsupported names fail with ERR_INVALID_ARG_VALUE.
+Hash and cipher state changes through the mutable receiver. Update consumes
+the current input during the call. A final result closes that state. A
+second hash digest fails with ERR_CRYPTO_HASH_FINALIZED. A second HMAC
+digest is empty as in Node. Never copy a
+cipher or HMAC state through an operation the provider lacks.
+
+Key generation accepts rsa, ec, ed25519 and x25519, with modulusLength for
+RSA and namedCurve for EC. Import operations return handles. The host
+diffieHellman operation on compatible key objects supplies key agreement.
+Use the one-shot provider sign and verify operations with a nullable
+algorithm for keys that specify their own algorithm. A signature mismatch
+returns false. Invalid input and incompatible keys produce the host error.
+Validate lengths before allocation. A synchronous input is never retained.
+Async inputs are owned through completion. A native callback failure
+rejects its Promise. Closing the waiter never reuses the input storage.
+
+The handle declarations and KeyInput are in private src/internal/crypto-handles.ts.
+Only the module can supply a KeyInput destination to the library method
+supply. No operation returns the platform key handle to the caller.
+Buffer and crypto share the encoding names in src/internal/encoding.ts.
+No raw pointer, OpenSSL engine configuration or process-wide provider
+mutation belongs in a portable key interface. Byte and text encodings use
+typed overloads. Only Hash offers a state copy when the provider supports it.
+
+### Cases
+
+Compare digest, streaming and one-shot results with host-library controls,
+including SHA-3 and unsupported names. Exercise round trips with freshly
+generated test keys, agreement of the two endpoints, RFC HKDF vectors,
+authentication failure, signature mismatch, repeated finalization, invalid
+lengths, partial random fills, async ownership and errors. Never print keys.

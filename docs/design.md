@@ -8,7 +8,7 @@
 | `node-cil` | .NET, NativeAOT | `System.IO` and the other libraries of .NET | later |
 | `node-mojo`, `node-rust` | Mojo, Rust | their standard libraries | later |
 
-The rules of the language for such libraries are in [part 16 of the design of the compiler](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md). Without this library, `node:fs` in a program for JavaScript is Node's own module.
+The rules of the language for such libraries are in [part 16 of the design of the compiler](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md). A missing installed `node:` library is LINK07 on every target. See the [module inventory](HLD.md).
 
 ## 1. The form is common, the code is not
 
@@ -30,26 +30,30 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
 | F3 | Where the language cannot say something in the way of Node, section 4 decides, and nobody else. |
 | F4 | `node-js` defines the form. A change of the form is a change of its version, and the other libraries name the version that they fulfil. |
 | F5 | What one platform cannot have is in none of the libraries. |
-| F6 | A function is in the form only if it is in `docs/scope.md`. |
+| F6 | Every implemented signature is checked against the scope. Module proposals specify changes before implementation. |
 
 ## 2. Directories
 
     node-js/
-        tsonic.json                 { "name": "node:", "targets": ["js"], "internal": ["fs/stats"] }
+        tsonic.json                 name node:, target js, private modules listed in internal
         package.json                @tsonic/node-js
         docs/
             design.md               this file
-            platforms.md            what .NET and Mojo use for each function
-            scope.md                every function, and what is left out with the reason
+            platforms.md            feasibility notes for the original modules
+            scope.md                implemented declarations for the scope check
+            HLD.md                  module inventory, dependencies and exclusions
+            host/, io/, net/        interfaces, file paths and cases for the expansion
         src/                        one file for each module; the path is the name of the import
             path.ts                 node:path
             os.ts
             process.ts
-            process.mjs             the one native file: what a description has no form for
+            process.mjs             native calls for operations absent from descriptions
             process.rules.json      what the compiler has to know about it
             fs.ts                   node:fs, the functions that end in Sync, Stats and the options
             fs/promises.ts          node:fs/promises
-            fs/stats.ts             the one conversion of what stat gives, for both
+            fs/stats.ts             Stats and Dirent, without a host import
+            fs/options.ts           portable option classes
+            fs/from-node.ts         one conversion for both stat operations
             crypto.ts
             timers/promises.ts
         contract/                   what every library has to fulfil
@@ -70,11 +74,11 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
 
 - A file in `src` is a module of Node, or it is in `internal` of `tsonic.json`, so that no program can import it.
 - A type belongs to the module where Node declares it. Another module imports it from there with `./`.
-- A native file needs a reason. `process.env` of Node is an object with any keys, and a description has no form for that. `stdout` has a type that is computed. So `process.mjs` has three small functions: read a variable, write to the output, write to the error output. There is no other native file.
+- A native file needs a reason. `process.env` of Node is an object with any keys, and a description has no form for that. `stdout` has a type that is computed. So `process.mjs` has three small functions: read a variable, write to the output, write to the error output. Each additional native file has its own declaration and rules.
 
 ## 3. Rules for the code
 
-1. **Thin.** Call Node, convert, return. No cache, no state, no second implementation of something that Node does.
+1. Use native calls for host operations, encodings, URL parsing, cryptography and compression. Implement portable policy once in Tsonic, including events, listeners, querystring, assertions, pipeline, compose, consumers, parseArgs and format.
 2. Node is imported by its short name: `"fs"`, never `"node:fs"`, which is this library.
 3. A function of Node that is called gets another name in the import, so that ours can have the name of Node.
 4. No cast, no `any`, no `unsafe`. What cannot be written is left out and goes to `docs/scope.md` with the reason.
@@ -93,7 +97,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
 | options object | a class with the name from `@types/node`. Required fields are inputs of the constructor, the others are `T \| null` and begin as `null`. | |
 | the result depends on an option | a function for each result, if both are in the scope | |
 | `undefined` | `null` | |
-| any number of inputs (`join`, `resolve`) | signatures with 1 to 8 inputs | the language has no such input |
+| any number of inputs (`join`, `resolve`) | one rest parameter `...parts: Slice<string>` | preserves zero, one and many arguments |
 | a value that is known only at run time (`EOL`, `argv`, `pid`, `platform`, `sep`) | a function: `EOL()`, `argv()` | a module of Tsonic runs nothing when it is loaded |
 | `exit` in a worker ends the worker only | `exit` ends the program and can only be called on the thread on which the program began. Elsewhere it fails with `ERR_WORKER_UNSUPPORTED_OPERATION`. | the same meaning on every platform |
 | the size of a file as `number` | `int64`, up to 9007199254740991 bytes. A larger file fails with `ERR_OUT_OF_RANGE`. | Node has rounded a larger number before it gives it to us |
@@ -120,7 +124,7 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 
 **Values from a fixed list**, such as an encoding or the name of a hash, are compared here, and Node is called with the literal in each branch. So the list is the same on every platform and does not depend on how Node was built.
 
-**Bytes and tasks.** Without `Sync` a function takes bytes as `owned<uint8[]>`. The task keeps them until the platform is ready, also if nobody waits for it any more. A `Slice` is only an input of functions that end before they return.
+**Bytes and tasks.** A function that keeps bytes after return takes them as `owned<uint8[]>`. The task keeps them until the platform is ready, also if nobody waits for it any more. A `Slice` is only an input of functions that end before they return.
 
 **Paths.** The separator and the rules are those of the system on which the program runs.
 
@@ -128,9 +132,7 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 
 ## 5. Example: the class `Stats`
 
-    // src/fs.ts
-    import { statSync as nodeStatSync } from "fs";
-    import { toStats } from "./fs/stats";
+    // src/fs/stats.ts
 
     export class Stats {
         readonly size: int64;
@@ -152,11 +154,16 @@ Every other text is that of the platform, for example for `rm` of a directory wi
         isSymbolicLink(): boolean { return this.link; }
     }
 
+    // src/fs.ts
+    import { statSync as nodeStatSync } from "fs";
+    import { toStats } from "./fs/from-node";
+    import { Stats } from "./fs/stats";
+    export { Stats } from "./fs/stats";
     export function statSync(path: string): Stats { return toStats(nodeStatSync(path)); }
 
-    // src/fs/stats.ts
+    // src/fs/from-node.ts
     import { Stats as NodeStats } from "fs";
-    import { Stats } from "../fs";
+    import { Stats } from "./stats";
 
     export function toStats(found: NodeStats): Stats {
         // Node has rounded a larger size already.
@@ -188,13 +195,81 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 7. The cases for paths expect a system with `/`.
 8. `scope.md` and the exports are the same list, in both directions. `test/scope.mjs` compares the modules, the signatures and the members of the classes.
 
-## 7. Which modules
+## 7. Module boundaries
 
-**Only what is essential:** what a command line, a build tool or a generator of a website needs. These are path, os, process, fs, crypto, fs/promises and timers/promises.
+The [inventory](HLD.md) links every group. For `node:a/b` the public file
+is `src/a/b.ts`. Relative imports share the types of that module. Every
+other helper module is listed in `internal`. Each native operation of
+`src/a/b.ts` lives in `src/a/b.mjs` with `src/a/b.rules.json`.
+No helper module becomes a new public import by accident.
 
-`child_process` is left out: nothing in our programs needs it, and signals, pipes and a command that does not start differ between platforms. The first ones to add later are `http`, `events` and `stream`. They need a decision about the form of events first: in Node the type of the listener depends on a text, as in `server.on("request", …)`.
+`node:events` owns EventSubscription. A registration returns one removable
+subscription. Closing it twice is safe. A callback kept after registration
+is owned. Only the registering thread invokes it. Removing a subscription
+does not undo work already started. Listeners that can retain data receive
+an owned value or a handle whose aliases refer to the same host object.
 
-## 8. Open
+`node:stream` owns Readable, Writable and Duplex. A read returns one fresh
+chunk or null at EOF. An empty chunk is data. Writes respect backpressure,
+end finishes pending writes and close aborts outstanding operations.
+A handle borrowed from process-wide standard streams cannot shut down the
+process stream. A child process owns its pipes. Closing a pipe leaves the
+child's exit status observable. A linked socket, stream and request share
+one native lifetime. Closing through one alias is visible to the others.
 
-1. The form of events.
-2. The path logic of `node-cil` can be written in Tsonic alone. Then it could be one library for every platform except JavaScript. That is decided with `node-cil`.
+An operation with a complete and exact description calls the bare platform
+module. For erased listeners, computed options, dynamically keyed maps and
+missing overloads, the native file translates the typed fields into one
+platform call. It has no fallback implementation or global registry.
+Rules describe identity, receiver, thread, retention, callback timing,
+reentry and errors for that call. Validation and policy belong in Tsonic.
+
+## 8. JavaScript implementation boundary
+
+The type table in tsonic-js, design part 6, section 8 governs each native
+operation. Apply these rules to every matching signature and callback.
+
+| Signature | JavaScript implementation and verification |
+| --- | --- |
+| `Task<R>` | Return a Promise. The target performs conversion in both directions and observes late rejections. Validate inside the task. A task close ends its wait. To cancel work use an owned guard whose drop aborts it. Hand off that guard with a live result. Test closing before and after settlement, including a late handle and a late error. |
+| Byte arrays and slices | The target passes Uint8Array, including Buffer. Read a lent slice only until return. Retain only owned input. Transfer the result permanently. Never give away storage that a pool will overwrite. |
+| Other values | A nonbyte slice has data, start and count. A 64-bit integer is a bigint. Map absence to null. |
+| `AsyncSequence<T>` | A native async iterable yields one item per request. Early close calls return once. An outstanding read can defer completion. Use a drop guard to destroy a stream when immediate cancellation is promised. |
+| Subscription or callback | Specify the actual time, repetition, overlap, failure and thread rules on each call. Observe the Promise of an asynchronous callback. Deliver its failure to the owning operation or its documented error channel. |
+
+A native helper does not import target internals, implement a scheduler,
+infer the layout of a wrapper or retain a loan. Only exact described calls
+use bare imports. For a missing form, declare a small typed native operation
+with its rules. Keep the library's decisions in Tsonic. Each group verifies
+the required compiler features against the build that implements them.
+
+## 9. Portable sources
+
+Where the declarations have bodies independent of Node, the library owns
+one source file for those types. Other platforms can compare that file
+byte for byte. The public module re-exports the type from its private file.
+No host import, native declaration or host-only field belongs there.
+
+| Source | Contents |
+| --- | --- |
+| src/fs/stats.ts | Stats and Dirent |
+| src/fs/options.ts | File, directory, stream and watch options |
+| src/os/values.ts | CPU, network, user and constant snapshots |
+| src/path/parts.ts | The single ParsedPath used by all three path modules |
+| src/url/parts.ts | QueryEntry, LegacyUrl and HttpUrlOptions |
+| src/querystring/options.ts | ParseOptions and StringifyOptions |
+
+An implementation helper is private as well. The list in tsonic.json
+is the exact inventory of the private files that have landed. The scope
+test follows named re-exports and compares public members in both directions.
+
+## 10. Compiler requirements
+
+Every class member repeated with different parameter types requires method
+overload selection. The same applies to a repeated static name. Repeated
+constructors require constructor selection. Each constructor initializes the
+whole object. Rest inputs and class constants also require the corresponding
+language support. These declarations describe the planned form. Wait for
+the compiler to support the affected group without introducing extra names.
+An internal handle parameter is visible only to the package that owns it.
+Only a class with no public construction path uses a private constructor.

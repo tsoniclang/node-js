@@ -1,6 +1,6 @@
 # What .NET and Mojo can offer: path, os, process, crypto
 
-These are feasible routes, not tested ports. Supported: .NET NativeAOT on Linux, macOS and Windows; Mojo on Linux x86-64. Names are prefixed `libc:`, `POSIX:`, `Linux:`, `Win32:`, `OpenSSL:`; Win32 is not called in this part. A macro or struct layout that interop cannot express (`S_IS*`, `struct stat` times, `stdout`/`stderr`) goes into one small native shim. All path lexical rules are one common Tsonic implementation of Node's rules per OS; platform code only reads `cwd` for `resolve` and the OS constants. `mkdir` and `mkdtemp` use exclusive creation, with no existence check before it.
+These are feasible routes, not tested ports. Supported: .NET NativeAOT on Linux, macOS and Windows; Mojo on Linux x86-64. Names are prefixed `libc:`, `POSIX:`, `Linux:`, `Win32:`, `OpenSSL:`; Win32 is not called in this part. A macro or struct layout that interop cannot express (`S_IS*`, `struct stat` times, `stdout`/`stderr`) goes into one small native shim. Each target uses native path operations where they meet the common contract. The rows marked common specify results, without requiring a shared implementation. `mkdir` and `mkdtemp` use exclusive creation, with no existence check before it.
 
 ## node:path
 
@@ -10,10 +10,10 @@ These are feasible routes, not tested ports. Supported: .NET NativeAOT on Linux,
 | `dirname(path)` | common | common | root stays root; bare name gives `.` |
 | `extname(path)` | common | common | Node dot rules |
 | `isAbsolute(path)` | common | common | OS roots, including drives and UNC |
-| `join(a, …)` (1 to 8) | common | common | later absolute stays a segment |
+| `join(a, …)` (rest parameter) | common | common | later absolute stays a segment |
 | `normalize(path)` | common | common | lexical only; an absolute path stays absolute |
 | `relative(from, to)` | common + `Environment.CurrentDirectory` | common + `POSIX:getcwd` | equal is empty; different drives give target |
-| `resolve(a, …)` (1 to 8) | common + `Environment.CurrentDirectory` | common + `POSIX:getcwd` | right to left; no links; Windows also needs the directory of each drive |
+| `resolve(a, …)` (rest parameter) | common + `Environment.CurrentDirectory` | common + `POSIX:getcwd` | right to left; no links; Windows also needs the directory of each drive |
 | `sep()` | OS constant | OS constant | separator of the running system |
 
 ## node:os

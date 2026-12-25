@@ -2,7 +2,7 @@
 //   node test/run.mjs [PART…]
 // TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, copyFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, copyFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,12 +26,30 @@ async function check(name, folder) {
     mkdirSync(join(folder, "node_modules/@tsonic"), { recursive: true });
     symlinkSync(root, join(folder, "node_modules", library), "dir");
     copyFileSync(join(cases, name), join(folder, "src/main.ts"));
+    if (name.startsWith("child/")) copyFileSync(join(root, "test/echo.mjs"), join(folder, "echo.mjs"));
     writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run([...command, "build"], folder);
     if (!built.ok) return built.output + built.errors;
+    if (name.startsWith("net/tls-") || name.startsWith("net/https-") || name.startsWith("net/http2-secure")) {
+        // Ephemeral identity confined to this case's temporary directory.
+        const identity = await run(["openssl", "req", "-x509", "-newkey", "ec",
+            "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+            "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
+            "-keyout", "loopback.key", "-out", "loopback.crt"], folder);
+        if (!identity.ok) return "Cannot create local TLS test identity. " + identity.errors;
+    }
     const { ok, output, errors } = await run([process.execPath, "out/js/start.mjs"], folder), wanted = readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
     if (!ok) return output + errors;
+    if (name === "process/handles.ts" && errors !== "independent diagnostic\n") {
+        return "Expected diagnostic after ending a stderr wrapper, received " + JSON.stringify(errors);
+    }
+    const warning = join(cases, name.replace(/ts$/, "warnings"));
+    if (existsSync(warning)) {
+        const actual = [...errors.matchAll(/\b(\w+Warning):/g)].map(match => match[1]).join("\n") + "\n";
+        const expected = readFileSync(warning, "utf8");
+        if (expected !== actual) return "warnings " + difference(expected, actual);
+    }
     return output === wanted ? null : difference(wanted, output);
 }
 

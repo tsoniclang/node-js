@@ -1,41 +1,61 @@
-# node-js
+# @tsonic/node-js
 
-Modules of Node for programs in [Tsonic](https://github.com/tsoniclang/tsonic) that run on JavaScript.
+This package provides the `node:` modules for [Tsonic](https://github.com/tsoniclang/tsonic) programs that run on Node.js.
 
-| Module | Contents |
-| --- | --- |
-| `node:fs`, `node:fs/promises` | files and folders |
-| `node:path` | paths |
-| `node:os` | the computer and its folders |
-| `node:process` | arguments, environment, output, end of the program |
-| `node:crypto` | hashes and random values |
-| `node:timers/promises` | waiting |
+## Read a file
 
-This is a part of the interface of Node, not all of it. [Scope](docs/scope.md) lists every function. Targets for .NET and Mojo come later. Their libraries will have the same names and types, so that a program which uses this library can be built for them too.
-
-## Use
+Install the library in your Tsonic project.
 
 ```sh
 npm install @tsonic/node-js
 ```
+
+Save this program as `src/main.ts`. It writes the contents of the first file named on the command line to standard output.
 
 ```ts
 import { readFileSync } from "node:fs";
 import { argv, stdout } from "node:process";
 
 export function main(): void {
-    const names = argv();
-    if (names.count > 2) stdout().write(readFileSync(names[2], "utf8"));
+    const args = argv();
+    if (args.count > 2) stdout().write(readFileSync(args[2], "utf8"));
 }
 ```
 
-For a function of Node that is not here, install `@types/node` in a program without this library. The compiler then reads the types of Node itself. Such a program runs on Node only.
+Build the project and pass it a file to read.
 
-## Tests
+```sh
+tsonic-js build
+node out/js/start.mjs package.json
+```
 
-`contract/cases` has programs and their output. `npm test` compares the scope with the exports, builds each one with the command `tsonic-js`, runs it and compares the output. It needs an installed `tsonic-js`, or `TSONIC_JS` with the path of its start file, such as `../tsonic-js/dist/command/start.mjs`.
+## Choose an import
 
-[Design](docs/design.md) has the files, the rules and the limits.
+An import such as `"node:fs"` uses the installed Tsonic library. If the package is missing, the compiler reports `LINK07`. Installing Node type declarations alone does not supply a `node:` module.
+
+On the JavaScript target, a bare import such as `"fs"` selects Node's own module. The JavaScript target reads its TypeScript declarations. Its signatures can differ from the Tsonic library's signatures. Both forms can appear in one project.
+
+## Available modules
+
+The scope pages list the implemented declarations, including their argument types and ownership requirements. Some Node APIs have no Tsonic wrapper.
+
+| Area | Module names after `node:` |
+| --- | --- |
+| Files and paths | `fs`, `fs/promises`, `path`, `path/posix`, `path/win32` |
+| Buffers and streams | `buffer`, `string_decoder`, `stream`, `stream/consumers`, `stream/promises` |
+| Terminal input and output | `console`, `readline`, `readline/promises`, `tty` |
+| Events and timing | `events`, `timers`, `timers/promises`, `perf_hooks` |
+| Processes and workers | `os`, `process`, `child_process`, `worker_threads` |
+| Networking | `dns`, `dns/promises`, `net`, `dgram`, `tls`, `http`, `https`, `http2` |
+| Data and utilities | `assert`, `assert/strict`, `crypto`, `querystring`, `url`, `util`, `zlib` |
+
+See the [main scope](docs/scope.md), [host modules](docs/scope/host.md), [input and output](docs/scope/io.md) and [networking](docs/scope/net.md). The [design](docs/HLD.md) explains how the library maps these APIs to the host platform.
+
+## Run the tests
+
+Run `npm ci --ignore-scripts` and `npm test` in this package. The tests compare the scope pages with the public declarations, build each program in `contract/cases` as a separate client, run it and compare its output with the expected result.
+
+The tests use `tsonic-js` on your path. To test a local build, set `TSONIC_JS` to the absolute path of its `dist/start.mjs` file.
 
 ## License
 

@@ -1,36 +1,226 @@
-import { MakeDirectoryOptions as NodeMakeDirectoryOptions, RmOptions as NodeRmOptions } from "fs";
+import { toDirents } from "./from-node";
+import { validateLength, validateTime } from "./options";
+import { RmOptions as NodeRmOptions } from "fs";
 import {
+    access as nodeAccess,
+    appendFile as nodeAppendFile,
+    chown as nodeChown,
     copyFile as nodeCopyFile,
+    cp as nodeCp,
+    lchown as nodeLchown,
+    link as nodeLink,
+    lstat as nodeLstat,
     mkdir as nodeMkdir,
     mkdtemp as nodeMkdtemp,
     readFile as nodeReadFile,
     readdir as nodeReaddir,
+    readlink as nodeReadlink,
     rename as nodeRename,
     rm as nodeRm,
+    rmdir as nodeRmdir,
     stat as nodeStat,
+    symlink as nodeSymlink,
+    truncate as nodeTruncate,
     unlink as nodeUnlink,
     writeFile as nodeWriteFile
 } from "fs/promises";
-import { MakeDirectoryOptions, RmOptions, Stats } from "../fs";
-import { toStats } from "./stats";
+import {
+    CopyOptions,
+    Dirent,
+    FileHandle,
+    GlobOptions,
+    MakeDirectoryOptions,
+    OpenOptions,
+    ReadDirectoryEntriesOptions,
+    ReadDirectoryOptions,
+    RmOptions,
+    StatFs,
+    StatOptions,
+    Stats
+} from "../fs";
+import { FileHandleHandle, FileOpenGuard } from "../internal/fs-handles";
+import {
+    toDirent,
+    toStatFs,
+    toStats,
+    toStatsRecord,
+    type EntryRecord,
+    type StatFsRecord,
+    type StatRecord
+} from "./from-node";
+
+declare function mkdirNative(path: string, recursive: boolean): Task<string | null>;
+declare function readdirNamesNative(path: string, recursive: boolean): Task<string[]>;
+declare function readdirEntriesNative(path: string, recursive: boolean): Task<EntryRecord[]>;
+declare function statfsNative(path: string): Task<StatFsRecord>;
+declare function lstatNative(path: string, throwIfNoEntry: boolean): Task<StatRecord | null>;
+declare function chmodNative(path: string, mode: uint32): Task<void>;
+declare function utimesNative(
+    path: string,
+    follow: boolean,
+    atimeSeconds: float64,
+    mtimeSeconds: float64
+): Task<void>;
+declare function cpNative(
+    from: string,
+    to: string,
+    recursive: boolean,
+    dereference: boolean,
+    force: boolean,
+    errorOnExist: boolean,
+    preserveTimestamps: boolean,
+    verbatimSymlinks: boolean
+): Task<void>;
+declare function directoryEntries(path: string): AsyncSequence<EntryRecord>;
+declare function globEntries(pattern: string, cwd: string | null, exclude: owned<string[] | null>): AsyncSequence<string>;
+
+class OpenGuard {
+    private readonly guard: FileOpenGuard;
+
+    constructor(guard: owned<FileOpenGuard>) {
+        this.guard = move(guard);
+    }
+
+    open(path: string, flags: string, hasMode: boolean, mode: uint32): Task<FileHandleHandle> {
+        return this.guard.open(path, flags, hasMode, mode);
+    }
+
+    disarm(this: mut<OpenGuard>): void {
+        this.guard.disarm();
+    }
+
+    @drop
+    release(this: mut<OpenGuard>): void {
+        this.guard.cancel();
+    }
+}
+
+export async function access(path: string): Task<void> {
+    await nodeAccess(path);
+}
+
+export async function access(path: string, mode: uint32): Task<void> {
+    await nodeAccess(path, float64(mode));
+}
+
+export async function appendFile(path: string, data: string): Task<void> {
+    await nodeAppendFile(path, data);
+}
+
+export async function appendFile(path: string, data: owned<uint8[]>): Task<void> {
+    await nodeAppendFile(path, move(data));
+}
+
+export async function chmod(path: string, mode: uint32): Task<void> {
+    if (mode > 4095) {
+        throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
+    }
+    await chmodNative(path, mode);
+}
+
+export async function chown(path: string, uid: int32, gid: int32): Task<void> {
+    await nodeChown(path, float64(uid), float64(gid));
+}
 
 export async function copyFile(from: string, to: string): Task<void> {
     await nodeCopyFile(from, to);
+}
+
+export async function cp(from: string, to: string): Task<void> {
+    await nodeCp(from, to);
+}
+
+export async function cp(from: string, to: string, options: CopyOptions): Task<void> {
+    const recursive = options.recursive ?? false;
+    const dereference = options.dereference ?? false;
+    const force = options.force ?? true;
+    const errorOnExist = options.errorOnExist ?? false;
+    const preserveTimestamps = options.preserveTimestamps ?? false;
+    const verbatimSymlinks = options.verbatimSymlinks ?? false;
+    if (dereference && verbatimSymlinks) {
+        throw new Error("ERR_INVALID_ARG_VALUE: dereference and verbatimSymlinks cannot both be true");
+    }
+    await cpNative(
+        from,
+        to,
+        recursive,
+        dereference,
+        force,
+        errorOnExist,
+        preserveTimestamps,
+        verbatimSymlinks
+    );
+}
+
+export function glob(pattern: string): AsyncSequence<string> {
+    return globEntries(pattern, null, null);
+}
+
+export function glob(pattern: string, options: owned<GlobOptions>): AsyncSequence<string> {
+    const { cwd, exclude } = move(options);
+    return globEntries(pattern, cwd, move(exclude));
+}
+
+export async function lchown(path: string, uid: int32, gid: int32): Task<void> {
+    await nodeLchown(path, float64(uid), float64(gid));
+}
+
+export async function link(existing: string, path: string): Task<void> {
+    await nodeLink(existing, path);
+}
+
+export async function lstat(path: string): Task<Stats> {
+    const found = await nodeLstat(path);
+    return toStats(found);
+}
+
+export async function lstat(path: string, options: StatOptions): Task<Stats | null> {
+    const throwIfNoEntry = options.throwIfNoEntry ?? true;
+    const snapshot = await lstatNative(path, throwIfNoEntry);
+    if (snapshot === null) {
+        return null;
+    }
+    return toStatsRecord(snapshot);
+}
+
+export async function lutimes(
+    path: string,
+    atimeSeconds: float64,
+    mtimeSeconds: float64
+): Task<void> {
+    validateTime(atimeSeconds);
+    validateTime(mtimeSeconds);
+    await utimesNative(path, false, atimeSeconds, mtimeSeconds);
 }
 
 export async function mkdir(path: string): Task<void> {
     await nodeMkdir(path);
 }
 
-export async function mkdir(path: string, options: MakeDirectoryOptions): Task<void> {
-    let native = new NodeMakeDirectoryOptions();
-    native.recursive = options.recursive;
-    await nodeMkdir(path, native);
+export async function mkdir(path: string, options: MakeDirectoryOptions): Task<string | null> {
+    const recursive = options.recursive ?? false;
+    return await mkdirNative(path, recursive);
 }
 
 export async function mkdtemp(prefix: string): Task<string> {
     const path = await nodeMkdtemp(prefix);
     return path;
+}
+
+export function open(path: string): Task<FileHandle> {
+    return openTask(path, "r", false, 0);
+}
+
+export function open(path: string, options: OpenOptions): Task<FileHandle> {
+    const mode = options.mode;
+    if (mode !== null) {
+        return openTask(path, options.flags, true, mode);
+    }
+    return openTask(path, options.flags, false, 0);
+}
+
+export function opendir(path: string): AsyncSequence<Dirent> {
+    return opendirSequence(copy(path));
 }
 
 export async function readFile(path: string): Task<uint8[]> {
@@ -51,6 +241,31 @@ export async function readdir(path: string): Task<string[]> {
     return move(names);
 }
 
+export async function readdir(path: string, options: ReadDirectoryOptions): Task<string[]> {
+    const recursive = options.recursive ?? false;
+    const names = await readdirNamesNative(path, recursive);
+    return move(names);
+}
+
+export async function readdirEntries(path: string): Task<Dirent[]> {
+    const records = await readdirEntriesNative(path, false);
+    return toDirents(records);
+}
+
+export async function readdirEntries(
+    path: string,
+    options: ReadDirectoryEntriesOptions
+): Task<Dirent[]> {
+    const recursive = options.recursive ?? false;
+    const records = await readdirEntriesNative(path, recursive);
+    return toDirents(records);
+}
+
+export async function readlink(path: string): Task<string> {
+    const target = await nodeReadlink(path);
+    return target;
+}
+
 export async function rename(from: string, to: string): Task<void> {
     await nodeRename(from, to);
 }
@@ -66,13 +281,57 @@ export async function rm(path: string, options: RmOptions): Task<void> {
     await nodeRm(path, native);
 }
 
+export async function rmdir(path: string): Task<void> {
+    await nodeRmdir(path);
+}
+
 export async function stat(path: string): Task<Stats> {
     const found = await nodeStat(path);
     return toStats(found);
 }
 
+export async function statfs(path: string): Task<StatFs> {
+    const found = await statfsNative(path);
+    return toStatFs(found);
+}
+
+export async function symlink(target: string, path: string): Task<void> {
+    await nodeSymlink(target, path);
+}
+
+export async function symlink(target: string, path: string, type: string): Task<void> {
+    if (type === "file") {
+        await nodeSymlink(target, path, "file");
+        return;
+    }
+    if (type === "dir") {
+        await nodeSymlink(target, path, "dir");
+        return;
+    }
+    if (type === "junction") {
+        await nodeSymlink(target, path, "junction");
+        return;
+    }
+    throw new Error("ERR_INVALID_ARG_VALUE: The symlink type must be file, dir or junction");
+}
+
+export async function truncate(path: string, length: int64): Task<void> {
+    validateLength(length);
+    await nodeTruncate(path, float64(length));
+}
+
 export async function unlink(path: string): Task<void> {
     await nodeUnlink(path);
+}
+
+export async function utimes(
+    path: string,
+    atimeSeconds: float64,
+    mtimeSeconds: float64
+): Task<void> {
+    validateTime(atimeSeconds);
+    validateTime(mtimeSeconds);
+    await utimesNative(path, true, atimeSeconds, mtimeSeconds);
 }
 
 export async function writeFile(path: string, data: string): Task<void> {
@@ -82,3 +341,26 @@ export async function writeFile(path: string, data: string): Task<void> {
 export async function writeFile(path: string, data: owned<uint8[]>): Task<void> {
     await nodeWriteFile(path, move(data));
 }
+
+async function* opendirSequence(path: owned<string>): AsyncSequence<Dirent> {
+    for await (const entry of directoryEntries(path)) {
+        yield toDirent(entry);
+    }
+}
+
+async function openTask(
+    path: string,
+    flags: string,
+    hasMode: boolean,
+    mode: uint32
+): Task<FileHandle> {
+    if (hasMode && mode > 4095) {
+        throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
+    }
+    let guard = new OpenGuard(FileOpenGuard.create());
+    const handle = await guard.open(path, flags, hasMode, mode);
+    guard.disarm();
+    return new FileHandle(move(handle));
+}
+
+export { watchAsync as watch } from "./watch";

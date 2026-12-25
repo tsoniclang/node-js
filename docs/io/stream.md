@@ -1,0 +1,203 @@
+# Byte streams
+
+## node:stream
+
+The interfaces describe operations on a live endpoint. A pipeline must be
+able to read from a file and write to an HTTP response, socket or process
+stdout. Every supplying class declares its claims explicitly. The operation
+owns any interface value used after suspension. Supplying a copyable handle
+shares the underlying endpoint with the caller. Moving a unique wrapper
+transfers its use.
+
+```ts
+export interface ReadableSource {
+    read(): Task<uint8[] | null>;
+    close(): void;
+}
+export interface WritableSink {
+    write(data: owned<uint8[]>): Task<void>;
+    end(): Task<void>;
+    close(): void;
+}
+export interface StreamCompletion {
+    finished(): Task<void>;
+}
+export interface StreamStage {
+    read(): Task<uint8[] | null>;
+    write(data: owned<uint8[]>): Task<void>;
+    end(): Task<void>;
+    close(): void;
+}
+
+export class Readable implements ReadableSource, StreamCompletion, Copyable {
+    constructor(source: owned<AsyncSequence<uint8[]>>);
+    constructor(source: owned<ReadableSource>);
+    isDisturbed(): boolean;
+    static from(source: owned<AsyncSequence<uint8[]>>): Readable;
+    static from(source: owned<Sequence<uint8[]>>): Readable;
+    static from(data: owned<uint8[]>): Readable;
+    static from(text: string): Readable;
+    read(): Task<uint8[] | null>;
+    values(): AsyncSequence<uint8[]>;
+    pipe(destination: owned<WritableSink>): Task<void>;
+    finished(): Task<void>;
+    close(): void;
+    isClosed(): boolean;
+}
+export class Writable implements WritableSink, StreamCompletion, Copyable {
+    constructor(sink: owned<WritableSink>);
+    write(data: owned<uint8[]>): Task<void>;
+    write(data: string): Task<void>;
+    end(): Task<void>;
+    finished(): Task<void>;
+    close(): void;
+    writableEnded(): boolean;
+    isClosed(): boolean;
+}
+export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
+    constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>);
+    constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>, completion: Completion);
+    read(): Task<uint8[] | null>;
+    values(): AsyncSequence<uint8[]>;
+    write(data: owned<uint8[]>): Task<void>;
+    write(data: string): Task<void>;
+    end(): Task<void>;
+    finished(): Task<void>;
+    close(): void;
+    isClosed(): boolean;
+}
+export class Transform implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
+    constructor(duplex: owned<Duplex>);
+    constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>);
+    constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>, flush: owned<() => Task<uint8[]>>);
+    read(): Task<uint8[] | null>;
+    values(): AsyncSequence<uint8[]>;
+    write(data: owned<uint8[]>): Task<void>;
+    write(data: string): Task<void>;
+    end(): Task<void>;
+    finished(): Task<void>;
+    close(): void;
+    isClosed(): boolean;
+}
+export class PassThrough implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
+    constructor();
+    read(): Task<uint8[] | null>;
+    values(): AsyncSequence<uint8[]>;
+    write(data: owned<uint8[]>): Task<void>;
+    write(data: string): Task<void>;
+    end(): Task<void>;
+    finished(): Task<void>;
+    close(): void;
+    isClosed(): boolean;
+}
+
+export function pipeline(source: owned<ReadableSource>, destination: owned<WritableSink>): Task<void>;
+export function pipeline(source: owned<ReadableSource>, stage: owned<StreamStage>, destination: owned<WritableSink>): Task<void>;
+export function pipeline(source: owned<ReadableSource>, stages: owned<StreamStage[]>, destination: owned<WritableSink>): Task<void>;
+export function finished(stream: owned<StreamCompletion>): Task<void>;
+export function compose(first: owned<StreamStage>, ...others: owned<StreamStage[]>): Duplex;
+export function getDefaultHighWaterMark(objectMode: boolean): uint32;
+export function setDefaultHighWaterMark(objectMode: boolean, value: uint32): void;
+export function isDisturbed(stream: Readable): boolean;
+```
+
+`Writable.writableEnded()` reports whether end was requested, including
+when writes are still pending. All copies observe the same request flag.
+
+The write requirement is the byte operation. Text overloads on concrete
+classes use UTF-8. The established synchronous text write on process stdout
+remains available. A duplex supplies both roles and can also sit in the
+middle. The separate completion requirement prevents overload ambiguity for
+duplex streams. It observes completion without reading or discarding bytes.
+
+A copy of a Readable, Writable, Duplex, Transform or PassThrough shares the
+same position, buffers and completion. Closing any handle closes that endpoint
+once. Otherwise the last owner releases it. The method `Readable.isDisturbed()`
+is a Tsonic addition and supplies the result of Node's free function.
+An owned source may supply a reader directly. A duplex may supply a transform
+for platform codecs such as zlib. Raw platform ports stay private.
+
+The reader owns its iterator and requests one item at a time.
+A pending platform read watches readiness only. Cancelling the task detaches
+the watch before another reader can take the bytes. The same rule covers
+sockets and all other stream adapters. A read returns
+independent bytes, including an empty chunk, or null only at EOF. A second
+concurrent read fails with ERR_STREAM_BUSY. A write owns its bytes through
+completion. It settles when the sink accepts them under backpressure. End
+flushes in order and completes the write side. A premature close is idempotent
+and fails pending operations with ERR_STREAM_PREMATURE_CLOSE. Preserve the
+first host error when it precedes close. After EOF, a read gives null.
+Closing a borrowed process stream only releases the wrapper.
+
+A values iterator keeps an endpoint handle for its lifetime and closes it
+on early exit. The async sequence carries no borrowed receiver across a wait.
+`Readable.from(web.values())` imports no globals module. Program transforms
+run in order, one invocation at a time, with the optional flush called once
+after input EOF. A callback error reaches both endpoints and the pipeline.
+
+Pipeline and pipe own the forwarding task. Start downstream reads before
+waiting on upstream writes. Keep at most one pending write per link. Stages
+are ordered, including an empty list. Drain each stage at EOF and end the
+destination. On failure or early task close stop the outstanding transfers
+and close every endpoint once. Observe all failures according to the language
+cleanup order. A composed duplex writes into the first stage and reads from
+the last. It owns the intervening transfers. No detached background work
+survives closing the duplex. High-water marks use the native stream setting.
+An invalid count fails with ERR_OUT_OF_RANGE.
+
+## node:stream/promises
+
+```ts
+export { pipeline, finished } from "../stream";
+```
+
+## node:stream/consumers
+
+```ts
+export function bytes(source: owned<ReadableSource>): Task<uint8[]>;
+export function text(source: owned<ReadableSource>): Task<string>;
+export function text(source: owned<ReadableSource>, encoding: string): Task<string>;
+```
+
+Consume to EOF and honor early close and errors like a pipeline. Text defaults
+to UTF-8, with decoder state spanning chunk boundaries. For a bad encoding
+fail the task with ERR_UNKNOWN_ENCODING. JSON belongs to the JSON library.
+
+## node:stream/web
+
+The web stream classes belong to js:globals. Repeating them here would require
+a dependency between independently installed libraries. Use values and from
+to transfer an async sequence directly. The portable form has no object-mode
+stream of arbitrary JavaScript values or prototype-based subclass callbacks.
+
+## Files
+
+`src/stream.ts` exports the public declarations. `src/stream/contracts.ts`
+owns the four public interfaces. `src/stream/pipeline.ts` owns pipeline,
+finished and the shared transfer loop. `src/stream/composition.ts` owns
+compose. It supplies the private Completion input to Duplex so a failed
+transfer can wake finished() even when no read is active. Only the two
+outer ports own the transfer task. The task holds the stages, and no
+stage holds that task. An ordinary Duplex creates its own completion. `src/stream/consumers.ts` and `src/stream/promises.ts` are public
+subpaths. These algorithms are written in Tsonic. `src/internal/wake.ts`
+supplies a wait without transporting data. `src/internal/stream.ts` adapts
+host endpoints to the interfaces with `src/internal/stream.mjs` and
+`src/internal/stream.rules.json`. Host high-water mark access uses the bare
+stream module or `src/stream.mjs` and `src/stream.rules.json` where absent.
+Host callbacks never implement pipeline policy or program transformations.
+
+## Cases
+
+Under contract/cases/stream exercise a file sent to a server response, client
+request and stdout, a socket in each role, gzip followed by gunzip, five
+stages, a slow sink, a program transform and a failing flush. Check a split
+UTF-8 character, empty data, EOF, a previously ended stream, close during a
+pending read, simultaneous failures, early break and cancellation. Repeat
+pipeline and finished via the promises subpath. Verify zero lost wake-ups and
+that no subscription or native handle remains when a case ends.
+
+
+The installed cases `stream/compose.ts`, `compose-close.ts` and
+`compose-order.ts` cover one stage, several stages, final flush, transform
+failure, closing a pending read, last-owner release, and reverse-order
+cleanup when an intermediate stage throws.

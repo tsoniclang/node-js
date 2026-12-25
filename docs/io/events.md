@@ -1,0 +1,115 @@
+# node:events
+
+## node:events
+
+```ts
+export class EventSubscription {
+    constructor(remove: owned<() => void>);
+    close(): void;
+    isClosed(): boolean;
+}
+
+export class EventEmitter<T extends Copyable> {
+    constructor();
+    on(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
+    addListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
+    once(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
+    prependListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
+    prependOnceListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
+    onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>;
+    emit(event: string, value: T): boolean;
+    emitError(error: Error): boolean;
+    removeAllListeners(): void;
+    removeAllListeners(event: string | null): void;
+    listenerCount(event: string): uint32;
+    eventNames(): string[];
+    getMaxListeners(): uint32;
+    setMaxListeners(count: uint32): void;
+}
+
+export function once<T extends Copyable>(emitter: EventEmitter<T>, event: string): Task<T>;
+export function on<T extends Copyable>(emitter: EventEmitter<T>, event: string): AsyncSequence<T>;
+export function listenerCount<T extends Copyable>(emitter: EventEmitter<T>, event: string): uint32;
+export function eventNames<T extends Copyable>(emitter: EventEmitter<T>): string[];
+export function getMaxListeners<T extends Copyable>(emitter: EventEmitter<T>): uint32;
+export function setMaxListeners<T extends Copyable>(emitter: EventEmitter<T>, count: uint32): void;
+export function defaultMaxListeners(): uint32;
+```
+
+`T` is the payload of one event name and is bounded by `Copyable`. Payloads are copied explicitly with `copy(value)` for each listener, so listeners never share an owner; handles and other owners are not payloads (they are passed by the same handle only through the owner's own typed subscription method, such as `FSWatcher.onEvent`). Events with no payload use `EventEmitter<null>`. Heterogeneous payloads on one emitter are an omission below.
+
+### Ownership and dispatch
+
+The portable implementation in `src/events.ts` uses the described process warning operation. Only the private wait primitive needs a native file.
+EventSubscription owns one removal callback and calls it at most once. Its
+closed state is observable even after an error. A registration holds a
+strong reference to its listener and returns the removable subscription.
+Removal must not create a strong ownership cycle. No lock may be held
+when calling user code. Snapshot the listeners before dispatch. Remove a
+one-shot listener before invoking it so a nested emit cannot call it twice.
+Changes to registrations affect the next emission. Dispatch is synchronous
+in list order. A prepend puts its listener first. A thrown error stops it and propagates. With no
+error listener, `emitError` throws its input. Return false for an ordinary
+event with no listeners.
+
+The default listener warning threshold is ten. Each emitter owns its
+threshold. Zero disables the warning. The first registration beyond the
+threshold emits `MaxListenersExceededWarning` once per list. Removing the last
+listener resets the warning. No mutable module state exists in Tsonic.
+The module-level setter with no emitter is excluded for that reason.
+The asynchronous helpers subscribe once per waiter or sequence, use a
+single pending task per consumer, and unsubscribe on failure, return or
+early close. A private Wake supplies the pending wait. No timer polling is needed.
+
+### Omissions
+- `off`, `removeListener`: listener identity comparison is not available for owned function values and would require sharing a function handle; use the returned `EventSubscription.close()`.
+- `rawListeners`, `getEventListeners`, `listeners`: handing out stored owned listeners would duplicate a function handle; listeners stay owned by the emitter.
+- `EventEmitter.captureRejections`, `captureRejectionSymbol`, `errorMonitor`, `EventEmitterAsyncResource`: symbols and promise-rejection hooks are not part of the form (design section 4, no `Symbol`/subclass/prototype); no program need.
+- `EventEmitter` target as a base class and custom event maps: no subclassing; heterogeneous event payloads on one emitter would need a typed event-map language feature (compiler request: generic classes over a map of event names to payload types).
+- `addAbortListener`, `setMaxListeners` options with `AbortSignal`: no abort-signal type in the form; cancellation is `EventSubscription.close()`.
+- Error payload as a generic `T`: `Error` is not `Copyable`; the dedicated `onError`/`emitError` channel keeps Node's throwing semantics without a shared or borrowed error value.
+- `on` and `once` over `EventEmitter` payloads that are handles: not expressible through `Copyable`; owners provide their own concrete subscription methods.
+
+**Tests** (product paths under `contract/cases/events/`):
+- `on-emit-basic.ts/.out`: two listeners, registration order, boolean results.
+- `once-and-close.ts/.out`: once fires once; close before emit suppresses listener; double close.
+- `listener-throw.ts/.out`: emit propagates the thrown error and later listeners do not run.
+- `remove-during-emit.ts/.out`: a listener closed during the current emit still runs in that call and not in the next.
+- `remove-all-and-count.ts/.out`: removeAllListeners with a name and with `null`; listenerCount and eventNames.
+- `max-listeners.ts/.out`: set/get max, zero unlimited, default value and warning count.
+- `error-unhandled-throws.ts/.out`: `emitError` with no listener throws the same error; with listener returns true.
+- `once-await.ts/.out`: `await once(emitter, "ready")`; dropping an awaited task removes the temporary listener.
+- `on-sequence.ts/.out`: `for await` over payloads, early break removes listener, queued payloads keep their order.
+
+### Waking a task
+
+`src/internal/wake.ts` is private to the package. Its native operations
+live in `src/internal/wake.mjs` and `src/internal/wake.rules.json`. The
+same contract applies to the independent globals package.
+
+```ts
+export class Wake {
+    constructor();
+    wait(): Task<void>;
+    wake(): void;
+}
+```
+
+One outstanding wait is allowed. A second fails with ERR_INVALID_STATE.
+One or several calls to wake before wait satisfy exactly the next wait.
+After a waiting task closes the signal is reusable. The cancellation guard
+detaches only its own outstanding waiter. A late close cannot remove a newer
+waiter. Event payloads and ordering remain in the caller's Tsonic storage.
+Test wake before and after wait, two wakes, overlapping waits, close and reuse.
+
+### Reentry and release
+
+The emitter wraps shared listener state. Take a short guard only to change
+registration data or to snapshot the active registrations. Release it before
+dispatch. A subscription holds a weak reference and a registration identity.
+On close remove that registration immediately, including the stored callback.
+Only snapshots in progress may keep it alive. Clear the one-shot registration
+before calling it. A nested emit can consume a one-shot listener that also
+appears in an outer snapshot. Its shared fired flag prevents a second call.
+An ordinary removal leaves existing snapshots intact. Build the snapshot in
+one pass. No transfer by repeated removal from the front of a list.

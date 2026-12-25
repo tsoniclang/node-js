@@ -1,0 +1,302 @@
+# node:http
+
+HTTP/1.1 servers and clients. This module owns `Headers`, `RequestOptions`, `IncomingMessage`, `ServerResponse`, `ClientRequest` and `Server`; `node:https` and `node:http2` reuse `Headers` from here and name it explicitly. `EventSubscription` is owned by `node:events`; `AddressInfo` by `node:net`; `Duplex` by `node:stream`. No local subscription or stream interface is declared.
+
+## node:http
+
+```ts
+export class AgentOptions implements ImplicitlyCopyable {
+    constructor();
+    keepAlive: boolean | null;
+    keepAliveMsecs: uint32 | null;
+    maxSockets: uint32 | null;
+    maxTotalSockets: uint32 | null;
+    maxFreeSockets: uint32 | null;
+    timeout: uint32 | null;
+    scheduling: string | null;
+}
+export class Agent implements ImplicitlyCopyable {
+    constructor();
+    constructor(options: AgentOptions);
+    destroy(): void;
+}
+export function globalAgent(): Agent;
+export function METHODS(): string[];
+export function STATUS_CODES(): Map<uint32, string>;
+export class Headers {
+    constructor();
+    get(name: string): string | null;
+    getValues(name: string): string[];
+    set(this: mut<Headers>, name: string, value: string): void;
+    setValues(this: mut<Headers>, name: string, values: string[]): void;
+    append(this: mut<Headers>, name: string, value: string): void;
+    has(name: string): boolean;
+    names(): string[];
+    remove(this: mut<Headers>, name: string): void;
+}
+
+export class ServerOptions {
+    constructor();
+    keepAliveTimeout: uint32 | null;
+    headersTimeout: uint32 | null;
+    requestTimeout: uint32 | null;
+    maxHeadersCount: uint32 | null;
+    maxRequestsPerSocket: uint32 | null;
+}
+
+export class RequestOptions {
+    agent: Agent | null;
+    constructor(hostname: string, port: uint32);
+    hostname: string;
+    port: uint32;
+    protocol: string | null;
+    path: string | null;
+    method: string | null;
+    headers: Headers | null;
+    timeout: uint32 | null;
+    setHost: boolean | null;
+}
+
+export class IncomingMessage implements ReadableSource, StreamCompletion {
+    constructor(handle: owned<IncomingMessageHandle>);
+    readonly method: string | null;
+    readonly url: string | null;
+    readonly statusCode: uint32 | null;
+    readonly statusMessage: string | null;
+    readonly httpVersion: string;
+    readonly headers: Headers;
+    trailers(): Headers;
+    complete(): boolean;
+    aborted(): boolean;
+    read(): Task<uint8[] | null>;
+    readText(): Task<string | null>;
+    close(): void;
+    setTimeout(milliseconds: uint32): void;
+    onAborted(handler: owned<() => void>): origins<EventSubscription, handler>;
+    onTimeout(handler: owned<() => void>): origins<EventSubscription, handler>;
+    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>;
+    onClose(handler: owned<() => void>): origins<EventSubscription, handler>;
+    values(): AsyncSequence<uint8[]>;
+    finished(): Task<void>;
+}
+
+export class ServerResponse implements WritableSink, StreamCompletion {
+    constructor(handle: owned<ServerResponseHandle>);
+    setStatusCode(code: uint32): void;
+    statusCode(): uint32;
+    setHeader(name: string, value: string): void;
+    setHeaderValues(name: string, values: string[]): void;
+    appendHeader(name: string, value: string): void;
+    getHeader(name: string): string | null;
+    getHeaderValues(name: string): string[];
+    removeHeader(name: string): void;
+    headersSent(): boolean;
+    writableEnded(): boolean;
+    writeHead(statusCode: uint32, headers: Headers): void;
+    writeHead(statusCode: uint32): void;
+    writeContinue(): void;
+    writeEarlyHints(headers: Headers): void;
+    flushHeaders(): void;
+    addTrailers(headers: Headers): void;
+    write(data: owned<uint8[]>): Task<void>;
+    write(data: string): Task<void>;
+    end(): Task<void>;
+    end(data: string): Task<void>;
+    end(data: owned<uint8[]>): Task<void>;
+    close(): void;
+    setTimeout(milliseconds: uint32): void;
+    onFinish(handler: owned<() => void>): origins<EventSubscription, handler>;
+    onTimeout(handler: owned<() => void>): origins<EventSubscription, handler>;
+    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>;
+    onClose(handler: owned<() => void>): origins<EventSubscription, handler>;
+    finished(): Task<void>;
+}
+
+export class ClientRequest implements WritableSink, StreamCompletion {
+    constructor(handle: owned<ClientRequestHandle>);
+    setHeader(name: string, value: string): void;
+    setHeaderValues(name: string, values: string[]): void;
+    appendHeader(name: string, value: string): void;
+    getHeader(name: string): string | null;
+    getHeaderValues(name: string): string[];
+    removeHeader(name: string): void;
+    flushHeaders(): void;
+    addTrailers(headers: Headers): void;
+    setNoDelay(noDelay: boolean): void;
+    setSocketKeepAlive(enable: boolean, initialDelay: uint32): void;
+    write(data: owned<uint8[]>): Task<void>;
+    write(data: string): Task<void>;
+    end(): Task<void>;
+    end(data: string): Task<void>;
+    end(data: owned<uint8[]>): Task<void>;
+    abort(): void;
+    close(): void;
+    setTimeout(milliseconds: uint32): void;
+    response(): Task<IncomingMessage>;
+    onResponse(handler: owned<(response: owned<IncomingMessage>) => Task<void>>): origins<EventSubscription, handler>;
+    onInformation(handler: owned<(statusCode: uint32, headers: owned<Headers>) => void>): origins<EventSubscription, handler>;
+    onUpgrade(handler: owned<(response: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<EventSubscription, handler>;
+    onTimeout(handler: owned<() => Task<void>>): origins<EventSubscription, handler>;
+    onAbort(handler: owned<() => void>): origins<EventSubscription, handler>;
+    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>;
+    onClose(handler: owned<() => void>): origins<EventSubscription, handler>;
+    finished(): Task<void>;
+}
+
+export class Server {
+    constructor(handle: owned<ServerHandle>);
+    listen(port: uint32, host: string): Task<AddressInfo>;
+    listen(port: uint32): Task<AddressInfo>;
+    address(): AddressInfo | null;
+    close(): Task<void>;
+    closeIdleConnections(): void;
+    closeAllConnections(): void;
+    keepAliveTimeout(): uint32;
+    setKeepAliveTimeout(milliseconds: uint32): void;
+    headersTimeout(): uint32;
+    setHeadersTimeout(milliseconds: uint32): void;
+    requestTimeout(): uint32;
+    setRequestTimeout(milliseconds: uint32): void;
+    timeout(): uint32;
+    setTimeout(milliseconds: uint32): void;
+    maxHeadersCount(): uint32;
+    setMaxHeadersCount(count: uint32): void;
+    maxRequestsPerSocket(): uint32;
+    setMaxRequestsPerSocket(count: uint32): void;
+    onRequest(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): origins<EventSubscription, handler>;
+    onCheckContinue(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): origins<EventSubscription, handler>;
+    onCheckExpectation(handler: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): origins<EventSubscription, handler>;
+    onUpgrade(handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<EventSubscription, handler>;
+    onConnect(handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<EventSubscription, handler>;
+    onClientError(handler: owned<(error: Error, socket: Duplex) => void>): origins<EventSubscription, handler>;
+    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>;
+    onListening(handler: owned<() => void>): origins<EventSubscription, handler>;
+    onTimeout(handler: owned<(socket: Duplex) => void>): origins<EventSubscription, handler>;
+    onClose(handler: owned<() => void>): origins<EventSubscription, handler>;
+}
+
+export function createServer(options: ServerOptions, requestListener: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): Server;
+export function createServer(options: ServerOptions): Server;
+export function createServer(requestListener: owned<(request: owned<IncomingMessage>, response: owned<ServerResponse>) => Task<void>>): Server;
+export function createServer(): Server;
+
+export function request(options: RequestOptions, callback: owned<(response: owned<IncomingMessage>) => Task<void>>): ClientRequest;
+export function request(options: RequestOptions): ClientRequest;
+export function get(url: string): ClientRequest;
+export function get(url: string, callback: owned<(response: owned<IncomingMessage>) => Task<void>>): ClientRequest;
+export function request(url: string): ClientRequest;
+export function request(url: string, callback: owned<(response: owned<IncomingMessage>) => Task<void>>): ClientRequest;
+export function get(options: RequestOptions, callback: owned<(response: owned<IncomingMessage>) => Task<void>>): ClientRequest;
+export function get(options: RequestOptions): ClientRequest;
+
+export function validateHeaderName(name: string): void;
+export function validateHeaderValue(name: string, value: string): void;
+```
+
+Imports used in signatures, not owned here: `EventSubscription` from `node:events`, `Duplex` from `node:stream`, `AddressInfo` from `node:net`.
+
+## behavior
+
+Agent reuses connections under the configured limits. Each Agent
+constructor initializes the whole object; the no-argument constructor starts
+with null option fields. Scheduling is fifo or
+lifo. An invalid scheduling word fails with ERR_INVALID_ARG_VALUE. A socket
+limit below one fails with ERR_OUT_OF_RANGE. Destroy releases idle and active
+sockets. A request using the global agent borrows the shared pool. STATUS_CODES
+returns an independent map and METHODS returns an independent array of
+uppercase method names. All timeout and delay fields and arguments in this
+module are milliseconds. Test a reused connection, explicit destroy, a
+queued request at the socket limit and mutation of the returned status map
+and method array.
+
+The client may await response() or register a response handler before or
+after headers arrive. A received response remains available through
+response() and the response handlers even when no listener is registered yet,
+until it is taken or the request closes. There is no requirement to attach a
+listener before end. One response handle and one body cursor are seen by the
+listeners and the task. Failure or abort before headers fails the task.
+Observe errors even when no listener is registered. Headers are captured once
+at arrival, trailers stay live.
+
+
+- `createServer` returns a server that is not listening until `listen`. `listen` resolves with the bound address once the `listening` event fires. A bind failure rejects the returned task with the platform error and also delivers it to `onError`; if the caller does not await the task, `onError` still receives it and no unhandled rejection is produced.
+- Every handler task passed to `createServer`, `request`, `get` or `onResponse` is started and observed by the wrapper. A failure is delivered to the owning object's `onError` subscribers, closes the response/request/connection as described below, and is never left unobserved or thrown into the event loop. If no `onError` subscriber is registered, the wrapper still observes the failure and closes the object.
+- `onRequest` handlers are called in registration order, each with the request and response handles. The first handler to write or end owns the response; handlers must not use a response after `close()` or after its `end` task settles. A handler that returns without ending or closing the response leaves it open; `Server.close()` waits for it.
+- `IncomingMessage.read()` returns the next chunk in arrival order; `readText()` uses the stream’s incremental UTF-8 decoder, preserving split characters and flushing once at EOF. `null` means EOF. The whole body is obtained by repeating until `null`. `headers` holds a snapshot and `trailers()` returns a copy; `trailers()` is empty before EOF and complete after `read()` has returned `null`.
+- Response header changes before `writeHead` or the first body write; a change after `headersSent()` fails with `ERR_HTTP_HEADERS_SENT`. `writeHead` sends the status and copied headers. `writeContinue()` sends 100 Continue on a `checkContinue` request. `writeEarlyHints(headers)` sends 103 Early Hints with copied header values. `flushHeaders()` sends the current headers without ending the response. `addTrailers(headers)` appends copied trailers to a chunked response before it ends; on a non-chunked response Node discards them. `finished()` resolves when the response finishes or closes cleanly and rejects with the platform error on premature close or error; `writableEnded()` reports whether `end` was called. Both `write` forms resolve when Node accepts the chunk (backpressure); awaiting the task is the backpressure contract. `end()` flushes and finishes; `end(text)` writes UTF-8 and finishes; `end(bytes)` writes the bytes and finishes. A response ends or closes exactly once; later writes or ends fail in the task.
+- `ClientRequest` headers are set before the first write or end. `flushHeaders()` sends the request headers without ending the request. `addTrailers(headers)` appends copied request trailers to a chunked request. `setNoDelay` and `setSocketKeepAlive` configure the underlying connection; `initialDelay` is milliseconds and values set before the connection exists are applied when it is created. `end` settles after the request body is flushed and the request is handed off; it does not wait for the response body. The response arrives through `onResponse` handlers (`request`/`get` callbacks are registered as handlers in order). The handler owns the response and must read to EOF or `close()` it. A response remains available to `response()` and to handlers even when no handler is registered, until taken or the request closes. A failing response handler closes the response and request and reports to the request's `onError`.
+- `get` is `request` with method `GET` and no body. A request with no callback still retains its response for `response()` until taken or the request closes.
+- With an `onCheckContinue` or `onCheckExpectation` handler, Node emits that event instead of sending 100 Continue automatically; the handler calls `response.writeContinue()` and handles the request, or responds without continuing. A failing handler reports to the server's `onError` and closes the response and request. Without those handlers Node's automatic Expect handling remains.
+- `abort()` stops an in-flight request, rejects pending write/end tasks with the abort error, fails a pending `onResponse` expectation, and fires `onAbort` and `onClose`. `close()` destroys the socket immediately and fails every pending task; `close()` after `abort()` or `end` is safe and idempotent. `Server.close()` stops accepting, waits for open responses and sockets, then resolves; `closeAllConnections()` destroys active connections and fails their pending tasks. `Server.close()` on a server that never listened rejects with the Node error code `ERR_SERVER_NOT_RUNNING`.
+- `onUpgrade` and `onConnect` receive a `Duplex` (a `node:stream` wrapper for the connection) and the head bytes. The handler owns the duplex after the call and must close it; the server does not close it on the handler's behalf. A handler failure reports to the server's `onError` and closes the duplex.
+- `onClientError` receives the error and a `Duplex`; the listener decides whether to close it. `setTimeout` on a request, response or message arms an idle timer; the corresponding `onTimeout` fires once and does not close the object; `0` clears it.
+- `Headers` copies values at the call. Header names are case-insensitive; `names()` returns lower-case names in insertion order. HTTP/2 pseudo-header names beginning with `:` may be stored in `Headers`; `node:http` rejects them on outgoing HTTP/1 messages with `ERR_INVALID_HTTP_TOKEN`. `RequestOptions.headers` is read synchronously during `request` and never retained.
+- `EventSubscription.close()` stops future calls and sets `isClosed()` to true; a call already in progress finishes. Closing during dispatch does not cancel an already scheduled call. Async handler parameters are owned handles or owned byte arrays so no value is borrowed across an `await`.
+
+## errors
+
+A synchronous operation throws at the call. A task delivers validation failures through the task. Codes include `ERR_INVALID_HTTP_TOKEN`, `ERR_INVALID_CHAR`, `ERR_SOCKET_BAD_PORT`, `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE`. Runtime failures are task failures or events with the platform code at the start of the text: `ECONNREFUSED`, `ECONNRESET`, `ETIMEDOUT`, `EPIPE`, `ERR_HTTP_HEADERS_SENT`, `ERR_STREAM_PREMATURE_CLOSE`, `ERR_HTTP_REQUEST_TIMEOUT`, `ERR_SERVER_NOT_RUNNING`. Closing or aborting fails pending tasks once; a handler failure never crashes the process.
+
+## omissions
+
+| Name | Reason |
+| --- | --- |
+| `ClientRequest.socket()` | returns the platform socket handle; the public form has no raw host handle. |
+| Node subclass hooks (`_implicitHeader`, `_write`, `_read`, `assignSocket`) | the form has no subclass or prototype hooks. |
+
+## files and tests
+
+Product paths: `src/http.ts`, `src/http.mjs`, `src/http.rules.json`. Tests are contract cases under `contract/cases/net/`:
+
+- `http-server-get.ts` / `.out`: GET server with status, header and text body via `end("text")`; client reads status, headers and full body.
+- `http-post-bytes.ts` / `.out`: POST with `end(bytes)`, server echoes `Content-Length` and bytes.
+- `http-headers-roundtrip.ts` / `.out`: duplicate values, case-insensitive get, append, remove, `Headers` copy isolation.
+- `http-trailers.ts` / `.out`: chunked request trailers after `read()` returns `null`.
+- `http-chunked-backpressure.ts` / `.out`: many awaited `write` calls arrive in order; `end()` after them.
+- `http-empty-end.ts` / `.out`: response with headers and empty `end()`; request with empty `end()`.
+- `http-status-and-headers-sent.ts` / `.out` (caught code): header change after `writeHead` fails `ERR_HTTP_HEADERS_SENT`.
+- `http-connection-refused.ts` / `.out` (caught code): closed port fails `onError` and pending `end` task with `ECONNREFUSED`.
+- `http-abort-request.ts` / `.out` (caught code): `abort` fails pending response/write tasks; `onAbort` and `onClose` fire once.
+- `http-client-close.ts` / `.out` (caught code): `close` fails pending reads with `ERR_STREAM_PREMATURE_CLOSE`.
+- `http-handler-error.ts` / `.out`: failing `onRequest` task reaches `onError`, response closes, server serves the next request.
+- `http-response-handler-error.ts` / `.out`: failing `onResponse` task reaches request `onError`, response and request close.
+- `http-keep-alive-close.ts` / `.out`: `close()` waits for the active response, then resolves; `closeAllConnections` fails it.
+- `http-listen-error.ts` / `.out` (caught code): `EADDRINUSE` rejects `listen` and reaches `onError` with no unhandled rejection.
+- `http-invalid-header.ts` / `.out` (caught code): invalid header name/value throws at the call.
+- `http-upgrade.ts` / `.out`: upgrade hands a `Duplex` to the handler; handler echoes bytes and closes it.
+- `http-subscription-close.ts` / `.out`: closed `EventSubscription` receives no further calls; `isClosed()` is true.
+- `http-response-availability.ts` / `.out`: a response awaited after `end` with no listener registered is still available and its body is read.
+- `http-response-finished.ts` / `.out`: `writableEnded()` is false before `end` and true after; `finished()` resolves on completion and rejects on premature close.
+- `http-continue.ts` / `.out`: a request with `Expect: 100-continue` reaches `onCheckContinue`; `writeContinue()` sends the interim response and the body follows.
+- `http-expectation.ts` / `.out`: a non-100 Expect header reaches `onCheckExpectation` and the handler responds.
+- `http-early-hints.ts` / `.out`: `writeEarlyHints` delivers copied headers through `onInformation` before final headers.
+- `http-flush-headers.ts` / `.out`: `flushHeaders()` sends headers before the body and the client sees them early.
+- `http-response-trailers.ts` / `.out`: `addTrailers` delivers response trailers through `trailers()` after EOF; request trailers round-trip too.
+- `http-no-delay-keep-alive.ts` / `.out`: `setNoDelay` and `setSocketKeepAlive` configure the connection and the request completes.
+- `http-methods.ts` / `.out`: `METHODS()` is independent and contains common methods; mutating it does not affect later calls.
+
+## JavaScript implementation
+
+Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Raw Node handles stay private fields of the wrapper classes.
+
+The native Agent and its plain options value are described in `src/http.ts`
+and `src/http.rules.json`. The HTTP operations use `src/internal/http-handles.ts`
+and its matching rules. The JavaScript module imports its adapters from
+`src/http/`. A single incoming handle shares a `StreamReader` and an incremental
+`StringDecoder` across response consumers. Each outgoing operation passes
+the original payload directly to the Node write or end method. Canceled
+response waits remove their registration in a finally block. Asynchronous
+handlers use the same `internal/transport` observer as TCP and UDP.
+
+- `server(options fields...): native http.Server` and `request(options fields...): native http.ClientRequest` build Node plain option objects that existing descriptions cannot pass as values ("plain data that is not copied"), and call `http.createServer`/`http.request`. `get` reuses `request`.
+- `setOutgoingHeader(nativeMessage, name, values: string[])`, `writeHead(nativeResponse, statusCode, names: string[], values: string[][])`, `writeEarlyHints(nativeResponse, names: string[], values: string[][])` and `addTrailers(nativeMessage, names: string[], values: string[][])` set typed header values onto Node messages whose declared value type is the union `string | number | string[]` and whose record type is dynamic. `writeContinue`, `flushHeaders`, `setNoDelay` and `setSocketKeepAlive` call the described Node methods directly; no new native helper is needed for them.
+- `headerNames(nativeMessage, trailers: boolean): string[]`, `headerValues(nativeMessage, trailers: boolean, name: string): string[]` read Node's dynamic incoming header/trailer records.
+- Typed event attachment helpers, one per exposed event, taking the native object and a void-returning sink and returning a remover `() => void`: `onRequest`, `onCheckContinue`, `onCheckExpectation`, `onUpgrade`, `onConnect`, `onClientError`, `onServerError`, `onListening`, `onServerTimeout`, `onServerClose`, `onMessageAborted`, `onMessageTimeout`, `onMessageError`, `onMessageClose`, `onResponseFinish`, `onResponseTimeout`, `onResponseError`, `onResponseClose`, `onRequestResponse`, `onRequestInformation`, `onRequestUpgrade`, `onRequestTimeout`, `onRequestAbort`, `onRequestError`, `onRequestClose`. Node's event listener arguments are one `Unknown[]`; each helper attaches a fixed event name with the fixed argument shape. The wrapper starts and observes the returned `Task`; the native sink returns `void`.
+- Each helper has a `http-handles.rules.json` entry with fixed inputs, `thread: "program"`, `requires: "nothing"`, `fails` true only where the underlying Node call can throw synchronously, and reentry according to actual listener invocation. No caching, policy, timers, state or second implementation of HTTP behavior.
+
+
+### Construction boundary
+
+The handle inputs of factory-created classes belong to the private module
+`src/internal/http-handles.ts`. Only this package can name them. The constructor
+transfers ownership without exposing a platform object.
