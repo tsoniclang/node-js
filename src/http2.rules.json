@@ -1,4 +1,5 @@
 {
+    "observeServer": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, { "keeps": true, "calls": ["later"], "accepts": "native" }] },
     "createServerNode": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
     "createSecureServerNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {"escapes": "no"}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}, {}, {}]},
     "connectNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]},

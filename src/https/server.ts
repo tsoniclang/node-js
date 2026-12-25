@@ -1,7 +1,6 @@
 import type { Server as NodeServer } from "http";
 import type { TLSSocket as NodeTLSSocket } from "tls";
-import { observeTask } from "../events/transport";
-import { emitServerError } from "../http/handles";
+import { emitServerError, observeServer } from "../http/handles";
 import { destroySecureSocket } from "./handles";
 import { TLSSocket } from "../tls";
 import { TLSSocketHandle } from "../tls/handles";
@@ -25,7 +24,7 @@ export function secureConnectionSink(
         const failureSocket = raw;
         try {
             const task = callback(move(socket));
-            observeTask(
+            observeServer(capturedServer,
                 move(task),
                 move((error: Error) => reportSecureConnectionFailure(capturedServer, failureSocket, error))
             );

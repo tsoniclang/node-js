@@ -1,4 +1,4 @@
-import { observeTask } from "./events/transport";
+import { ListenerHold } from "./events/transport";
 import { EventSubscription } from "./events";
 import { Headers, HeaderSnapshot } from "./http/headers";
 import { AddressInfo } from "./net";
@@ -35,6 +35,7 @@ export {
 export { ClientHttp2Session, ServerHttp2Session } from "./http2/sessions";
 export { ClientHttp2Stream, ServerHttp2Stream } from "./http2/streams";
 
+declare function observeServer(source: ServerPlatform, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 declare function createServerNode(
     settings: SettingsSnapshot | null,
     peerMaxConcurrentStreams: uint32 | null
@@ -146,7 +147,7 @@ function serverSessionSink(
         try {
             const session = new ServerHttp2Session(rawSession);
             const task = callback(move(session));
-            observeTask(move(task), move((error: Error) => reportSessionFailure(server, failureSession, error)));
+            observeServer(server, move(task), move((error: Error) => reportSessionFailure(server, failureSession, error)));
         } catch (error) {
             reportSessionFailure(server, rawSession, error);
         }
@@ -164,7 +165,7 @@ function serverStreamSink(
             const stream = new ServerHttp2Stream(rawStream);
             const headers = headersFromNative(nativeHeaders);
             const task = callback(move(stream), move(headers));
-            observeTask(move(task), move((error: Error) => reportStreamFailure(server, failureStream, error)));
+            observeServer(server, move(task), move((error: Error) => reportStreamFailure(server, failureStream, error)));
         } catch (error) {
             reportStreamFailure(server, rawStream, error);
         }
@@ -173,9 +174,11 @@ function serverStreamSink(
 
 export class Server {
     private readonly handle: ServerHandle;
+    private readonly listeners: ListenerHold;
 
     constructor(handle: owned<ServerHandle>) {
         this.handle = move(handle);
+        this.listeners = new ListenerHold(this.handle.holdListeners());
         guardServer(this.handle.native());
     }
 

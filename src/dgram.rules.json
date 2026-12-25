@@ -1,4 +1,5 @@
 {
+    "observeSocket": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, { "keeps": true, "calls": ["later"], "accepts": "native" }] },
     "createSocketNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}] },
     "bindNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}] },
     "setTTLNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}] },

@@ -24,6 +24,7 @@ import {
 } from "./outgoing";
 import {
     ClientRequestHandle,
+    observeRequest,
     IncomingMessageHandle,
     destroyIncoming,
     destroyRequest,
@@ -229,7 +230,7 @@ function startResponseHandler(nativeRequest: NodeClientRequest, messageHandle: o
     const response = new IncomingMessage(move(messageHandle));
     try {
         const task = handler(move(response));
-        observeTask(move(task), move((error: Error) => reportResponseHandlerFailure(nativeRequest, rawResponse, error)));
+        observeRequest(nativeRequest, move(task), move((error: Error) => reportResponseHandlerFailure(nativeRequest, rawResponse, error)));
     } catch (error) {
         reportResponseHandlerFailure(nativeRequest, rawResponse, error);
     }
@@ -272,7 +273,7 @@ function requestUpgradeSink(request: NodeClientRequest, handler: owned<(response
         const failureSocket = rawSocket;
         try {
             const task = callback(move(response), move(socket), move(head));
-            observeTask(move(task), move((error: Error) => {
+            observeRequest(request, move(task), move((error: Error) => {
                 try {
                     emitRequestError(request, error);
                 } finally {
@@ -298,7 +299,7 @@ function requestTimeoutSink(request: NodeClientRequest, handler: owned<() => Tas
     return move(() => {
         try {
             const task = callback();
-            observeTask(move(task), move((error: Error) => reportRequestTaskFailure(request, error)));
+            observeRequest(request, move(task), move((error: Error) => reportRequestTaskFailure(request, error)));
         } catch (error) {
             reportRequestTaskFailure(request, error);
         }

@@ -1,3 +1,6 @@
+import { subscribeFailure } from "./events/transport.mjs";
+export { observeSource as observeSocket } from "./events/transport.mjs";
+export { observeSource as observeServer } from "./events/transport.mjs";
 import { finishOnce, coded, premature, writeFailure, subscribe } from "./events/transport.mjs";
 import { createServer as nodeCreateServer, connect as nodeConnect } from "net";
 import { finished as nodeFinished } from "stream/promises";
@@ -287,7 +290,7 @@ export function onServerListening(server, sink) {
 }
 
 export function onServerError(server, sink) {
-    return subscribe(server, "error", sink, (call, error) => call(coded(error)));
+    return subscribeFailure(server, sink);
 }
 
 export function onServerClose(server, sink) {
@@ -303,7 +306,7 @@ export function onSocketClose(socket, sink) {
 }
 
 export function onSocketError(socket, sink) {
-    return subscribe(socket, "error", sink, (call, error) => call(coded(error)));
+    return subscribeFailure(socket, sink);
 }
 
 export function onSocketTimeout(socket, sink) {

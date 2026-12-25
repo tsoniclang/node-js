@@ -1,4 +1,4 @@
-import { keep } from "./kept.mjs";
+import { keep, reportError } from "./kept.mjs";
 
 export function coded(error) {
     if (error !== null && typeof error === "object") {
@@ -31,7 +31,59 @@ export function writeFailure(socket, error) {
     return coded(error);
 }
 
-export function subscribe(target, event, listener, adapt, last = "close") {
+const registrations = Symbol("registrations");
+
+export class ListenerGroup {
+    owners = 1;
+    active = 0;
+    listeners;
+    errors = new Set();
+
+    end() {
+        if (--this.owners !== 0) return;
+        if (this.listeners) for (const detach of this.listeners) detach();
+        this.finish();
+    }
+
+    finish() {
+        if (this.owners || this.active) return;
+        for (const detach of this.errors) detach();
+    }
+}
+
+export function holdListeners(target) {
+    const shared = target[registrations];
+    if (shared?.owners) {
+        shared.owners++;
+        return shared;
+    }
+    const group = new ListenerGroup();
+    group.listeners = new Set();
+    target[registrations] = group;
+    return group;
+}
+
+function errorGroup(target) {
+    if (target[registrations]) return target[registrations];
+    const group = new ListenerGroup();
+    target[registrations] = group;
+    target.once("close", () => group.end());
+    return group;
+}
+
+export function subscribeFailure(target, listener) {
+    const group = errorGroup(target);
+    const remove = subscribe(target, "error", listener, (call, error) => {
+        // A synchronous listener failure is distinct from the observed task.
+        try { call(coded(error)); }
+        catch (failure) { reportError(failure); }
+    }, group.errors);
+    group.finish();
+    return remove;
+}
+
+export function subscribe(target, event, listener, adapt, last = target[registrations]?.listeners ?? "close") {
+    const grouped = typeof last !== "string";
     const kept = keep(listener);
     function invoke(...args) {
         try {
@@ -44,12 +96,14 @@ export function subscribe(target, event, listener, adapt, last = "close") {
     function detach() {
         if (kept.ended) return;
         target.removeListener(event, invoke);
-        if (event !== last) target.removeListener(last, detach);
+        if (grouped) last.delete(detach);
+        else if (event !== last) target.removeListener(last, detach);
         kept.end();
     }
     try {
         target.on(event, invoke);
-        if (event !== last) target.once(last, detach);
+        if (grouped) last.add(detach);
+        else if (event !== last) target.once(last, detach);
         return detach;
     } catch (error) {
         detach();
@@ -69,11 +123,28 @@ export function finishOnce(resolve, reject, cleanup) {
     };
 }
 
+export function observeSource(source, task, onFailure) {
+    const group = errorGroup(source);
+    group.active++;
+    observe(task, onFailure, group);
+}
+
 export function observeTask(task, onFailure) {
+    observe(task, onFailure);
+}
+
+function observe(task, onFailure, group) {
     // A failure observer has no further failure channel.
     const kept = keep(onFailure, () => {});
-    task.then(kept.end, error => {
+    function finish() {
+        kept.end();
+        if (group) {
+            group.active--;
+            group.finish();
+        }
+    }
+    task.then(finish, error => {
         try { kept(coded(error)); } catch {}
-        finally { kept.end(); }
+        finally { finish(); }
     });
 }

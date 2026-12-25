@@ -1,3 +1,5 @@
+import { subscribeFailure } from "./events/transport.mjs";
+export { observeSource as observeSocket } from "./events/transport.mjs";
 import { coded, subscribe } from "./events/transport.mjs";
 import { createSocket as nodeCreateSocket } from "dgram";
 
@@ -125,7 +127,7 @@ export function onListeningNative(socket, sink) {
 }
 
 export function onErrorNative(socket, sink) {
-    return subscribe(socket, "error", sink, (call, error) => call(coded(error)));
+    return subscribeFailure(socket, sink);
 }
 
 export function onCloseNative(socket, sink) {

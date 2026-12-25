@@ -1,4 +1,3 @@
-import { observeTask } from "./events/transport";
 import { Buffer } from "./buffer";
 import type { Socket as NodeDgramSocket } from "dgram";
 import { AddressInfo, AddressFields, checkPort } from "./net/addresses";
@@ -13,6 +12,7 @@ import {
 
 export { RemoteInfo, SocketOptions } from "./dgram/state";
 
+declare function observeSocket(source: NodeDgramSocket, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 declare function createSocketNative(
     family: string,
     reuseAddr: boolean | null,
@@ -362,7 +362,7 @@ function messageSink(
         const info = new RemoteInfo(address, family, port, size);
         try {
             const task = callback(move(payload), move(info));
-            observeTask(move(task), move((error: Error): void => {
+            observeSocket(capturedNative, move(task), move((error: Error): void => {
                 emitSocketError(capturedNative, error);
             }));
         } catch (error) {

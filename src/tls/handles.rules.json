@@ -1,4 +1,5 @@
 {
+    "ServerHandle.holdListeners": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "SecureContextHandle": { "category": "handle", "identity": true },
     "ServerHandle": { "category": "handle", "identity": true },
     "ServerHandle.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },

@@ -1,4 +1,4 @@
-import { observeTask } from "../events/transport";
+import { ListenerHold } from "../events/transport";
 import type {
     Server as NodeServer,
     IncomingMessage as NodeIncomingMessage,
@@ -14,6 +14,7 @@ import { ServerResponse } from "./response";
 import { duplexFromNative } from "./upgrade";
 import {
     ServerHandle,
+    observeServer,
     IncomingMessageHandle,
     ServerResponseHandle,
     createServerNative,
@@ -46,9 +47,11 @@ import {
 
 export class Server {
     private readonly handle: ServerHandle;
+    private readonly listeners: ListenerHold;
 
     constructor(handle: owned<ServerHandle>) {
         this.handle = move(handle);
+        this.listeners = new ListenerHold(this.handle.holdListeners());
         guardServer(this.handle.native());
     }
 
@@ -195,7 +198,7 @@ function serverRequestSink(server: NodeServer, handler: owned<(request: owned<In
         const failureResponse = rawResponse;
         try {
             const task = callback(move(request), move(response));
-            observeTask(move(task), move((error: Error) => reportServerRequestFailure(server, failureRequest, failureResponse, error)));
+            observeServer(server, move(task), move((error: Error) => reportServerRequestFailure(server, failureRequest, failureResponse, error)));
         } catch (error) {
             reportServerRequestFailure(server, rawRequest, rawResponse, error);
         }
@@ -210,7 +213,7 @@ function serverUpgradeSink(server: NodeServer, handler: owned<(request: owned<In
         const failureSocket = rawSocket;
         try {
             const task = callback(move(request), move(socket), move(head));
-            observeTask(move(task), move((error: Error) => reportServerSocketFailure(server, failureSocket, error)));
+            observeServer(server, move(task), move((error: Error) => reportServerSocketFailure(server, failureSocket, error)));
         } catch (error) {
             reportServerSocketFailure(server, rawSocket, error);
         }

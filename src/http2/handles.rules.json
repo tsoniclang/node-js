@@ -1,4 +1,5 @@
 {
+    "ServerHandle.holdListeners": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "ServerPlatform": {"category": "handle", "identity": true},
     "SessionPlatform": {"category": "handle", "identity": true},
     "StreamPlatform": {"category": "handle", "identity": true},

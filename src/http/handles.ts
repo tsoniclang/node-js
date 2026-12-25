@@ -1,3 +1,4 @@
+import type { ListenerGroup } from "../events/transport";
 import type {
     Server as NodeServer,
     IncomingMessage as NodeIncomingMessage,
@@ -32,6 +33,7 @@ export type HttpServerFields = {
 };
 
 export declare class ServerHandle implements ImplicitlyCopyable {
+    holdListeners(): ListenerGroup;
     constructor(server: NodeServer);
     native(): NodeServer;
     markListening(): void;
@@ -76,6 +78,8 @@ export class ClientRequestHandle implements ImplicitlyCopyable {
     native(): NodeClientRequest { return this.request; }
 }
 
+export declare function observeRequest(source: NodeClientRequest, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
+export declare function observeServer(source: NodeServer, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 export declare function globalAgentInstance(): Agent;
 export declare function methodsNative(): string[];
 export declare function statusCodesNative(): HttpStatusCodeEntry[];

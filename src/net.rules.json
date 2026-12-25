@@ -1,4 +1,6 @@
 {
+    "observeSocket": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, { "keeps": true, "calls": ["later"], "accepts": "native" }] },
+    "observeServer": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, { "keeps": true, "calls": ["later"], "accepts": "native" }] },
     "createServerNode": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}] },
     "connectNode": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}] },
     "connectPathNode": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },

@@ -27,6 +27,8 @@ export declare class SecureContext implements ImplicitlyCopyable {
     constructor(handle: owned<SecureContextHandle>);
 }
 
+declare function observeSocket(source: NodeTLSSocket, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
+declare function observeServer(source: NodeServer, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 declare function createServerNode(
     key: string | null, cert: string | null, pfx: string | uint8[] | null,
     ca: string | null, passphrase: string | null, requestCert: boolean | null,
@@ -98,16 +100,18 @@ declare function onSocketTimeout(socket: NodeTLSSocket, sink: owned<() => void>)
 declare function onSocketDrain(socket: NodeTLSSocket, sink: owned<() => void>): origins<() => void, sink>;
 declare function onSocketError(socket: NodeTLSSocket, sink: owned<(error: Error) => void>): origins<() => void, sink>;
 declare function onSocketClose(socket: NodeTLSSocket, sink: owned<(hadError: boolean) => void>): origins<() => void, sink>;
-import { observeTask } from "./events/transport";
+import { ListenerHold } from "./events/transport";
 declare function emitServerError(server: NodeServer, error: Error): void;
 declare function emitSocketError(socket: NodeTLSSocket, error: Error): void;
 declare function destroySocket(socket: NodeTLSSocket): void;
 
 export class Server {
     private readonly handle: ServerHandle;
+    private readonly listeners: ListenerHold;
 
     constructor(handle: owned<ServerHandle>) {
         this.handle = move(handle);
+        this.listeners = new ListenerHold(this.handle.holdListeners());
         const native = this.handle.native();
         guardServer(native);
         guardSecureConnections(native);
@@ -441,7 +445,7 @@ function secureConnectionSink(
         const failureSocket = raw;
         try {
             const task = callback(move(accepted));
-            observeTask(
+            observeServer(failureServer,
                 move(task),
                 move((error: Error) => reportServerFailure(failureServer, failureSocket, error))
             );
@@ -461,7 +465,7 @@ function tlsTaskSink(
         const failureSocket = captured;
         try {
             const task = callback();
-            observeTask(
+            observeSocket(failureSocket,
                 move(task),
                 move((error: Error) => reportSocketFailure(failureSocket, error))
             );

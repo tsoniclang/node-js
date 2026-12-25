@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { EventEmitter, once } from "node:events";
 import { readFileSync } from "node:fs";
 import { setImmediate as turn } from "node:timers/promises";
-import { observeTask, subscribe } from "../../src/events/transport.mjs";
+import { holdListeners, observeSource, observeTask, subscribe, subscribeFailure } from "../../src/events/transport.mjs";
 import { clearImmediateNative, clearTimeoutNative, setImmediateNative, setTimeoutNative } from "../../src/timers.mjs";
 
 // globals-js d0ab7b26c0e638e4f28696019a0bc42532bb388c src/subscriptions/kept.mjs
@@ -74,4 +74,42 @@ for (const release of [false, true]) {
     const [error] = await failed;
     assert.equal(error.message, release ? "release" : "invocation");
     assert.deepEqual(events, called);
+}
+
+for (const reusable of [false, true]) {
+    const target = new EventEmitter();
+    const first = reusable && holdListeners(target);
+    const last = reusable && holdListeners(target);
+    const closed = capture();
+    const failed = capture();
+    subscribe(target, "close", closed.listener);
+    subscribeFailure(target, failed.listener);
+    const jobs = [Promise.withResolvers(), Promise.withResolvers()];
+    for (const job of jobs) observeSource(target, job.promise, error => target.emit("error", error));
+    target.emit("close");
+    if (reusable) {
+        first.end();
+        assert.deepEqual(closed.events, ["enter", "return"]);
+        target.emit("close");
+        last.end();
+        assert.deepEqual(closed.events, ["enter", "return", ...called]);
+    } else assert.deepEqual(closed.events, called);
+    jobs[0].reject(new Error("early"));
+    await turn();
+    assert.deepEqual(failed.events, ["enter", "return"]);
+    jobs[1].reject(new Error("late"));
+    await turn();
+    assert.deepEqual(failed.events, ["enter", "return", ...called]);
+    assert.deepEqual(target.eventNames(), []);
+}
+
+{
+    const target = new EventEmitter();
+    const failure = once(process, "uncaughtException");
+    subscribeFailure(target, () => { throw new Error("listener"); });
+    observeSource(target, Promise.reject(new Error("handler")), error => target.emit("error", error));
+    target.emit("close");
+    const [error] = await failure;
+    assert.equal(error.message, "listener");
+    assert.deepEqual(target.eventNames(), []);
 }

@@ -1,3 +1,5 @@
+import { subscribeFailure } from "./events/transport.mjs";
+export { observeSource as observeServer } from "./events/transport.mjs";
 import {
     createServer as nodeCreateServer,
     createSecureServer as nodeCreateSecureServer,
@@ -116,7 +118,7 @@ export function guardSecureServer(server) {
 export function onSession(server, sink) { return subscribe(server, "session", sink); }
 export function onServerStream(server, sink) { return subscribe(server, "stream", sink, (call, stream, headers) => call(stream, headersToArrays(headers))); }
 export function onServerSessionError(server, sink) { return subscribe(server, "sessionError", sink, (call, error) => call(coded(error))); }
-export function onServerError(server, sink) { return subscribe(server, "error", sink, (call, error) => call(coded(error))); }
+export function onServerError(server, sink) { return subscribeFailure(server, sink); }
 export function onServerTimeout(server, sink) { return subscribe(server, "timeout", sink); }
 export function onServerListening(server, sink) { return subscribe(server, "listening", sink); }
 export function onServerClose(server, sink) { return subscribe(server, "close", sink); }

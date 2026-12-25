@@ -1,3 +1,5 @@
+export { observeSource as observeSocket } from "./events/transport.mjs";
+export { observeSource as observeServer } from "./events/transport.mjs";
 import {
     createServer as nodeCreateServer,
     connect as nodeConnect,

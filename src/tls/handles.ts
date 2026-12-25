@@ -1,3 +1,4 @@
+import type { ListenerGroup } from "../events/transport";
 import type {
     Server as NodeServer,
     TLSSocket as NodeTLSSocket
@@ -7,6 +8,7 @@ export declare class SecureContextHandle implements ImplicitlyCopyable {
 }
 
 export declare class ServerHandle implements ImplicitlyCopyable {
+    holdListeners(): ListenerGroup;
     constructor(server: NodeServer);
     native(): NodeServer;
     markListening(): void;

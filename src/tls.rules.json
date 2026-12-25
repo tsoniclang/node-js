@@ -1,4 +1,6 @@
 {
+    "observeSocket": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, { "keeps": true, "calls": ["later"], "accepts": "native" }] },
+    "observeServer": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, { "keeps": true, "calls": ["later"], "accepts": "native" }] },
     "SecureContext": { "category": "handle", "identity": true },
     "SecureContext.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "keeps": false }] },
     "createServerNode": {

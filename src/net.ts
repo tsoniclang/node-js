@@ -1,4 +1,4 @@
-import { observeTask } from "./events/transport";
+import { ListenerHold } from "./events/transport";
 import {
     getDefaultAutoSelectFamily as nodeGetDefaultAutoSelectFamily,
     setDefaultAutoSelectFamily as nodeSetDefaultAutoSelectFamily,
@@ -21,6 +21,8 @@ export { AddressInfo, SocketAddress, ConnectOptions, ServerOptions } from "./net
 export { BlockList } from "./net/blocklist";
 export { isIP, isIPv4, isIPv6 } from "./net/ip";
 
+declare function observeSocket(source: NodeSocket, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
+declare function observeServer(source: NodeServer, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 declare function createServerNode(allowHalfOpen: boolean | null, pauseOnConnect: boolean | null, keepAlive: boolean | null, keepAliveInitialDelay: uint32 | null): NodeServer;
 declare function connectNode(host: string, port: uint32, localAddress: string | null, localPort: uint32 | null, family: int32 | null, autoSelectFamily: boolean | null, autoSelectFamilyAttemptTimeout: uint32 | null): NodeSocket;
 declare function connectPathNode(path: string): NodeSocket;
@@ -62,9 +64,11 @@ declare function resetSocket(socket: NodeSocket): void;
 
 export class Server {
     private readonly handle: ServerHandle;
+    private readonly listeners: ListenerHold;
 
     constructor(handle: owned<ServerHandle>) {
         this.handle = move(handle);
+        this.listeners = new ListenerHold(this.handle.holdListeners());
         const native = this.handle.native();
         guardServer(native);
         guardConnections(native);
@@ -169,10 +173,12 @@ export class Server {
 
 export class Socket implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
     private readonly handle: SocketHandle;
+    private readonly listeners: ListenerHold;
     private readonly reader: StreamReader;
 
     constructor(handle: owned<SocketHandle>) {
         this.handle = move(handle);
+        this.listeners = new ListenerHold(this.handle.holdListeners());
         this.reader = new StreamReader(adoptNative(socketStream(this.handle.native()), false));
     }
 
@@ -382,7 +388,7 @@ function connectionSink(
         const failureSocket = raw;
         try {
             const task = callback(move(accepted));
-            observeTask(move(task), move((error: Error) => reportServerFailure(failureServer, failureSocket, error)));
+            observeServer(failureServer, move(task), move((error: Error) => reportServerFailure(failureServer, failureSocket, error)));
         } catch (error) {
             reportServerFailure(capturedServer, raw, error);
         }
@@ -396,7 +402,7 @@ function taskSink(native: NodeSocket, handler: owned<() => Task<void>>): origins
         const failureSocket = captured;
         try {
             const task = callback();
-            observeTask(move(task), move((error: Error) => reportSocketFailure(failureSocket, error)));
+            observeSocket(failureSocket, move(task), move((error: Error) => reportSocketFailure(failureSocket, error)));
         } catch (error) {
             reportSocketFailure(captured, error);
         }

@@ -1,3 +1,4 @@
+import { subscribeFailure } from "../events/transport.mjs";
 import { coded, headersToArrays, subscribe } from "./base-native.mjs";
 
 export function onRequest(server, sink) {
@@ -25,7 +26,7 @@ export function onClientError(server, sink) {
 }
 
 export function onServerError(server, sink) {
-    return subscribe(server, "error", sink, (call, error) => call(coded(error)));
+    return subscribeFailure(server, sink);
 }
 
 export function onListening(server, sink) {
@@ -92,11 +93,20 @@ export function onRequestTimeout(request, sink) {
 }
 
 export function onRequestAbort(request, sink) {
-    return subscribe(request, "abort", sink);
+    // An abort may already be queued when close arrives.
+    const detach = subscribe(request, "abort", sink, undefined, "abort");
+    function closed() {
+        if (!request.aborted) detach();
+    }
+    request.once("close", closed);
+    return () => {
+        request.removeListener("close", closed);
+        detach();
+    };
 }
 
 export function onRequestError(request, sink) {
-    return subscribe(request, "error", sink, (call, error) => call(coded(error)));
+    return subscribeFailure(request, sink);
 }
 
 export function onRequestClose(request, sink) {

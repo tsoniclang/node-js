@@ -1,3 +1,4 @@
+import { holdListeners } from "../events/transport.mjs";
 import { StringDecoder } from "string_decoder";
 
 export class ServerHandle {
@@ -7,6 +8,10 @@ export class ServerHandle {
 
     constructor(server) {
         this.#server = server;
+    }
+
+    holdListeners() {
+        return holdListeners(this.#server);
     }
 
     native() {
@@ -38,6 +43,10 @@ export class SocketHandle {
     constructor(socket) {
         this.#socket = socket;
         this.#decoder = new StringDecoder("utf8");
+    }
+
+    holdListeners() {
+        return holdListeners(this.#socket);
     }
 
     native() {
