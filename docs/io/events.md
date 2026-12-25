@@ -82,7 +82,8 @@ and `sequence.ts`.
 - emit propagates the thrown error and later listeners do not run.
 - a listener closed during the current emit still runs in that call and not in the next.
 - removeAllListeners with a name and with `null`; listenerCount and eventNames.
-- set/get max, zero unlimited, default value and warning count.
+- set/get max, zero unlimited, default value and warning count. The error
+  event checks both the installed warning listener and the platform warning type.
 - `emitError` with no listener throws the same error; with listener returns true.
 - `await once(emitter, "ready")`; dropping an awaited task removes the temporary listener.
 - `for await` over payloads, early break removes listener, queued payloads keep their order.
@@ -134,7 +135,7 @@ the event list, success condition and error selection.
 ### Files of events
 
 - `contract/cases/events/dispatch.out`, `contract/cases/events/dispatch.ts`
-- `contract/cases/events/errors.out`, `contract/cases/events/errors.ts`
+- `contract/cases/events/errors.out`, `contract/cases/events/errors.ts`, `contract/cases/events/errors.warnings`
 - `contract/cases/events/nested.out`, `contract/cases/events/nested.ts`
 - `contract/cases/events/once-task.out`, `contract/cases/events/once-task.ts`
 - `contract/cases/events/order.out`, `contract/cases/events/order.ts`, `contract/cases/events/order.warnings`
