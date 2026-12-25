@@ -195,6 +195,13 @@ export function validateHeaderName(name: string): void;
 export function validateHeaderValue(name: string, value: string): void;
 ```
 
+The ASCII token rule in `src/network/token.ts` comes from
+[the shared transport](https://github.com/tsoniclang/globals-mojo/blob/main/docs/network/http.md).
+`test/platform/http.mjs` checks the bytes of this private file.
+The public header container checks names with this rule and allows
+a leading colon only for a pseudo-header. HTTP/1 checks the full name
+before writing any field. Keep the platform-specific error codes.
+
 Imports used in signatures, not owned here: `EventSubscription` from `node:events`, `Duplex` from `node:stream`, `AddressInfo` from `node:net`.
 
 ## behavior
@@ -427,3 +434,4 @@ original handle. Both refer to the same pool.
 - `src/http/state.ts`
 - `src/http/stream-native.mjs`
 - `src/http/upgrade.ts`
+- `src/network/token.ts`

@@ -73,7 +73,7 @@ The test column names installed clients, grouped by module.
 | network | net | Socket addresses, TCP and local sockets | events, stream | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |
 | network | dgram | Datagram sockets and multicast | buffer, events, net | `src`, `src/dgram` | `src/dgram.ts` | `docs/net/dgram.md` | `contract/cases/dgram` |
 | network | tls | Secure socket and handshake options | events, net, stream | `src`, `src/tls` | `src/tls.ts` | `docs/net/tls.md` | `contract/cases/tls` |
-| network | http | HTTP requests, responses and servers | events, net, stream, string_decoder | `src`, `src/http` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
+| network | http | HTTP requests, responses and servers | events, net, stream, string_decoder | `src`, `src/http`, `src/network` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
 | network | http2 | HTTP/2 sessions and streams | events, http, net, stream, string_decoder, tls | `src`, `src/http2` | `src/http2.ts` | `docs/net/http2.md` | `contract/cases/http2` |
 | network | https | HTTP requests and servers over TLS | events, http, net, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
 | tests | contract | Package structure, signatures and checked client uses | — | `test/contract` | — | `docs/design.md` | `test/contract` |
@@ -255,7 +255,8 @@ installed clients. They supply no credit for a public declaration.
 - `test/platform/network.mjs` checks pending socket connects, sends, shutdown,
   datagram waits and TLS and HTTP/2 handshakes.
 - `test/platform/http.mjs` checks timeout, abort and close delivery on
-  HTTP servers, messages, responses and requests.
+  HTTP servers, messages, responses and requests. It verifies the pinned
+  [HTTP token rule](net/http.md).
 - `test/platform/streams.mjs` checks pending writes and ends, cancellation of
   a file open, watcher cleanup, transport error selection and refusal of an unknown codec.
 - `test/platform/process.mjs` checks standard stream events, process
@@ -416,6 +417,7 @@ No host import, native declaration or host-only field belongs there.
 | Source | Contents |
 | --- | --- |
 | src/events.ts, src/events/wake.ts | Event dispatch, subscriptions and wait ownership |
+| src/http/headers.ts, src/http/options.ts, src/https/options.ts | Public header values and request and server settings |
 | src/fs/stats.ts | Stats, StatFs and Dirent |
 | src/fs/options.ts | File, directory, stream and watch options |
 | src/os/values.ts | CPU, network, user and constant snapshots |
