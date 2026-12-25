@@ -239,7 +239,11 @@ The installed cases under `contract/cases/net/` exercise the following paths.
   successful reuse of the session and connection refusal.
 - `http2-trailers.ts` checks premature trailers, ordered writes across the
   flow-control window and a final trailer.
-
+- `http2-secure-sessions.ts` checks the server notification before the
+  first settings message, a client listener registered after those settings,
+  two ping acknowledgements, graceful GOAWAY and session and server close.
+  Run these over a clear connection and over TLS with the fixture certificate.
+  Also end a separate session with destroy after a ping.
 - `http2-request-trailers.ts` sends a request trailer from the client
   and checks the server's copy, stream identities, text and byte writes,
   completion and close delivery.
