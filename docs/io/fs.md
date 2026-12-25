@@ -2,7 +2,10 @@
 
 ## node:fs
 
-Except for mkdir with options, existing exports unchanged from `docs/scope.md`, exact names: `MakeDirectoryOptions`, `RmOptions`, `Stats`, `appendFileSync(path, data: string)`, `copyFileSync`, `existsSync`, `lstatSync`, `mkdirSync(path)`, `mkdirSync(path, options)`, `mkdtempSync`, `readFileSync(path)`, `readFileSync(path, encoding)`, `readdirSync(path)`, `realpathSync`, `renameSync`, `rmSync(path)`, `rmSync(path, options)`, `statSync`, `symlinkSync`, `unlinkSync`, `writeFileSync(path, data: string)`, `writeFileSync(path, data: Slice<uint8>)`. Their existing types, error contract and option classes do not change. New declarations in this module:
+[The checked scope](../scope/io.md#nodefs) lists every export and overload,
+including text and byte I/O, `Stats`, directory creation and removal
+options, and the path operations. The declarations below give the
+directory, file handle, watch and stream contracts.
 
 ```ts
 export class Dirent {
@@ -168,7 +171,7 @@ export function watch(path: string, options: WatchOptions, listener: owned<(even
 ```
 
 Dirent snapshots the entry. Directory order is unspecified. Use readdirEntries
-for typed entries. The existing readdir returns names. A missing path returns
+for typed entries. `readdir` returns names. A missing path returns
 null only for stat and lstat with throwIfNoEntry set false. File sizes are
 int64. A handle owns the descriptor. A null position uses the current cursor.
 An explicit nonnegative position leaves the cursor unchanged. A read returns
@@ -185,9 +188,9 @@ and glob iterators close on failure, exhaustion or early exit. Cover all
 these cases, an empty directory, short I/O and a nonzero slice offset.
 
 
-`createReadStream` and `createWriteStream` return the shared `node:stream` `Readable` and `Writable` classes, not a platform fs stream class, through the internal stream factory in `src/internal/stream.ts`; the native fs stream never appears in a public signature. `start`/`end` are inclusive byte offsets (`end` at most file size minus one, otherwise the stream ends at EOF); `flags` is `"r"` for reading and `"w"`, `"a"`, `"r+"`, `"wx"` or `"ax"` for writing; default is `"r"`/`"w"`. `encoding` is `"utf8"` only; other text is `ERR_INVALID_ARG_VALUE` (use `node:string_decoder` on bytes otherwise). Closing the returned stream closes the underlying native file; `close()` on the shared handle destroys it and fails pending tasks with `ERR_STREAM_DESTROYED`. `watch` starts one native watcher; the owned listener runs for every native event with a `WatchEvent` value copy whose `eventType` is `"rename"` or `"change"` and whose `filename` is the changed path relative to the watched path or `null`; listener errors propagate according to the subscription contract. `onChange` returns an `EventSubscription` from `node:events` and removes the listener on `close()`. `FSWatcher.close()` is idempotent and stops watching; `recursive` is supported only where the platform supports it and otherwise fails at `watch` with the native code (`ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`). `onChange` takes an owned listener and is the typed subscription reused from `node:events`; there is no second subscription class. `accessSync(path)` checks existence (`F_OK`); `accessSync(path, mode)` uses the `constants` bits and fails with `ENOENT` or `EACCES` as the platform says. `chmodSync` accepts mode bits 0..4095 (`ERR_OUT_OF_RANGE` outside). `utimesSync` takes seconds since the Unix epoch as `float64`; `NaN` or infinite values fail with `ERR_INVALID_ARG_VALUE`. `appendFileSync(path, Slice<uint8>)` copies the borrowed slice only for the call and appends bytes; the string form is unchanged.
+`createReadStream` and `createWriteStream` return the shared `node:stream` `Readable` and `Writable` classes, not a platform fs stream class, through the internal stream factory in `src/internal/stream.ts`; the native fs stream never appears in a public signature. `start`/`end` are inclusive byte offsets (`end` at most file size minus one, otherwise the stream ends at EOF); `flags` is `"r"` for reading and `"w"`, `"a"`, `"r+"`, `"wx"` or `"ax"` for writing; default is `"r"`/`"w"`. `encoding` is `"utf8"` only; other text is `ERR_INVALID_ARG_VALUE` (use `node:string_decoder` on bytes otherwise). Closing the returned stream closes the underlying native file; `close()` on the shared handle destroys it and fails pending tasks with `ERR_STREAM_DESTROYED`. `watch` starts one native watcher; the owned listener runs for every native event with a `WatchEvent` value copy whose `eventType` is `"rename"` or `"change"` and whose `filename` is the changed path relative to the watched path or `null`; listener errors propagate according to the subscription contract. `onChange` returns an `EventSubscription` from `node:events` and removes the listener on `close()`. `FSWatcher.close()` is idempotent and stops watching; `recursive` is supported only where the platform supports it and otherwise fails at `watch` with the native code (`ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`). `onChange` takes an owned listener and is the typed subscription reused from `node:events`; there is no second subscription class. `accessSync(path)` checks existence (`F_OK`); `accessSync(path, mode)` uses the `constants` bits and fails with `ENOENT` or `EACCES` as the platform says. `chmodSync` accepts mode bits 0..4095 (`ERR_OUT_OF_RANGE` outside). `utimesSync` takes seconds since the Unix epoch as `float64`; `NaN` or infinite values fail with `ERR_INVALID_ARG_VALUE`. `appendFileSync(path, Slice<uint8>)` copies the borrowed slice only for the call and appends bytes; the text overload appends UTF-8.
 
-**Errors.** Synchronous functions throw `Error` with the Node code at the start of the message (`ENOENT`, `EEXIST`, `EACCES`, `EPERM`, `ENOTDIR`, `EISDIR`, `ERR_INVALID_ARG_VALUE`, `ERR_OUT_OF_RANGE`, and platform codes such as `ENOTEMPTY`). Task-returning members and fs/promises functions always deliver errors in the task, including validation errors. `FileHandle.read` with a negative `position` or an unrepresentable position is `ERR_OUT_OF_RANGE` or `ERR_INVALID_ARG_VALUE` in the task. `Dirent.name` is text and never bytes; a name that is not valid UTF-8 is replaced with U+FFFD by Node's string conversion, and a program that must preserve raw names uses `readdirSync` bytes only if the byte-name form is added later (omitted below). `existsSync` is unchanged and is false for broken links and missing paths.
+**Errors.** Synchronous functions throw `Error` with the Node code at the start of the message (`ENOENT`, `EEXIST`, `EACCES`, `EPERM`, `ENOTDIR`, `EISDIR`, `ERR_INVALID_ARG_VALUE`, `ERR_OUT_OF_RANGE`, and platform codes such as `ENOTEMPTY`). Task-returning members and fs/promises functions always deliver errors in the task, including validation errors. `FileHandle.read` with a negative `position` or an unrepresentable position is `ERR_OUT_OF_RANGE` or `ERR_INVALID_ARG_VALUE` in the task. `Dirent.name` is text and never bytes; a name that is not valid UTF-8 is replaced with U+FFFD by Node's string conversion. The public form has no byte-name operation. `existsSync` returns false for broken links, missing paths and paths containing U+0000.
 
 **Native handle representation.** `FileHandle`, `FSWatcher`, and the native objects inside `Readable`/`Writable` are the only native owners. Each holds exactly one private platform object or descriptor; no descriptor number, watcher object, platform stream class or numeric handle token is exported, accepted in a public signature, or stored in a global table. The internal module `src/internal/stream.ts` (listed in `tsonic.json` `internal`) exposes `readableFromNative(native)` and `writableFromNative(native)` to sibling modules only; they are not exported from `node:stream`, and the native types never appear in public signatures. Byte ownership is explicit: sync byte inputs are `Slice<uint8>` borrowed for the call; `write` inputs are `owned<uint8[]>` retained until the write settles; every byte result is an owned `uint8[]`.
 
@@ -199,10 +202,9 @@ Watchers use the platform event registration and one removal closure per additio
 
 Synchronous directory enumeration opens the directory on first use and closes it in a finally block. Async directory enumeration and glob use the platform async iterators with the common target conversion. Returning early closes the iterator. Both glob forms use optional cwd and exclusion fields.
 
-Recursive readdir returns relative names. The mkdir overload with options
-replaces the existing void result and returns the first created path, or
-null when no recursive directory was created. Its task counterpart does the
-same. Code ignoring a result keeps its call syntax. Symlink type is file,
+Recursive readdir returns relative names. The options overloads of
+`mkdirSync` and `mkdir` return the first created path or `null` when no
+recursive directory was created. Symlink type is file,
 dir or junction, validated at the boundary. The host determines support.
 Test recursive names, the first created directory, no change on repeat,
 a nonexistent parent in ordinary mode and each link type.
@@ -228,7 +230,9 @@ src/internal/fs-handles.ts, src/internal/fs-handles.mjs, src/internal/fs-handles
 src/internal/fs-watch-handles.ts, src/internal/fs-watch-handles.rules.json
 ```
 
-**Tests** (`contract/cases/fs/`):
+The installed clients under `contract/cases/fs/` include `filehandle.ts`,
+`filesync.ts`, `fileoptions.ts`, `streams.ts` and `watch.ts`.
+The following names identify required scenarios.
 - `dirent-kinds`: file, directory, link, FIFO and socket entries report exact predicates and string names.
 - `readdir-entries-recursive`: order-independent sorted check of entries in a temporary tree.
 - `open-read-position`: open, write, read at absolute positions, read at current position, EOF empty, close, use-after-close error.
@@ -241,12 +245,14 @@ src/internal/fs-watch-handles.ts, src/internal/fs-watch-handles.rules.json
 - `link-and-readlink`: symlinkSync then readlinkSync; broken link lstat distinguishes link.
 - `append-bytes`: appendFileSync slice appends exact bytes.
 - `stat-options-null`: lstatSync missing with `throwIfNoEntry=false` returns null; `true` throws ENOENT.
-- `error-codes`: ENOENT, EEXIST, ENOTDIR, EISDIR, ERR_OUT_OF_RANGE, ERR_INVALID_ARG_VALUE for each new function.
+- `error-codes`: ENOENT, EEXIST, ENOTDIR, EISDIR, ERR_OUT_OF_RANGE, ERR_INVALID_ARG_VALUE for each applicable operation.
 - `empty-and-largest`: empty file, write zero bytes, read length 0, absolute position and partial read.
 
 ## node:fs/promises
 
-Except for mkdir with options, existing exports unchanged from `docs/scope.md`, exact names: `copyFile`, `mkdir(path)`, `mkdir(path, options)`, `mkdtemp`, `readFile(path)`, `readFile(path, encoding)`, `readdir`, `rename`, `rm(path)`, `rm(path, options)`, `stat`, `unlink`, `writeFile(path, data: string)`, `writeFile(path, data: owned<uint8[]>)`. The option and `Stats` classes are those of `node:fs`. New declarations:
+[The checked scope](../scope/io.md#nodefspromises) includes the task forms
+of copy, directory creation, reads, rename, removal, stat and writes.
+The options and `Stats` come from `node:fs`.
 
 ```ts
 export function cp(from: string, to: string): Task<void>;
@@ -282,12 +288,16 @@ export function watch(path: string): AsyncSequence<WatchEvent>;
 export function watch(path: string, options: WatchOptions): AsyncSequence<WatchEvent>;
 ```
 
-These are the task forms of the same `node:fs` operations, with the same behavior, ownership and error rules; `open` resolves a `FileHandle` that the task owns until the caller closes it, and every validation failure, including unknown flags and out-of-range mode, is inside the returned task. `readdirEntries` is the `Dirent[]` form of `readdir`, matching `readdirEntriesSync`. `watch` is the promise-module form: it returns an `AsyncSequence<WatchEvent>` produced by a Tsonic async generator in `src/fs/watch.ts` over the native watch iterator; the generator yields each owned `WatchEvent` value copy, closing the sequence closes the watcher, and watcher failure ends the sequence with that error. The backend converts the platform async iterator to a sequence. New option/type classes (`Dirent`, `ReadDirectoryEntriesOptions`, `OpenOptions`, `StatOptions`, `constants`, `WatchEvent`, `WatchOptions`, `StreamOptions`, `WriteStreamOptions`, `FileHandle`, `FSWatcher`) are those of `node:fs` and imported from there; the stream classes are those of `node:stream`. No `Sync` suffix exists here; there are no sync functions in this module. The existing `writeFile` bytes overload remains `owned<uint8[]>` and retains the input until the task settles.
+These are the task forms of the same `node:fs` operations, with the same behavior, ownership and error rules; `open` resolves a `FileHandle` that the task owns until the caller closes it, and every validation failure, including unknown flags and out-of-range mode, is inside the returned task. `readdirEntries` is the `Dirent[]` form of `readdir`, matching `readdirEntriesSync`. `watch` is the promise-module form: it returns an `AsyncSequence<WatchEvent>` produced by a Tsonic async generator in `src/fs/watch.ts` over the native watch iterator; the generator yields each owned `WatchEvent` value copy, closing the sequence closes the watcher, and watcher failure ends the sequence with that error. The backend converts the platform async iterator to a sequence. Shared classes (`Dirent`, `ReadDirectoryEntriesOptions`, `OpenOptions`, `StatOptions`, `constants`, `WatchEvent`, `WatchOptions`, `StreamOptions`, `WriteStreamOptions`, `FileHandle`, `FSWatcher`) are those of `node:fs` and imported from there; the stream classes are those of `node:stream`. No `Sync` suffix exists here; there are no sync functions in this module. The `writeFile` bytes overload takes `owned<uint8[]>` and retains the input until the task settles.
 
 **Omissions.** Numeric descriptors expose process-private host identities. The public handle keeps them private. A callback version of each task would duplicate its completion channel.
 
-**Tests** (`contract/cases/fs-promises/`): reuse the `fs` cases in task form: `promises-open-read-write`, `promises-lstat-null`, `promises-readdir-entries`, `promises-access-chmod-utimes`, `promises-append-bytes`, `promises-watch-events` (async sequence and early close), `promises-error-in-task` (validation errors never thrown at call), `promises-task-keeps-bytes`. Every changed/new signature has a case and every named error code has a case, aligned with the product paths.
-
+The installed clients under `contract/cases/fs-promises/` are `bytes.ts`,
+`directories.ts`, `folders.ts`, `missing.ts`, `text.ts` and `watch.ts`.
+The task tests must cover open, read, write, nullable lstat, typed directory
+entries, access, chmod, utimes, byte append, watch events and early close.
+Check that validation fails at `await` and writes keep the bytes through
+completion. Each signature and named error code requires a case.
 
 ### Construction boundary
 

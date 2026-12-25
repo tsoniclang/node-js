@@ -128,4 +128,11 @@ The constructor records URLHandle and URLSearchParamsHandle belong to the privat
 
 ### Tests
 
-`url-parse-absolute`, `url-parse-relative-base`, `url-parse-invalid`, `url-origin-special`, `url-origin-null`, `url-setters-roundtrip`, `url-sethref-invalid-no-change`, `url-searchparams-live`, `url-searchparams-append-get`, `url-searchparams-delete`, `url-searchparams-getall`, `url-searchparams-has-value`, `url-searchparams-set-sort`, `url-searchparams-size-entries`, `url-searchparams-plus-space`, `url-searchparams-init-string`, `url-searchparams-init-null-empty`, `url-file-url-to-path`, `url-file-url-wrong-scheme`, `url-path-to-file-url`, `url-path-to-file-url-relative`, `url-legacy-parse-query`, `url-legacy-parse-no-query`, `url-legacy-format-roundtrip`, `url-resolve-relative`, `url-to-http-options`, `url-to-json-href`, `url-no-import-side-effect`.
+The installed clients in `contract/cases/url/` are `file.ts`, `legacy.ts`,
+`params.ts`, `platform.ts` and `whatwg.ts`. Test absolute, relative and
+invalid inputs, origins, setters and preservation after an invalid href.
+Check live parameters, text and null initialization, append, get, getAll,
+delete, value checks, set, sort, size, entries and plus decoding.
+Test file paths in both directions, relative input, a wrong scheme,
+legacy parsing with and without queries, formatting, resolution, HTTP
+options, JSON text and import behavior.

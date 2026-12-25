@@ -129,8 +129,19 @@ export function ifError(error: string | null): void;
 - `assert.deepStrictEqual`/`partialDeepStrictEqual` on arbitrary objects, Maps, Sets, Dates and typed arrays: reflection is omitted; texts and bytes are compared.
 - `assert.match` with RegExp flags or an existing RegExp handle: the form takes pattern text only and builds an unflagged matcher.
 - `assert.strict` default export object, `assert.callback`/`assert.callbackify` promise helpers and `assert.partialDeepStrictEqual`: not part of the named-function module form.
-- `AssertionErrorOptions` and `AssertOptions` from the draft: not public without an error class or validation options; removed as dead types.
+- The form has no public error class or validation options, so neither `AssertionErrorOptions` nor `AssertOptions` has a public consumer.
 
 ### Tests
 
-`assert-ok-true`, `assert-ok-false-error`, `assert-ok-message`, `assert-ok-null-message-generated`, `assert-deep-equal-generated-message`, `assert-equal-text`, `assert-equal-bytes`, `assert-equal-bytes-first-diff`, `assert-not-equal-text`, `assert-strict-equal`, `assert-strict-equal-numbers`, `assert-deep-strict-equal-text`, `assert-deep-strict-equal-bytes`, `assert-not-deep-strict-equal`, `assert-match-basic`, `assert-match-invalid-pattern`, `assert-does-not-match`, `assert-throws-throws`, `assert-throws-no-throw-fails`, `assert-throws-code`, `assert-throws-code-mismatch`, `assert-does-not-throw`, `assert-does-not-throw-fails`, `assert-rejects-resolves`, `assert-rejects-rejects-fails`, `assert-rejects-sync-throw`, `assert-rejects-code`, `assert-does-not-reject`, `assert-fail-never`, `assert-if-error-null`, `assert-if-error-text`, `assert-error-text-starts-code`, `assert-strict-equal-is-strict`, `assert-strict-deep-equal`, `assert-strict-rejects`, `assert-strict-equal-bytes`, `assert-no-import-side-effect`.
+The installed clients are `contract/cases/assert/overloads.ts` and
+`contract/cases/assert/rejections.ts`. Required checks include the following.
+
+- Exercise true and false assertions, supplied, empty and null messages,
+  generated text, the error code prefix, `fail` and both `ifError` paths.
+- Compare equal and unequal texts, numbers and byte sequences. Check the
+  first differing byte, deep comparisons, negation and the strict aliases.
+- Match, fail to match and reject malformed patterns.
+- Check normal return and failure for `throws`, `doesNotThrow`, `rejects`
+  and `doesNotReject`. Include synchronous callback failure in a task,
+  matching and mismatched error codes and strict rejection checks.
+- Check that importing either module leaves the program unchanged.
