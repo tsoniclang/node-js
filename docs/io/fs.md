@@ -337,7 +337,9 @@ pending and subsequent reads then report completion.
 The final close of a live private descriptor supplies a valid descriptor
 number and callback. Node reports I/O failure through that callback.
 Native checks cover operating system errors after a descriptor has gone
-away and rejected operations on a closed handle.
+away and rejected operations on a closed handle. Force a synchronous
+position error on the native read boundary. The failed operation must
+leave the descriptor usable and permit its final close.
 
 ### Files of fs
 

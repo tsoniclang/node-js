@@ -358,7 +358,10 @@ A Node request reports a response before close or a failure without a
 response. On early exit from the byte sequence an incomplete response
 is aborted. Check the first byte and the aborted state. The native
 write test also checks a strict content length mismatch and a close
-after the bytes have drained.
+after the bytes have drained. Node 26.13.1 sets writableFinished, calls
+the end callback and only then emits finish. The callback removes the
+close listener. A close reaching that listener before completion is
+therefore an error.
 
 ### Files of http
 
