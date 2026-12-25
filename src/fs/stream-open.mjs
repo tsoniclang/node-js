@@ -15,10 +15,10 @@ function open(create, path, options) {
     }
 }
 
-export function openReadStream(path, options) {
+export function readStream(path, options) {
     return open(createReadStream, path, options);
 }
 
-export function openWriteStream(path, options) {
+export function writeStream(path, options) {
     return open(createWriteStream, path, options);
 }

@@ -3,6 +3,34 @@ import { readFile } from "node:fs/promises";
 import { text } from "node:stream/consumers";
 import { stdout } from "node:process";
 
+async function openFailure(): Task<void> {
+    let options = new WriteStreamOptions();
+    options.autoClose = false;
+    const failed = createWriteStream("no-parent/data", options);
+    const waiting = failed.write("before open");
+    try { await move(waiting); throw new Error("write to missing parent"); }
+    catch (error) { if (!error.message.startsWith("ENOENT")) throw move(error); }
+    try { await failed.finished(); throw new Error("lost open failure"); }
+    catch (error) { if (!error.message.startsWith("ENOENT")) throw move(error); }
+    failed.close();
+    failed.close();
+    if (!failed.isClosed()) throw new Error("manual close");
+
+    const opening = createReadStream("data.txt");
+    const item = opening.read();
+    opening.close();
+    try { await move(item); throw new Error("read after early close"); }
+    catch (error) { if (!error.message.startsWith("ERR_STREAM_PREMATURE_CLOSE:")) throw move(error); }
+
+    let input = new StreamOptions();
+    input.autoClose = false;
+    const bad = createReadStream("absent", input);
+    try { await bad.read(); throw new Error("missing file"); }
+    catch (error) { if (!error.message.startsWith("ENOENT")) throw move(error); }
+    bad.close();
+    if (!bad.isClosed()) throw new Error("failed read close");
+}
+
 export async function main(): Task<void> {
     writeFileSync("data.txt", "abcdef");
     if (readFileSync("data.txt", "ASCII") !== "abcdef") throw new Error("ascii");
@@ -68,5 +96,6 @@ export async function main(): Task<void> {
     } catch (error) {
         if (!error.message.startsWith("ENOENT")) throw move(error);
     }
+    await openFailure();
     stdout().write("stream ranges\n");
 }
