@@ -64,6 +64,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
             run.mjs                 builds and runs the cases, and compares their output
             scope.mjs               compares docs/scope.md with the exports in src
             paths.mjs               generates clients and direct Node path comparisons
+            os.mjs                  compares installed values with live Node controls
 
 - A file in `src` is a module of Node, or it is in `internal` of `tsonic.json`, so that no program can import it.
 - A type belongs to the module where Node declares it. Another module imports it from there with `./`.
@@ -189,6 +190,8 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 7. The cases for paths expect a system with `/`. `test/paths.mjs` supplies two generated clients, `path/many.ts` and `path/windows.ts`. Use Node's POSIX and Windows path operations on the same inputs in the client's working directory. Keep these cases in the full inventory for every target.
 8. `test/scope.mjs` follows named exports in each provider and compares its public modules and signatures in both directions with the same checked `scope.md` and linked pages. Check each overload, constructors, field order, access, ownership, origins and abilities under LINK08. Reject duplicate entries and helpers exposed as public modules. Native checks verify thread, retention, failure and cleanup rules. Only documented F5 omissions qualify as platform limits.
 
+9. `test/os.mjs` supplies `os/platform.ts`. Compare the full sets of names and values for signals, errno and priorities. Compare total memory exactly. Use tolerances for free memory, uptime and load averages.
+
 ### Installed clients
 
 `test/run.mjs` owns the client list, sources, fixtures, controls and
@@ -207,7 +210,7 @@ cannot pass a case expecting a particular exit code. Every target uses the
 same output, error, exit and cleanup checks.
 
 During implementation a provider keeps `test/pending.json`, an array of
-pairs of exact client path and missing module. Validate names against the
+pairs of exact client path and missing dependency. The dependency names its missing module and expected unresolved operations. Only the listed client diagnostics count as a pending result. Validate names against the
 whole inventory, including generated clients, even on a focused run.
 Duplicates, unknown paths and empty reasons fail. Attempt each selected
 client, including the listed ones. A listed success or an unlisted failure
