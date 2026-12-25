@@ -89,7 +89,34 @@ function checkFail(): void {
     expectThrow((): void => { fail("fail detail"); }, "ERR_ASSERTION: fail detail", "fail(message)");
 }
 
+function checkDiagnostics(): void {
+    const byteMessage = "ERR_ASSERTION: Expected values to be strictly equal:\n\nbytes differ at index 1";
+    expectThrow((): void => {
+        let left: uint8[] = [5];
+        let right: uint8[] = [5, 1];
+        deepStrictEqual(left, right);
+    }, byteMessage, "bytes short");
+    expectThrow((): void => {
+        let left: uint8[] = [5, 9];
+        let right: uint8[] = [5, 1];
+        deepStrictEqual(left, right);
+    }, byteMessage, "bytes differ");
+    expectThrow((): void => {
+        strictEqual(14, 18);
+    }, "ERR_ASSERTION: Expected values to be strictly equal:\n\n14 !== 18", "strictEqual");
+    expectThrow((): void => {
+        throwsCode(noop, "E");
+    }, "ERR_ASSERTION: Missing expected exception.", "throwsCode");
+    expectThrow((): void => {
+        match("a", "[");
+    }, "ERR_INVALID_ARG_VALUE: The pattern must be a valid regular expression", "match invalid pattern");
+    expectThrow((): void => {
+        strictEqual("a'\\\n\r\t😺", "b");
+    }, "ERR_ASSERTION: Expected values to be strictly equal:\n\n'a\\'\\\\\\n\\r\\t😺' !== 'b'", "escaped text");
+}
+
 export function main(): void {
+    checkDiagnostics();
     checkBasic();
     checkEquality();
     checkBytes();

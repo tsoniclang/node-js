@@ -1,6 +1,43 @@
 import { Buffer, transcode, isAscii, isUtf8, maxLength, stringMaxLength } from "node:buffer";
 import { stdout } from "node:process";
+
+function expectTranscodeError(input: Slice<uint8>, from: string, to: string, prefix: string): void {
+    let failed = false;
+    try {
+        transcode(input, from, to);
+    } catch (error) {
+        failed = true;
+        if (!error.message.startsWith(prefix)) throw move(error);
+    }
+    if (!failed) throw new Error("expected transcode failure");
+}
+
+function checkOrderAndConversion(): void {
+    const a = Buffer.from("A", "utf8");
+    const ab = Buffer.from("AB", "utf8");
+    const b = Buffer.from("B", "utf8");
+    if (Buffer.compare(a, ab) !== -1) throw new Error("A vs AB");
+    if (Buffer.compare(ab, a) !== 1) throw new Error("AB vs A");
+    if (Buffer.compare(a, b) !== -1) throw new Error("A vs B");
+    if (Buffer.compare(b, a) !== 1) throw new Error("B vs A");
+
+    const latin = Buffer.from("ÿ", "latin1");
+    const binary = Buffer.from("ÿ", "binary");
+    if (latin.count !== 1 || latin[0] !== 255) throw new Error("latin1");
+    if (binary.count !== 1 || binary[0] !== 255) throw new Error("binary");
+
+    const invalidU16: uint8[] = [255];
+    expectTranscodeError(invalidU16, "utf16le", "utf8", "U_INVALID_CHAR_FOUND:");
+    const invalidUtf8: uint8[] = [128];
+    expectTranscodeError(invalidUtf8, "utf8", "utf16le", "U_INVALID_CHAR_FOUND:");
+
+    expectTranscodeError(a, "hex", "utf8", "ERR_INVALID_ARG_VALUE:");
+    expectTranscodeError(a, "utf8", "base64", "ERR_INVALID_ARG_VALUE:");
+    expectTranscodeError(a, "base64url", "ascii", "ERR_INVALID_ARG_VALUE:");
+}
+
 export function main(): void {
+    checkOrderAndConversion();
     let input: uint8[] = [0xff, 65, 66, 0xff];
     const copyBytes = Buffer.from(input.slice(1, 3));
     input[1] = 90;
