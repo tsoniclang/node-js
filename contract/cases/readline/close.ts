@@ -18,6 +18,7 @@ export async function main(): Task<void> {
     const output = new PassThrough();
     const iface = createReadline(move(input), move(output));
     let lines = iface.lines();
+    iface.question("late", (answer: string): void => { throw new Error("answer after close"); });
     iface.close();
     if (!iface.isClosed()) throw new Error("closed state");
     let cancelled = false;
@@ -33,6 +34,20 @@ export async function main(): Task<void> {
     if (!cancelled) throw new Error("lines cancellation");
     writer.close();
     iface.close();
+    const eofInput = new PassThrough();
+    const finishInput = copy(eofInput);
+    const eofOutput = new PassThrough();
+    const eof = createPromised(move(eofInput), move(eofOutput));
+    const unanswered = eof.question("?");
+    await finishInput.end();
+    try {
+        await move(unanswered);
+        throw new Error("question answered at EOF");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_USE_AFTER_CLOSE:")) throw move(error);
+    }
+    eof.close();
+    finishInput.close();
     stdout().write("lines closed\n");
 
     const closedInput = new PassThrough();
@@ -41,6 +56,7 @@ export async function main(): Task<void> {
     const closedOutputHandle = copy(closedOutput);
     const closed = createReadline(move(closedInput), move(closedOutput));
     closed.close();
+    closed.prompt();
     try {
         closed.question("never? ", (answer: string): void => {
             stdout().write("unexpected " + answer + "\n");

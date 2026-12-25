@@ -2,8 +2,15 @@ import { EventSubscription } from "../events";
 import {
     onInputError,
     onOutputDrain,
-    onOutputError
+    onOutputError,
+    signalSupported
 } from "./native";
+
+export function validateSignal(signal: string, child: boolean): void {
+    if (!signalSupported(signal, child)) {
+        throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
+    }
+}
 
 export function subscribeOutputError(
     isError: boolean,

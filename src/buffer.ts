@@ -26,7 +26,7 @@ export class Buffer {
     }
 
     static byteLength(text: string, encoding: string): uint32 {
-        return byteLengthText(text, normalizeEncoding(encoding));
+        return byteLengthText(text, encoding);
     }
 
     static compare(a: Slice<uint8>, b: Slice<uint8>): int32 {
@@ -66,7 +66,7 @@ export class Buffer {
     }
 
     static from(text: string, encoding: string): uint8[] {
-        return encodeText(text, normalizeEncoding(encoding));
+        return encodeText(text, encoding.isEmpty ? "utf8" : normalizeEncoding(encoding));
     }
 }
 
@@ -80,13 +80,5 @@ export function maxLength(): uint64 { return maxLengthNative(); }
 export function stringMaxLength(): uint32 { return stringMaxLengthNative(); }
 
 export function transcode(source: Slice<uint8>, from: string, to: string): uint8[] {
-    return transcodeBytes(source, transcodeEncoding(from), transcodeEncoding(to));
-}
-
-function transcodeEncoding(encoding: string): string {
-    const name = normalizeEncoding(encoding);
-    if (name === "hex" || name === "base64" || name === "base64url") {
-        throw new Error("ERR_INVALID_ARG_VALUE: Unsupported transcode encoding");
-    }
-    return name;
+    return transcodeBytes(source, from, to);
 }

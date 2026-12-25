@@ -1,21 +1,5 @@
 import zlib from "zlib";
-
-function coded(error) {
-    if (error !== null && error !== undefined && typeof error === "object") {
-        const code = error.code;
-        const message = typeof error.message === "string" ? error.message : "";
-        if (typeof code === "string" && code.length > 0) {
-            if (message.startsWith(code + ":")) {
-                return error;
-            }
-            return new Error(code + ": " + message);
-        }
-        if (typeof error.message === "string") {
-            return new Error(message);
-        }
-    }
-    return new Error(String(error));
-}
+import { coded } from "./events/transport.mjs";
 
 function invalidMethod() {
     return new Error("ERR_INVALID_ARG_VALUE: The compression method is not supported");
@@ -135,9 +119,5 @@ export function createStream(method, options, hasDictionary, dictionary) {
 }
 
 export function crc32Native(data, value) {
-    try {
-        return zlib.crc32(data, value) >>> 0;
-    } catch (error) {
-        throw coded(error);
-    }
+    return zlib.crc32(data, value);
 }

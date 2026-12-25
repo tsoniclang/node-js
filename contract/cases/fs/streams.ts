@@ -1,4 +1,4 @@
-import { createReadStream, createWriteStream, StreamOptions, WriteStreamOptions, writeFileSync, readFileSync } from "node:fs";
+import { GlobOptions, globSync, utimesSync, createReadStream, createWriteStream, StreamOptions, WriteStreamOptions, writeFileSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { text } from "node:stream/consumers";
 import { stdout } from "node:process";
@@ -17,6 +17,24 @@ export async function main(): Task<void> {
     fresh.close();
     if (readFileSync("fresh.txt", "utf8") !== "created") throw new Error("default file");
     let input = new StreamOptions();
+    const found = globSync("*.txt", new GlobOptions());
+    if (found.count !== 2) throw new Error("glob count");
+    if (!((found[0] === "fresh.txt" && found[1] === "data.txt") ||
+        (found[0] === "data.txt" && found[1] === "fresh.txt"))) throw new Error("glob defaults");
+    try {
+        createReadStream("bad\x00file");
+        throw new Error("accepted invalid path");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
+    }
+    try {
+        const zero = float64(found.count - 2);
+        utimesSync("data.txt", zero / zero, 0.0);
+        throw new Error("accepted nonfinite time");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
+    }
+    input.autoClose = true;
     input.flags = "r+";
     input.encoding = "UTF-8";
     input.start = 1;

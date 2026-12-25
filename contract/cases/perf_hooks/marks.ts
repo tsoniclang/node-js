@@ -44,7 +44,10 @@ export function main(): void {
     }
     stdout().write("query\n");
 
-    perf.mark("drop");
+    const extra = perf.mark("drop", new MarkOptions());
+    if (extra.name !== "drop" || extra.entryType !== "mark" || extra.detail !== null || extra.duration !== 0.0) {
+        throw new Error("default mark options");
+    }
     perf.mark("keep");
     perf.clearMarks("drop");
     if (perf.getEntriesByName("drop", null).count !== 0 || perf.getEntriesByName("keep", "mark").count !== 1) {

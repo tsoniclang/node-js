@@ -1,5 +1,3 @@
-import { signalSupported } from "./native";
-
 export class WarningOptions {
     type: string | null;
     code: string | null;
@@ -152,11 +150,5 @@ export function validateEnvironmentName(name: string): void {
 export function validateEnvironmentValue(value: string): void {
     if (value.contains("\x00")) {
         throw new Error("ERR_INVALID_ARG_VALUE: The environment variable value must not contain null bytes");
-    }
-}
-
-export function validateSignal(signal: string, child: boolean): void {
-    if (!signalSupported(signal, child)) {
-        throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
     }
 }

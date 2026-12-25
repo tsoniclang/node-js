@@ -29,9 +29,6 @@ export class ReadLineOptions {
 
 export function createReadlineHandle(options: owned<ReadLineOptions>): InterfaceHandle {
     const { input, output, prompt, terminal, historySize, removeHistoryDuplicates, crlfDelay, tabSize } = move(options);
-    if (crlfDelay !== null && crlfDelay > 2147483647) {
-        throw new Error("ERR_OUT_OF_RANGE: options.crlfDelay must be at most 2147483647 milliseconds");
-    }
     if (tabSize !== null && tabSize === 0) {
         throw new Error("ERR_OUT_OF_RANGE: options.tabSize must be at least 1");
     }

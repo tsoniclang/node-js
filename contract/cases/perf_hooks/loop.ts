@@ -40,6 +40,12 @@ export function main(): void {
     }
     stdout().write("utilization\n");
 
+    try {
+        monitorEventLoopDelay(0);
+        throw new Error("zero resolution accepted");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_OUT_OF_RANGE:")) throw move(error);
+    }
     const loop = monitorEventLoopDelay();
     if (!loop.enable() || loop.enable() || !validDelay(loop)) throw new Error("delay initial");
     const resolved = monitorEventLoopDelay(16);

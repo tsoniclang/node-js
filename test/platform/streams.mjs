@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { hostAdopt, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause, hostEnded } from "../../src/stream/platform.mjs";
 import { FileOpenGuard } from "../../src/fs/handles.mjs";
 import { startWatchNative, watchChanges, watchErrors, closedWatchNative } from "../../src/fs/watch.mjs";
+import { coded, observeTask, writeFailure } from "../../src/events/transport.mjs";
 import { compress } from "../../src/zlib.mjs";
 
 // Hold the native callback until after the error, close or wrapper cancellation.
@@ -61,6 +62,39 @@ const remove = watchErrors(handle, () => assert.fail("closed watcher"));
 remove();
 const stop = watchChanges(handle, () => assert.fail("closed watcher"));
 stop();
+
+// A native rejection can carry any value. Preserve a structured code and
+// do not turn an exception in the failure listener into a second rejection.
+assert.equal(coded("failed").message, "failed");
+assert.equal(coded({ code: "EIO" }).message, "EIO: ");
+assert.equal(coded({}).message, "[object Object]");
+const delivery = [];
+observeTask(Promise.reject("original"), error => {
+    delivery.push(error.message);
+    throw new Error("handler failed");
+});
+await new Promise(resolve => setImmediate(resolve));
+assert.deepEqual(delivery, ["original"]);
+const rejected = new Writable({
+    write(chunk, encoding, callback) { callback(new Error("underlying write")); }
+});
+const failedWrite = once(rejected, "error");
+rejected.write("data");
+await failedWrite;
+assert.equal(writeFailure(rejected, new Error("late close")).message, "underlying write");
+
+const unattended = startWatchNative(path, false, false);
+const fileEvents = [];
+const stopWatching = watchChanges(unattended, (type, file) => fileEvents.push([type, file]));
+unattended.watcher.emit("change", "rename");
+assert.deepEqual(fileEvents, [["rename", null]]);
+assert.throws(() => unattended.watcher.emit("error", Object.assign(new Error("lost"), { code: "EIO" })),
+    /^Error: EIO: lost$/);
+await Promise.resolve();
+assert(closedWatchNative(unattended));
+unattended.watcher.emit("change", "change", "late");
+assert.equal(fileEvents.length, 1);
+stopWatching();
 
 // A misspelled codec name must fail before a dynamic property lookup.
 await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^Error: ERR_INVALID_ARG_VALUE:/);

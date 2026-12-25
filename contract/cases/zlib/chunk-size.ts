@@ -41,5 +41,14 @@ export function main(): void {
     expectChunkRange("inflate", options);
     expectChunkRange("inflateRaw", options);
 
+    options.chunkSize = 256;
+    options.windowBits = 1;
+    try {
+        const invalid = createGzip(options);
+        invalid.close();
+        throw new Error("invalid windowBits");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_OUT_OF_RANGE:")) throw move(error);
+    }
     stdout().write("zlib chunk-size ok\n");
 }

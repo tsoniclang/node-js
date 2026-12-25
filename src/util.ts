@@ -75,8 +75,7 @@ export class TextDecoder {
     readonly ignoreBOM: boolean;
 
     constructor(label: string | null, fatal: boolean | null, ignoreBOM: boolean | null) {
-        const canonical = normalizeDecoderLabel(label);
-        const handle = nativeCreateTextDecoder(canonical, fatal ?? false, ignoreBOM ?? false);
+        const handle = nativeCreateTextDecoder(label ?? "utf-8", fatal ?? false, ignoreBOM ?? false);
         this.encoding = nativeDecoderEncoding(handle);
         this.fatal = nativeDecoderFatal(handle);
         this.ignoreBOM = nativeDecoderIgnoreBOM(handle);
@@ -171,26 +170,4 @@ export function styleText(formats: Slice<string>, text: string): string {
 export function toUSVString(text: string): string {
     // Tsonic strings already contain only Unicode scalar values.
     return text;
-}
-
-function normalizeDecoderLabel(label: string | null): string {
-    if (label === null) {
-        return "utf-8";
-    }
-    if (label === "utf-8" || label === "utf8") {
-        return "utf-8";
-    }
-    if (label === "utf-16le") {
-        return "utf-16le";
-    }
-    if (label === "utf-16be") {
-        return "utf-16be";
-    }
-    if (label === "latin1" || label === "ascii") {
-        return "windows-1252";
-    }
-    if (label === "windows-1252") {
-        return "windows-1252";
-    }
-    throw new Error("ERR_ENCODING_NOT_SUPPORTED: The encoding is not supported");
 }

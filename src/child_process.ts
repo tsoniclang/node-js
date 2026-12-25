@@ -22,7 +22,8 @@ import type {
     ChildCompletion,
     ChildProcessHandle
 } from "./child_process/native";
-import { toInt32Value, validateSignal } from "./process/values";
+import { toInt32Value } from "./process/values";
+import { validateSignal } from "./process/events";
 
 export {
     ExecFileOptions,

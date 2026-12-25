@@ -79,6 +79,14 @@ async function checkZlib(): Task<void> {
 }
 
 export async function main(): Task<void> {
+    const bytes: uint8[] = [1, 2, 3, 4];
+    const bad = gunzip(move(bytes));
+    try {
+        await move(bad);
+        throw new Error("malformed gzip");
+    } catch (error) {
+        if (!error.message.startsWith("Z_DATA_ERROR:")) throw move(error);
+    }
     checkCrc32();
     await checkBrotli();
     await checkZstd();

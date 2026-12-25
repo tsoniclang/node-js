@@ -6,4 +6,6 @@ err:warn w
 error e tail
 Trace: trace t
 Assertion failed: assert a
+Trace
+Assertion failed:
 writers ok

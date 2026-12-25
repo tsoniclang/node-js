@@ -282,9 +282,7 @@ export class EventEmitter<T extends Copyable> {
         using guard = state.value.lock();
         let names: string[] = [];
         for (const entry of guard.value.events) {
-            if (entry.value.entries.count > 0) {
-                names.add(copy(entry.key));
-            }
+            names.add(copy(entry.key));
         }
         if (guard.value.errors.entries.count > 0 && !guard.value.events.has("error")) names.add("error");
         return move(names);

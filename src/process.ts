@@ -14,6 +14,7 @@ import {
     version as nodeVersion
 } from "process";
 import { isMainThread as nodeIsMainThread } from "worker_threads";
+import { validateSignal } from "./process/events";
 import { EventSubscription } from "./events";
 import {
     CpuUsage,
@@ -24,7 +25,6 @@ import {
     toUint32Value,
     toSignedInt64,
     toNonNegativeInt64,
-    validateSignal,
     validateEnvironmentName,
     validateEnvironmentValue
 } from "./process/values";

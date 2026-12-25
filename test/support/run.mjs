@@ -78,7 +78,7 @@ async function runJavaScript(folder) {
         const tty = await run(["script", "-qefc",
             'stty cols 80 rows 24 -onlcr && exec node out/js/start.mjs', "/dev/null"], folder);
         const cursor = "\x1b[1G\x1b[1;1H\x1b[1C\x1b[2K\x1b[0J";
-        if (!tty.ok || tty.output !== cursor.repeat(2) + "terminal checks passed\n") {
+        if (!tty.ok || tty.output !== cursor.repeat(2) + "\x1b[1;1H\x1b[0Jterminal checks passed\n") {
             return { ...tty, ok: false, errors: "terminal output " + JSON.stringify(tty.output) + tty.errors };
         }
     }

@@ -21,7 +21,7 @@
         "inputs": [{}, {}, {}, { "keeps": true }]
     },
     "crc32Native": {
-        "fails": true,
+        "fails": false,
         "reenters": false,
         "thread": "program",
         "requires": "nothing",

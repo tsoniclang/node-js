@@ -26,14 +26,20 @@ function checkOrderAndConversion(): void {
     if (latin.count !== 1 || latin[0] !== 255) throw new Error("latin1");
     if (binary.count !== 1 || binary[0] !== 255) throw new Error("binary");
 
+    if (Buffer.byteLength("é", "unlisted") !== 2) throw new Error("length fallback");
+    if (!Buffer.equals(Buffer.from("é", ""), Buffer.from("é"))) throw new Error("default from");
+    const empty: uint8[] = [];
+    if (transcode(empty, "unlisted", "hex").count !== 0) throw new Error("empty transcode");
+    expectTranscodeError(a, "unlisted", "utf8", "U_ILLEGAL_ARGUMENT_ERROR:");
+
     const invalidU16: uint8[] = [255];
     expectTranscodeError(invalidU16, "utf16le", "utf8", "U_INVALID_CHAR_FOUND:");
     const invalidUtf8: uint8[] = [128];
     expectTranscodeError(invalidUtf8, "utf8", "utf16le", "U_INVALID_CHAR_FOUND:");
 
-    expectTranscodeError(a, "hex", "utf8", "ERR_INVALID_ARG_VALUE:");
-    expectTranscodeError(a, "utf8", "base64", "ERR_INVALID_ARG_VALUE:");
-    expectTranscodeError(a, "base64url", "ascii", "ERR_INVALID_ARG_VALUE:");
+    expectTranscodeError(a, "hex", "utf8", "U_ILLEGAL_ARGUMENT_ERROR:");
+    expectTranscodeError(a, "utf8", "base64", "U_ILLEGAL_ARGUMENT_ERROR:");
+    expectTranscodeError(a, "base64url", "ascii", "U_ILLEGAL_ARGUMENT_ERROR:");
 }
 
 export function main(): void {

@@ -26,6 +26,7 @@ export async function main(): Task<void> {
     await client.timeLog("missing", "part");
     client.time("work");
     client.time("work");
+    await client.timeLog("work");
     await client.timeLog("work", "phase %s", "two");
     await client.timeEnd("work");
     await client.timeEnd("work");
@@ -40,11 +41,12 @@ export async function main(): Task<void> {
     await out.end();
     const value = await text(copy(captured));
     const lines = value.split("\n");
-    if (lines.count !== 7) throw new Error("line count " + value);
-    if (!lines[0].startsWith("work: ") || !lines[0].endsWith("ms phase two")) throw new Error("log");
-    if (!lines[1].startsWith("work: ") || !lines[1].endsWith("ms")) throw new Error("end");
-    if (!lines[2].startsWith("\u001b[")) throw new Error("missing color");
-    if (lines[3] !== "group" || lines[4] !== "  one" || lines[5] !== "  two") throw new Error("indentation");
+    if (lines.count !== 8) throw new Error("line count " + value);
+    if (!lines[0].startsWith("work: ") || !lines[0].endsWith("ms")) throw new Error("bare log");
+    if (!lines[1].startsWith("work: ") || !lines[1].endsWith("ms phase two")) throw new Error("log");
+    if (!lines[2].startsWith("work: ") || !lines[2].endsWith("ms")) throw new Error("end");
+    if (!lines[3].startsWith("\u001b[")) throw new Error("missing color");
+    if (lines[4] !== "group" || lines[5] !== "  one" || lines[6] !== "  two") throw new Error("indentation");
     out.close();
     captured.close();
     stdout().write("timers and colors\n");

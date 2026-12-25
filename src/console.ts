@@ -127,10 +127,7 @@ export class Console {
             return;
         }
         const formatted = formatConsoleParts(message, parts, this.errColors);
-        let content = "Assertion failed";
-        if (!formatted.isEmpty) {
-            content = "Assertion failed: " + formatted;
-        }
+        const content = "Assertion failed: " + formatted;
         const text = indentConsoleText(content, this.state.depth()) + "\n";
         await this.deliver(true, text);
     }

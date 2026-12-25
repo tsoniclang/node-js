@@ -33,17 +33,12 @@ export function indentConsoleText(text: string, indent: uint32): string {
 }
 
 export function formatConsoleMilliseconds(value: float64): string {
-    let total: int64 = 0;
-    if (value > 0.0) {
-        total = int64(value * 1000.0 + 0.5);
-    }
+    const total = int64(value * 1000.0 + 0.5);
     const whole = total / int64(1000);
     const fractionValue = total % int64(1000);
-    let fraction = `${fractionValue}`;
-    if (fractionValue < int64(10)) {
-        fraction = "00" + fraction;
-    } else if (fractionValue < int64(100)) {
-        fraction = "0" + fraction;
-    }
+    const hundreds = fractionValue / int64(100);
+    const tens = fractionValue / int64(10) % int64(10);
+    const units = fractionValue % int64(10);
+    const fraction = `${hundreds}${tens}${units}`;
     return `${whole}.${fraction}ms`;
 }

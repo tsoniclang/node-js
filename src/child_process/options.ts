@@ -1,5 +1,5 @@
 import { environmentSnapshot } from "../process/environment";
-import { validateSignal } from "../process/values";
+import { validateSignal } from "../process/events";
 import type { NativeOptions } from "./native";
 
 export class ExecFileOptions {

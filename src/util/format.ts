@@ -78,34 +78,26 @@ export function formatWithOptionsParts(
     let pos: Position = template.start;
     let literalStart: Position = template.start;
     let argIndex: uint32 = 0;
-    while (pos < end) {
-        const code = pos.code ?? 0;
+    while (true) {
+        const code = pos.code;
+        if (code === null) break;
+        const next = pos.next() ?? end;
         if (code === 37) {
-            const next = pos.next();
-            if (next !== null) {
-                const spec = next.code ?? 0;
+            const spec = next.code;
+            if (spec !== null && (spec === 37 || (isPlaceholder(spec) && argIndex < parts.count))) {
+                if (literalStart < pos) out.add(template.slice(literalStart, pos));
                 if (spec === 37) {
-                    if (literalStart < pos) {
-                        out.add(template.slice(literalStart, pos));
-                    }
                     out.add("%");
-                    pos = afterPosition(template, next);
-                    literalStart = pos;
-                    continue;
-                }
-                if (isPlaceholder(spec) && argIndex < parts.count) {
-                    if (literalStart < pos) {
-                        out.add(template.slice(literalStart, pos));
-                    }
+                } else {
                     out.add(formatPart(resolved, spec, parts[argIndex]));
                     argIndex += 1;
-                    pos = afterPosition(template, next);
-                    literalStart = pos;
-                    continue;
                 }
+                pos = next.next() ?? end;
+                literalStart = pos;
+                continue;
             }
         }
-        pos = afterPosition(template, pos);
+        pos = next;
     }
     if (literalStart < end) {
         out.add(template.slice(literalStart, end));
@@ -128,14 +120,6 @@ export function inspectBytesValue(value: Slice<uint8>, options: FormatOptions): 
 
 export function inspectNumbersValue(value: Slice<float64>, options: FormatOptions): string {
     return inspectNumbers(value, resolveOptions(options));
-}
-
-function afterPosition(text: string, at: Position): Position {
-    const next = at.next();
-    if (next === null) {
-        return text.end;
-    }
-    return move(next);
 }
 
 function formatPart(resolved: ResolvedOptions, spec: uint32, part: string): string {

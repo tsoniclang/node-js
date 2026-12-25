@@ -1,3 +1,4 @@
+import { clear } from "node:console";
 import { isatty, ReadStream, WriteStream, WindowSize } from "node:tty";
 import { stdin, stdout, stderr } from "node:process";
 
@@ -64,12 +65,13 @@ function checkInput(stream: ReadStream): void {
     stream.close();
 }
 
-export function main(): void {
+export async function main(): Task<void> {
     const dimensions = new WindowSize(120, 32);
     if (dimensions.columns !== 120 || dimensions.rows !== 32) throw new Error("dimensions");
     if (isatty(-1)) throw new Error("unknown descriptor");
     checkInput(stdin());
     checkOutput(stdout(), 1);
     checkOutput(stderr(), 2);
+    await clear();
     stdout().write("terminal checks passed\n");
 }
