@@ -29,7 +29,7 @@ export class AgentOptions {
     sigalgs: string | null;
     ecdhCurve: string | null;
 }
-export class Agent implements ImplicitlyCopyable {
+export class Agent implements Copyable {
     constructor();
     constructor(options: AgentOptions);
     constructor(slot: AgentSlot);
@@ -237,6 +237,10 @@ Keep error listeners through settlement of every started handler, including
 ones that outlive close. Keep the server available for further requests.
 Test two late failures after close, with and without an error listener,
 and check that completion of the first leaves the second observed.
+
+An `Agent` is a `Copyable` handle to a mutable connection pool. Use
+`copy(agent)` to share it with request options while retaining the
+original handle. Both refer to the same pool.
 
 ### Files of https
 

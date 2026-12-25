@@ -17,7 +17,7 @@ export class QueryEntry implements Copyable {
     readonly value: string;
 }
 
-export class URLSearchParams implements ImplicitlyCopyable {
+export class URLSearchParams implements Copyable {
     constructor();
     constructor(handle: owned<URLSearchParamsHandle>);
     constructor(init: string | null);
@@ -37,7 +37,7 @@ export class URLSearchParams implements ImplicitlyCopyable {
     entries(): QueryEntry[];
 }
 
-export class URL implements ImplicitlyCopyable {
+export class URL implements Copyable {
     constructor(input: string);
     constructor(handle: owned<URLHandle>);
     static canParse(input: string): boolean;
@@ -109,6 +109,11 @@ export function urlToHttpOptions(url: URL): HttpUrlOptions;
 ```
 
 ### Behavior and contract
+
+The `node:url` classes `URL` and `URLSearchParams` are `Copyable` handles
+to shared mutable data, while the `js:` classes with the same names own
+their data uniquely. Use `copy` to make an alias. Check mutations through
+a copied handle and the live view after replacing a query.
 
 - An omitted or null base requires an absolute URL. A supplied base resolves a relative input. URL.canParse tests validity and URL.parse returns null on failure. For construction, invalid input or base fails with `ERR_INVALID_URL`. `origin()` returns `"null"` for non-special schemes as the URL standard and Node do. `searchParams()` returns the live `URLSearchParams` handle: mutating it changes `search()`/`href()` on the next read, and `setSearch`/`setHref` changes it in return. `href()`, `protocol()`, `username()`, `password()`, `host()`, `hostname()`, `port()`, `pathname()`, `search()` and `hash()` are getter methods and each has a matching `set*` method because URL fields change their own interpretation. An invalid href fails with `ERR_INVALID_URL`. The other setters retain the platform behavior, including ignored invalid values. `toString()` and `toJSON()` return `href()`.
 - `new URLSearchParams(init)` takes a query string with or without a leading `?`; `null` means an empty parameter list. `append`, `set` and `delete` mutate the list; `get` returns the first value or `null`; `getAll` returns an empty array when absent; `has` and `delete` accept a name or a name and value. `keys()`, `values()` and `entries()` are snapshots in iteration order; `size()` is the number of entries. `sort()` sorts by UTF-16 code units of names. Encoding/decoding follows the URL standard (`+` is space in form encoding), and all names and values are text; no byte input is accepted.

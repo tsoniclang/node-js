@@ -96,7 +96,7 @@
 ## node:http
 
     export class AgentOptions implements ImplicitlyCopyable { constructor(); keepAlive: boolean | null; keepAliveMsecs: uint32 | null; maxSockets: uint32 | null; maxTotalSockets: uint32 | null; maxFreeSockets: uint32 | null; timeout: uint32 | null; scheduling: string | null }
-    export class Agent implements ImplicitlyCopyable { constructor(); constructor(options: AgentOptions); destroy(): void }
+    export class Agent implements Copyable { constructor(); constructor(options: AgentOptions); destroy(): void }
     export function globalAgent(): Agent;
     export function METHODS(): string[];
     export function STATUS_CODES(): Map<uint32, string>;
@@ -144,7 +144,7 @@
 ## node:https
 
     export class AgentOptions { constructor(); keepAlive: boolean | null; keepAliveMsecs: uint32 | null; maxSockets: uint32 | null; maxTotalSockets: uint32 | null; maxFreeSockets: uint32 | null; timeout: uint32 | null; scheduling: string | null; ca: string | null; cert: string | null; key: string | null; passphrase: string | null; servername: string | null; rejectUnauthorized: boolean | null; pfx: string | uint8[] | null; ciphers: string | null; sigalgs: string | null; ecdhCurve: string | null }
-    export class Agent implements ImplicitlyCopyable { constructor(); constructor(options: AgentOptions); constructor(slot: AgentSlot); select(slot: mut<AgentSlot>): void; destroy(): void }
+    export class Agent implements Copyable { constructor(); constructor(options: AgentOptions); constructor(slot: AgentSlot); select(slot: mut<AgentSlot>): void; destroy(): void }
     export function globalAgent(): Agent;
     export class ServerOptions { constructor(); constructor(key: owned<string>, cert: owned<string>); key: string | null; cert: string | null; pfx: string | uint8[] | null; ca: string | null; passphrase: string | null; requestCert: boolean | null; rejectUnauthorized: boolean | null; minVersion: string | null; maxVersion: string | null; ciphers: string | null; sigalgs: string | null; ecdhCurve: string | null; secureProtocol: string | null; alpnProtocols: string[] | null; ticketKeys: uint8[] | null; sniCallback: ((servername: string) => SecureContext | null) | null; alpnCallback: ((servername: string, protocols: string[]) => string | null) | null; keepAliveTimeout: uint32 | null; headersTimeout: uint32 | null; requestTimeout: uint32 | null; maxHeadersCount: uint32 | null; maxRequestsPerSocket: uint32 | null }
     export class RequestOptions { agent: Agent | null; constructor(hostname: string, port: uint32); hostname: string; port: uint32; path: string | null; method: string | null; headers: Headers | null; timeout: uint32 | null; setHost: boolean | null; ca: string | null; cert: string | null; key: string | null; pfx: string | uint8[] | null; passphrase: string | null; ciphers: string | null; sigalgs: string | null; ecdhCurve: string | null; secureProtocol: string | null; servername: string | null; rejectUnauthorized: boolean | null; minVersion: string | null; maxVersion: string | null; alpnProtocols: string[] | null }
