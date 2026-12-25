@@ -143,7 +143,7 @@ and close every endpoint once. Observe all failures according to the language
 cleanup order. A composed duplex writes into the first stage and reads from
 the last. It owns the intervening transfers. No detached background work
 survives closing the duplex. High-water marks use the native stream setting.
-An invalid count fails with ERR_OUT_OF_RANGE.
+A count outside the getter result type fails with ERR_OUT_OF_RANGE.
 
 ## node:stream/promises
 
@@ -206,6 +206,18 @@ The write queue and the end request each have one owner per endpoint.
 A transform delivers buffered bytes before EOF. Completion waits for
 both end and consumption of the last chunk.
 
+ReadableCore alone rejects concurrent reads, caches EOF and marks the
+handle disturbed. The sequence source supplies one item per request.
+An unconsumed or pending request stays with the source if its reader task
+closes. The next read takes that item. Closing the endpoint releases its
+pump task and any unconsumed item. Writer and transform operations each
+share one submission path for data and end. A null payload means end.
+A zero length array is a data item.
+
+The high-water mark setter takes a nonnegative integer by type. All
+`uint32` values are valid for Node. The getter checks that a host value
+fits the declared type because a native dependency may use a larger value.
+
 The JavaScript bridge adopts Node byte streams. Each read copies a
 Buffer or Uint8Array to an independent byte array. The native writer
 uses one completion path for write and end. Observe errors, close and the
@@ -241,6 +253,7 @@ Verify the outcomes of both the pending tasks and completion.
 
 ### Files of stream
 
+- `contract/cases/stream/cleanup.out`, `contract/cases/stream/cleanup.ts`
 - `contract/cases/stream/lifecycle.out`, `contract/cases/stream/lifecycle.ts`
 - `contract/cases/stream/writers.out`, `contract/cases/stream/writers.ts`
 - `contract/cases/stream/waiting.out`, `contract/cases/stream/waiting.ts`
