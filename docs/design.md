@@ -191,9 +191,14 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 7. The cases for paths expect a system with `/`. `test/paths.mjs` supplies two generated clients, `path/many.ts` and `path/windows.ts`. Use Node's POSIX and Windows path operations on the same inputs in the client's working directory. Keep these cases in the full inventory for every target.
 8. `test/scope.mjs` follows named exports in each provider and compares its public modules and signatures in both directions with the same checked `scope.md` and linked pages. Check each overload, constructors, field order, access, ownership, origins and abilities under LINK08. Reject duplicate entries and helpers exposed as public modules. Native checks verify thread, retention, failure and cleanup rules. Only documented F5 omissions qualify as platform limits.
 
-9. `test/os.mjs` supplies `os/platform.ts`. Compare the full sets of names and values for signals, errno and priorities. Compare total memory exactly. Use tolerances for free memory, uptime and load averages.
+9. `test/os.mjs` supplies `os/platform.ts`. Compare the full sets of names and values for signals, errno and priorities. Check the sorted network interface names, address counts, MAC and IP fields against Node on the host. Compare total memory exactly. Use tolerances for free memory, uptime and load averages.
 
 10. `test/process.mjs` checks the declared version against the running Node interpreter. Check the process status after a normal return, a file read task, clearing a previously assigned status and an uncaught error, with the status set to 3. Compare every byte of a write larger than a pipe buffer through ordinary return.
+
+Check both missing files and paths through a regular file. With
+`throwIfNoEntry` false, ENOENT gives null for `statSync`, `lstatSync`
+and task `lstat`. ENOTDIR gives null for `statSync` and remains an
+error for both `lstat` forms. Task `stat` takes no options.
 
 ### Installed clients
 
