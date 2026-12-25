@@ -206,7 +206,9 @@ including when the task closes. Release the lock before waking a caller.
 released together. Only the first turn is active. A successful read or
 write completion is idempotent. The shared completion of a duplex keeps
 its first failure even when the other side later completes successfully.
-The write queue and the end request each have one owner per endpoint.
+`src/stream/state.ts` owns the shared write queue. It checks submissions,
+records the first end request and selects the next ticket. Each endpoint
+keeps this queue under its own lock with its error and completion state.
 A transform delivers buffered bytes before EOF. Completion waits for
 both end and consumption of the last chunk.
 
@@ -225,7 +227,9 @@ fits the declared type because a native dependency may use a larger value.
 The JavaScript bridge adopts Node byte streams. Each read copies a
 Buffer or Uint8Array to an independent byte array. The native writer
 uses one completion path for write and end. Observe errors, close and the
-Node callback until the first result, then remove listeners. A late
+Node callback until the first result, then remove listeners. A Node
+callback precedes successful close. A close event that arrives with an
+operation still pending therefore means premature close. A late
 callback cannot change that result. A wrapper releases its error listener
 on close and destroys a stream only when it owns it. The native stream
 checks exercise an errored stream, paused reads, unconsumed bytes,
