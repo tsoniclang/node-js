@@ -1,8 +1,8 @@
 # node:net
 
-TCP and local-stream sockets. This module owns `AddressInfo`, `SocketAddress`, `BlockList`, `ConnectOptions`, `ServerOptions`, `Server` and `Socket`; `node:http`, `node:https`, `node:http2`, `node:tls` and `node:dgram` import `AddressInfo` from here and name it explicitly. `EventSubscription` is from `node:events`; `Duplex` is from `node:stream`. `Socket` exposes the shared stream methods as its own methods and does not inherit from `node:stream`; it can be used through the `node:stream` read/write surface where a consumer only needs those methods.
+TCP and local-stream sockets. This module owns `AddressInfo`, `SocketAddress`, `BlockList`, `ConnectOptions`, `ServerOptions`, `Server` and `Socket`; `node:http`, `node:https`, `node:http2`, `node:tls` and `node:dgram` import `AddressInfo` from here and name it explicitly. `EventSubscription` belongs to `node:events`. `Socket` implements the `ReadableSource`, `WritableSink`, `StreamStage` and `StreamCompletion` interfaces of `node:stream` directly.
 
-Text encoding is UTF-8 only, as in `node:fs`. Invalid UTF-8 becomes U+FFFD on read; writes use no BOM.
+Socket text operations use UTF-8. Invalid UTF-8 becomes U+FFFD on read. Writes use no BOM.
 
 ## node:net
 
@@ -150,7 +150,7 @@ All timeout and delay fields and arguments in this module are milliseconds.
 - `read()` returns chunks in arrival order; `readText()` decodes incrementally across chunk boundaries and flushes at EOF; `null` means EOF. The whole body is obtained by repeating until `null`. `close()` destroys immediately: pending `read`/`write`/`end` tasks fail once with `ERR_STREAM_PREMATURE_CLOSE` or the socket error, and later operations fail. A close during a pending read is explicit cancellation.
 - Handler tasks for `createServer`, `onConnection`, `onConnect`, `onTimeout` and `onDrain` are started and observed by the wrapper. A failure is reported to the socket's or server's `onError` (creating a socket error report for a connection handler), closes that socket, and never escapes the event loop or becomes an unobserved rejection. If no `onError` subscriber exists, the wrapper still observes the failure and closes the socket.
 - `Server` hands each accepted `Socket` to `onConnection` handlers and stops owning it; the handler must close it. With no handler, the socket is closed immediately. `Socket` from `connect` is owned by the caller.
-- `setTimeout` arms an idle timer; `onTimeout` fires once and does not close the socket; `0` clears the timer. `pause`/`resume` stop and restart `read` delivery; buffered data stays with Node. `setNoDelay` toggles Nagle; `setKeepAlive` toggles keep-alive and uses `initialDelay` in milliseconds.
+- `setTimeout` arms an idle timer. A timeout leaves the socket open. New traffic can start another idle period and the same `onTimeout` listener can fire again. A delay of `0` clears the timer. `pause`/`resume` stop and restart `read` delivery; buffered data stays with Node. `setNoDelay` toggles Nagle; `setKeepAlive` toggles keep-alive and uses `initialDelay` in milliseconds.
 - `EventSubscription.close()` stops future calls and sets `isClosed()` to true; a call already in progress finishes. `ref`/`unref` return nothing; handles are not passed around.
 
 ## errors
@@ -180,7 +180,7 @@ The following scenarios are test requirements.
 - bind error also reaches `onError` without unhandled rejection.
 - `close()` fails a waiting `read` with `ERR_STREAM_PREMATURE_CLOSE`.
 - many large awaited writes arrive intact in order.
-- idle `setTimeout` fires once; `setTimeout(0)` clears it.
+- one idle period delivers one timeout, `setTimeout(0)` clears it.
 - `end()` flushes and the peer observes EOF; `end(text)` and `end(bytes)` work.
 - a port above 65535 fails at `await` with `ERR_SOCKET_BAD_PORT`. Empty paths and an invalid address family fail at `await` with `ERR_INVALID_ARG_VALUE`.
 - limit refuses extra connections without closing the listener.

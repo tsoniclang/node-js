@@ -14,14 +14,14 @@ The rules of the language for such libraries are in [part 16 of the design of th
 
 **Form:** the modules, exports, types and rules that a program can see. It is common to all libraries, subject to F5. **Code:** what stands in the bodies. It is written for each platform.
 
-    // node-js/src/crypto.ts                          // node-cil/src/crypto.ts, later
-    import { randomUUID as uuid } from "crypto";      import { Guid } from "System";
+    // node-js/src/crypto.ts                                // node-cil/src/crypto.ts, later
+    import { randomUUID as nodeRandomUUID } from "crypto";   import { Guid } from "System";
 
-    export function randomUUID(): string {            export function randomUUID(): string {
-        return uuid();                                    return Guid.NewGuid().ToString("D");
-    }                                                 }
+    export function randomUUID(): string {                  export function randomUUID(): string {
+        return nodeRandomUUID();                                return Guid.NewGuid().ToString("D");
+    }                                                       }
 
-A function of the platform with a similar name is not enough. `File.Exists` of .NET is true for a link whose target is missing, `existsSync` of Node is false. So each library passes the same cases.
+The platform implementation must match the Node result. For example, `existsSync` returns false for a link whose target is missing. Each library passes the same cases.
 
 | Rule | |
 | --- | --- |
@@ -111,7 +111,7 @@ The import name of each public Node module determines its path.
 | In Node | In the form | Reason |
 | --- | --- | --- |
 | `number` | `int32` for codes and descriptors, `uint32` for counts, `int64` for sizes of files and memory, `float64` for times and fractions | the exact type of the platform |
-| `string \| Buffer \| URL` as a path | `string` | |
+| `string \| Buffer \| URL` as a path | `string` | a path has one portable text form across platforms |
 | a text or bytes, by an option | two signatures: `readFileSync(path): uint8[]` and `readFileSync(path, encoding): string`. Use a nonempty text encoding for the string result. An empty encoding selects bytes in Node, which would violate that result type. | |
 | bytes as an input of a function that ends before it returns | `Slice<uint8>` | no copy at the call. For tasks see below. |
 | bytes as a result | `uint8[]` | the program owns them |
@@ -146,7 +146,7 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 
 **Named choices.** Validate closed choices, such as the three symlink kinds, in the shared form. Use the host for open sets such as its signals, decoder labels and available digest names. Each module names its portable operations, any host-specific limits and the errors for unsupported names.
 
-**Bytes and tasks.** A function that keeps bytes after return takes them as `owned<uint8[]>`. The task keeps them until the platform is ready, also if nobody waits for it any more. A `Slice` is only an input of functions that end before they return.
+**Bytes and tasks.** A function that keeps bytes after return takes them as `owned<uint8[]>`. The task keeps them until the platform is ready, also if nobody waits for it any more. A function may read a `Slice` only during the call. For example, `Console.log` formats its `Slice<string>` of remaining arguments before the first wait. The pending write needs only the resulting text.
 
 **Paths.** The separator and the rules are those of the system on which the program runs.
 
@@ -202,7 +202,7 @@ Every other text is that of the platform, for example for `rm` of a directory wi
         );
     }
 
-`lstatSync` and the functions of `node:fs/promises` use `toStats` too. The module is in `internal`, because a program must not see the class of Node.
+The one-argument forms of `lstatSync`, `stat` and `lstat` use `toStats` too. The overloads taking `StatOptions` receive a nullable record from the native operation and use `toStatsRecord` after checking absence. Both conversions apply the same size limit. The module is in `internal`, because a program must not see the class of Node.
 
 `found.size()` is written with parentheses, because a field of a class of Node is described as a function that reads it. `int64(…)` cannot find a rounding that happened before, so the size is compared first.
 
