@@ -12,7 +12,7 @@ import { remoteSettings, onSessionGoaway, sendPing } from "../../src/http2/sessi
 import {
     additionalHeaders, closeStreamWithCode, respond, streamId, onStreamResponse
 } from "../../src/http2/streams.mjs";
-import { waitListening as waitDatagram, disconnectNative, peerFields, boundFields,
+import { bindNative as bindDatagram, disconnectNative, peerFields, boundFields,
     sendNative, connectNative, closeSocket } from "../../src/dgram.mjs";
 import { onServerSessionError, onServerTimeout, waitConnectSession } from "../../src/http2.mjs";
 import { closeSession, guardSession, onSessionTimeout, onSessionError } from "../../src/http2/sessions.mjs";
@@ -27,7 +27,7 @@ const failure = Object.assign(new Error("reset"), { code: "ECONNRESET" });
 for (const event of ["error", "close"]) {
     const expected = event === "error" ? /^Error: ECONNRESET:/ : premature;
     const datagram = createSocket("udp4");
-    const listening = waitDatagram(datagram);
+    const listening = bindDatagram(datagram, 0, "127.0.0.1");
     datagram.emit(event, failure);
     await assert.rejects(listening, event === "error" ? expected : /^Error: ERR_SOCKET_DGRAM_NOT_RUNNING:/);
     assert.equal(datagram.listenerCount("listening"), 0);

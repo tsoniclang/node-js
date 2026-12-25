@@ -47,16 +47,27 @@ export async function main(): Task<void> {
     const receiverPort = receiver.address().port;
 
     const sender = createSocket(options);
-    let refused = 0;
-    try { sender.addMembership("239.255.0.1"); }
-    catch (error) { if (error.message.startsWith("ERR_SOCKET_DGRAM_NOT_RUNNING:")) refused += 1; }
-    try { sender.addMembership("239.255.0.1", "127.0.0.1"); }
-    catch (error) { if (error.message.startsWith("ERR_SOCKET_DGRAM_NOT_RUNNING:")) refused += 1; }
-    try { sender.dropMembership("239.255.0.1"); }
-    catch (error) { if (error.message.startsWith("ERR_SOCKET_DGRAM_NOT_RUNNING:")) refused += 1; }
-    try { sender.dropMembership("239.255.0.1", "127.0.0.1"); }
-    catch (error) { if (error.message.startsWith("ERR_SOCKET_DGRAM_NOT_RUNNING:")) refused += 1; }
-    if (refused !== 4) throw new Error("membership before bind");
+    const member = createSocket("udp4");
+    try { member.address(); throw new Error("early address"); }
+    catch (error) { if (!error.message.startsWith("EBADF:")) throw move(error); }
+    try { member.setBroadcast(true); throw new Error("early broadcast"); }
+    catch (error) { if (!error.message.startsWith("EBADF:")) throw move(error); }
+    try { member.setMulticastLoopback(true); throw new Error("early loopback"); }
+    catch (error) { if (!error.message.startsWith("EBADF:")) throw move(error); }
+    try { member.setTTL(1); throw new Error("early ttl"); }
+    catch (error) { if (!error.message.startsWith("EBADF:")) throw move(error); }
+    try { member.setMulticastTTL(1); throw new Error("early multicast ttl"); }
+    catch (error) { if (!error.message.startsWith("EBADF:")) throw move(error); }
+    try { member.addMembership("bad address"); throw new Error("invalid membership"); }
+    catch (error) { if (!error.message.startsWith("EINVAL:")) throw move(error); }
+    try { member.dropMembership("bad address"); throw new Error("invalid removal"); }
+    catch (error) { if (!error.message.startsWith("EINVAL:")) throw move(error); }
+    member.addMembership("239.255.0.1", "127.0.0.1");
+    const membershipPort = member.address().port;
+    if (membershipPort === 0) throw new Error("no implicit port");
+    member.dropMembership("239.255.0.1", "127.0.0.1");
+    if (member.address().port !== membershipPort) throw new Error("implicit port changed");
+    await member.close();
     await sender.bind(0, "127.0.0.1");
     if (sender.address().port === 0) throw new Error("sender port");
     sender.setBroadcast(true);

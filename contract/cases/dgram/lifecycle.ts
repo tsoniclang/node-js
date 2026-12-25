@@ -18,11 +18,17 @@ export async function main(): Task<void> {
     await first.bind(0, "127.0.0.1");
     await second.bind(0, "127.0.0.1");
 
-    try { first.setTTL(256); throw new Error("expected ERR_OUT_OF_RANGE:"); }
-    catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE:")) throw move(error); }
-    try { first.setMulticastTTL(256); throw new Error("expected ERR_OUT_OF_RANGE:"); }
-    catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE:")) throw move(error); }
+    try { first.setTTL(256); throw new Error("expected EINVAL:"); }
+    catch (error) { if (!error.message.startsWith("EINVAL:")) throw move(error); }
+    try { first.setMulticastTTL(256); throw new Error("expected EINVAL:"); }
+    catch (error) { if (!error.message.startsWith("EINVAL:")) throw move(error); }
 
+    first.setMulticastTTL(0);
+    try { first.setTTL(0); throw new Error("expected EINVAL"); }
+    catch (error) { if (!error.message.startsWith("EINVAL:")) throw move(error); }
+    const failed = first.connect(0, "127.0.0.1");
+    try { await move(failed); throw new Error("accepted zero"); }
+    catch (error) { if (!error.message.startsWith("ERR_SOCKET_BAD_PORT:")) throw move(error); }
     const assignedPort = second.address().port;
     await first.connect(assignedPort, "127.0.0.1");
     const connectedPeer = first.remoteAddress();

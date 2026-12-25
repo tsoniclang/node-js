@@ -20,7 +20,10 @@ declare function createSocketNative(
     recvBufferSize: uint32 | null,
     sendBufferSize: uint32 | null
 ): NodeDgramSocket;
-declare function waitListening(socket: NodeDgramSocket): Task<void>;
+declare function bindNative(socket: NodeDgramSocket, port: uint32, address: string | null): Task<void>;
+declare function setTTLNative(socket: NodeDgramSocket, ttl: uint32, multicast: boolean): void;
+declare function setFlagNative(socket: NodeDgramSocket, enabled: boolean, broadcast: boolean): void;
+declare function membershipNative(socket: NodeDgramSocket, group: string, local: string | null, add: boolean): void;
 declare function closeSocket(socket: NodeDgramSocket): Task<void>;
 declare function sendNative(
     socket: NodeDgramSocket,
@@ -95,7 +98,7 @@ export class Socket {
         }
     }
     address(): AddressInfo {
-        this.ensureBound();
+        this.ensureOpen();
         const fields = boundFields(this.socket);
         return new AddressInfo(fields.address, fields.family, fields.port);
     }
@@ -143,42 +146,36 @@ export class Socket {
         return closed;
     }
     setBroadcast(flag: boolean): void {
-        this.ensureBound();
-        this.socket.setBroadcast(flag);
+        this.ensureOpen();
+        setFlagNative(this.socket, flag, true);
     }
     setTTL(ttl: uint32): void {
-        if (ttl > 255) {
-            throw new Error("ERR_OUT_OF_RANGE: The TTL must be between 0 and 255");
-        }
-        this.ensureBound();
-        this.socket.setTTL(float64(ttl));
+        this.ensureOpen();
+        setTTLNative(this.socket, ttl, false);
     }
     setMulticastTTL(ttl: uint32): void {
-        if (ttl > 255) {
-            throw new Error("ERR_OUT_OF_RANGE: The TTL must be between 0 and 255");
-        }
-        this.ensureBound();
-        this.socket.setMulticastTTL(float64(ttl));
+        this.ensureOpen();
+        setTTLNative(this.socket, ttl, true);
     }
     setMulticastLoopback(flag: boolean): void {
-        this.ensureBound();
-        this.socket.setMulticastLoopback(flag);
+        this.ensureOpen();
+        setFlagNative(this.socket, flag, false);
     }
     addMembership(multicastAddress: string, multicastInterface: string): void {
-        this.ensureBound();
-        this.socket.addMembership(multicastAddress, multicastInterface);
+        this.ensureOpen();
+        membershipNative(this.socket, multicastAddress, multicastInterface, true);
     }
     addMembership(multicastAddress: string): void {
-        this.ensureBound();
-        this.socket.addMembership(multicastAddress);
+        this.ensureOpen();
+        membershipNative(this.socket, multicastAddress, null, true);
     }
     dropMembership(multicastAddress: string, multicastInterface: string): void {
-        this.ensureBound();
-        this.socket.dropMembership(multicastAddress, multicastInterface);
+        this.ensureOpen();
+        membershipNative(this.socket, multicastAddress, multicastInterface, false);
     }
     dropMembership(multicastAddress: string): void {
-        this.ensureBound();
-        this.socket.dropMembership(multicastAddress);
+        this.ensureOpen();
+        membershipNative(this.socket, multicastAddress, null, false);
     }
     setRecvBufferSize(size: uint32): void {
         this.ensureOpen();
@@ -240,54 +237,10 @@ export class Socket {
     private ensureOpen(): void {
         if (this.isClosed()) throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");
     }
-    private ensureBound(): void {
-        using guard = this.state.value.lock();
-        if (guard.value.closed || !guard.value.bound) {
-            throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");
-        }
-    }
-    private async bindTask(
-        port: uint32,
-        address: string | null
-    ): Task<void> {
+    private async bindTask(port: uint32, address: string | null): Task<void> {
         checkPort(port);
-        const state = copy(this.state);
-        const native = this.socket;
-        let closed = false;
-        let taken = false;
-        {
-            using guard = state.value.lock();
-            closed = guard.value.closed;
-            taken = guard.value.bound || guard.value.binding;
-            if (!closed && !taken) {
-                guard.value.binding = true;
-            }
-        }
-        if (closed) {
-            throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");
-        }
-        if (taken) {
-            throw new Error("ERR_SOCKET_ALREADY_BOUND: Socket is already bound");
-        }
-        try {
-            if (address !== null) {
-                native.bind(float64(port), address);
-            } else {
-                native.bind(float64(port));
-            }
-            await waitListening(native);
-            {
-                using guard = state.value.lock();
-                guard.value.binding = false;
-                guard.value.bound = true;
-            }
-        } catch (error) {
-            {
-                using guard = state.value.lock();
-                guard.value.binding = false;
-            }
-            throw move(error);
-        }
+        this.ensureOpen();
+        await bindNative(this.socket, port, address);
     }
     private async connectTask(port: uint32, address: string | null): Task<void> {
         checkPort(port);
@@ -315,7 +268,6 @@ export class Socket {
                 using guard = state.value.lock();
                 guard.value.connecting = false;
                 guard.value.connected = true;
-                guard.value.bound = true;
             }
         } catch (error) {
             {
@@ -354,12 +306,7 @@ export class Socket {
             throw new Error("ERR_SOCKET_DGRAM_NOT_CONNECTED: Not connected");
         }
         try {
-            const sent = await sendNative(native, move(message), port, address);
-            {
-                using guard = state.value.lock();
-                guard.value.bound = true;
-            }
-            return sent;
+            return await sendNative(native, move(message), port, address);
         } finally {
             {
                 using guard = state.value.lock();

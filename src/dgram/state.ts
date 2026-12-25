@@ -1,15 +1,11 @@
 export class SocketStatus {
     closed: boolean;
-    binding: boolean;
-    bound: boolean;
     connecting: boolean;
     connected: boolean;
     pendingSends: uint32;
 
     constructor() {
         this.closed = false;
-        this.binding = false;
-        this.bound = false;
         this.connecting = false;
         this.connected = false;
         this.pendingSends = 0;

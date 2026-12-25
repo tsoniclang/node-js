@@ -2,16 +2,33 @@ import { coded, subscribe } from "./events/transport.mjs";
 import { createSocket as nodeCreateSocket } from "dgram";
 
 export function createSocketNative(family, reuseAddr, ipv6Only, recvBufferSize, sendBufferSize) {
+    const options = { type: family };
+    if (reuseAddr !== null) options.reuseAddr = reuseAddr;
+    if (ipv6Only !== null) options.ipv6Only = ipv6Only;
+    if (recvBufferSize !== null) options.recvBufferSize = recvBufferSize;
+    if (sendBufferSize !== null) options.sendBufferSize = sendBufferSize;
+    return nodeCreateSocket(options);
+}
+
+export function setTTLNative(socket, ttl, multicast) {
     try {
-        const options = { type: family };
-        if (reuseAddr !== null) options.reuseAddr = reuseAddr;
-        if (ipv6Only !== null) options.ipv6Only = ipv6Only;
-        if (recvBufferSize !== null) options.recvBufferSize = recvBufferSize;
-        if (sendBufferSize !== null) options.sendBufferSize = sendBufferSize;
-        return nodeCreateSocket(options);
-    } catch (error) {
-        throw coded(error);
-    }
+        if (multicast) socket.setMulticastTTL(ttl);
+        else socket.setTTL(ttl);
+    } catch (error) { throw coded(error); }
+}
+
+export function setFlagNative(socket, enabled, broadcast) {
+    try {
+        if (broadcast) socket.setBroadcast(enabled);
+        else socket.setMulticastLoopback(enabled);
+    } catch (error) { throw coded(error); }
+}
+
+export function membershipNative(socket, group, local, add) {
+    try {
+        if (add) socket.addMembership(group, local ?? undefined);
+        else socket.dropMembership(group, local ?? undefined);
+    } catch (error) { throw coded(error); }
 }
 
 function waitFor(socket, event, start) {
@@ -30,15 +47,18 @@ function waitFor(socket, event, start) {
         socket.on("error", failed);
         socket.on("close", closed);
         try {
-            if (start) start();
+            start();
         } catch (error) {
             failed(error);
         }
     });
 }
 
-export function waitListening(socket) {
-    return waitFor(socket, "listening");
+export function bindNative(socket, port, address) {
+    return waitFor(socket, "listening", () => {
+        if (address === null) socket.bind(port);
+        else socket.bind(port, address);
+    });
 }
 
 export function closeSocket(socket) {
