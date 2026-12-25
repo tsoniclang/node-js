@@ -85,7 +85,7 @@ export class InterfaceHandle implements Copyable {
     }
 
     isClosed(): boolean {
-        return this.reader.value.ended.load();
+        return this.reader.value.ended.value.load();
     }
 
     lines(): AsyncSequence<string> {
