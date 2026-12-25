@@ -53,12 +53,13 @@ paths with a native callback and with a moved, releasable capture.
 ```
 src/timers.ts
 src/timers/promises.ts
+src/timers/wait.ts
 src/timers.mjs
 src/timers.rules.json
-src/timers/promises.mjs
-src/timers/promises.rules.json
-src/timers/handles.ts
-src/timers/handles.rules.json
+src/timers/wait.mjs
+src/timers/wait.rules.json
+src/timers/tokens.ts
+src/timers/tokens.rules.json
 ```
 
 **Omissions.** `setTimeout` with extra arguments (`...args`) and callback options (`AbortSignal`): the form has no variadic callback arguments and no `AbortSignal`; capture values in the owned callback or write a small class. Node's `Timeout[Symbol.toPrimitive]` and `_idleTimeout`/`_onTimeout` fields: symbols and platform fields are not exposed. `timers` `promises` callback-style `setTimeout` re-export: the task form is in `node:timers/promises`.
@@ -82,12 +83,16 @@ export function schedulerWait(milliseconds: uint32): Task<void>;
 
 **Behavior.** The returned task delivers errors at `await`. On JavaScript overflow follows the same one-millisecond rule and warning as callback timers. `setImmediate` resolves on the next turn; `TimerOptions.ref` is a boolean (`false` lets the program exit without waiting, `null` means Node's default `true`). `setInterval` yields a monotonically increasing `uint32` tick count starting at 0, one per tick; each `for await` next waits for the following tick. The `AsyncSequence<uint32>` is produced by a Tsonic async generator in `src/timers/promises.ts` over the bridge's repeated tick wait; the native file never constructs an `AsyncSequence`. Closing the `AsyncSequence` clears the interval and cannot fail; the sequence ends only when closed or when a native wait fails. `schedulerWait` uses the same timer wait as `setTimeout`. A full `scheduler` as a Node `Scheduler` object with `wait`/`yield` methods is not exposed because its methods are dynamic; `schedulerWait` is its useful operation. All inputs are values; no block is kept by the library except the timer itself.
 
-**JavaScript implementation.** `src/timers/promises.mjs` calls the Node
-promise timers. A Tsonic guard holds an AbortController handle for each
+**JavaScript implementation.** `src/timers/wait.mjs` calls the Node
+promise timers. The private `src/timers/wait.ts` owns the platform waits.
+A Tsonic guard holds an AbortController handle for each
 one-shot wait and cancels it when the task is dropped. The interval
 adapter waits for one native iterator result at a time. The Tsonic
 generator owns the tick count and closes the native iterator from its
 finally block, aborting a pending wait. Both modules pass each delay directly to Node.
+The native Mojo pending value already cancels its own wait, so only the
+JavaScript implementation needs a guard. The two callback handle types,
+options, overloads and interval generator have a single shared declaration.
 
 **Omissions.** `setInterval` payload `value` generic argument (Node yields arbitrary values): the form yields the tick count only, because a generic value could be a non-copyable owner; wrap your own value. `AbortSignal` in `TimerOptions`: no abort signal type; close the returned task/sequence or use `node:timers` `Timeout.close`. `scheduler` object and `scheduler.yield()`: omitted as above; `schedulerWait` covers waiting. `setTimeout` concurrency with `ref: false` and process exit: behavior follows Node's event loop and is not fixed across platforms except that `unref` does not keep the program alive.
 
@@ -99,7 +104,7 @@ callback scheduling, interval cancellation and native callback errors.
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/timers/handles.ts`. Only this package can name them. The constructor
+`src/timers/tokens.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
 Check an immediate closed again after delivery, an interval which stays
@@ -114,5 +119,6 @@ live until explicit close and defaults on each promise option object.
 - `contract/cases/timers/ticks.out`, `contract/cases/timers/ticks.ts`
 - `contract/cases/timers/wait.out`, `contract/cases/timers/wait.ts`
 - `src/timers.mjs`, `src/timers.rules.json`, `src/timers.ts`
-- `src/timers/handles.rules.json`, `src/timers/handles.ts`
-- `src/timers/promises.mjs`, `src/timers/promises.rules.json`, `src/timers/promises.ts`
+- `src/timers/tokens.rules.json`, `src/timers/tokens.ts`
+- `src/timers/promises.ts`
+- `src/timers/wait.mjs`, `src/timers/wait.rules.json`, `src/timers/wait.ts`
