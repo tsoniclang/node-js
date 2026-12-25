@@ -157,7 +157,7 @@ the test directory. No certificate or private key is installed with the module.
 - `getPeerCertificate()` returns a copy of the certificate strings, or `null` before the handshake or when the peer sent none. No native X.509 handle is exposed. `getCipherName`, `getProtocol`, `getAlpnProtocol` and `getServername` return copies or `null`.
 - `read`/`readText`/`write`/`end`/`close`, backpressure, pending-task failure and half-close follow `node:net`. `close()` destroys the TLS session immediately and fails pending tasks once. `end()`/`end(text)`/`end(bytes)` flush, then send close-notify.
 - `SecureContext` wraps the private handle type from `src/tls/handles.ts`; only `createSecureContext` and the SNI callback glue create instances. `createServer` creates its initial context from `key`/`cert` or `pfx`, `ca`, `passphrase`, the version limits, `ciphers`, `sigalgs`, `ecdhCurve`, `secureProtocol`, `alpnProtocols` and `ticketKeys`. The no-argument `ServerOptions` constructor initializes every field with `null` defaults and permits an initially empty context. A server may choose a context later through SNI. Node parses each supplied credential, including a CA without a client certificate. Establishing a verified connection still requires an appropriate identity. The `(key, cert)` constructor initializes every field and sets both credentials. Each constructor initializes the whole object. `pfx` and `ticketKeys` bytes are copied at the call. A malformed credential or option throws at the call. `createServer` does not listen until `listen`. A bind failure rejects `listen` and reaches `onError`; if the task is not awaited there is no unhandled rejection. Only a successful handshake reaches `onSecureConnection`. A failed handshake reaches `onError` and closes the connection.
-- `setTicketKeys` accepts exactly 48 copied bytes and `getTicketKeys` returns a copy of the current 48 bytes; `setSecureContext` follows the context replacement rule below. `alpnCallback` runs synchronously during the handshake with the SNI name and offered protocols and returns the selected protocol or `null` (no selection); a thrown error aborts the handshake and is reported as a TLS error.
+- `getTicketKeys` returns an owned copy of an opaque value. `setTicketKeys` accepts that value on any server with the same provider. Node requires exactly 48 bytes. The provider defines the size because it owns ticket encryption and authentication. `setSecureContext` follows the context replacement rule below. `alpnCallback` runs synchronously during the handshake with the SNI name and offered protocols and returns the selected protocol or `null` (no selection); a thrown error aborts the handshake and is reported as a TLS error.
 - Handler tasks passed to `createServer` and `onSecureConnection` are started and observed by the wrapper. A failure reaches `onError` and closes the socket; it never escapes the event loop or becomes an unobserved rejection. With no `onError` subscriber the wrapper still observes the failure and closes the socket.
 - `setSecureContext` affects new handshakes only; established sockets keep their original context. `sniCallback` runs synchronously during the handshake on the program thread; returning `null` keeps the default context, and a thrown error aborts the handshake and is reported as a TLS error. Both callbacks run on the program thread and keep no wrapper value after the call.
 - `close()` on the server stops accepting and waits for open sockets; the caller owns sockets delivered to `onSecureConnection`/`connect` and must close them. `SecureContext` is retained by the server or socket that uses it and has no close.
@@ -203,7 +203,7 @@ The following scenarios are test requirements.
 - `checkServerIdentity` returns `null` for a matching name and an `Error` text with a TLS code for a mismatch.
 - server and client connect using `pfx` bytes and a passphrase.
 - `sigalgs` and `ecdhCurve` configure the handshake. Invalid values throw at `createServer` or fail the `connect` task.
-- `setTicketKeys` round-trips 48 bytes through `getTicketKeys`; another length throws `ERR_INVALID_ARG_VALUE`.
+- Transfer the full value from one server to another and compare every byte. A wrong length throws `ERR_INVALID_ARG_VALUE` with the expected byte count before changing any key.
 - `alpnCallback` selects a protocol from the offered list and reports it through `getAlpnProtocol()`.
 
 ## JavaScript implementation
@@ -258,7 +258,11 @@ replacement options and that a connection with a malformed context
 fails at await. A connection without a listener is destroyed.
 The two ticket operations have no failure after the public length
 check. The context belongs to the server and Node accepts a buffer of
-exactly 48 bytes. Keep the copy at each ownership boundary.
+exactly 48 bytes. Keep the copy at each ownership boundary. The
+JavaScript platform test checks the size, changes the caller’s copy
+and confirms that each server retains its keys. Use an ephemeral local
+certificate to resume a session on the second server after transfer.
+Check TLS 1.2 and TLS 1.3 separately.
 
 The tail client reads bytes 61 E2 in hexadecimal until EOF. It checks
 that the decoder emits `a` and one replacement character and a second
