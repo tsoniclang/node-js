@@ -9,7 +9,8 @@ import {
     workerData
 } from "worker_threads";
 import { getEventListeners } from "events";
-import { coded, subscribe } from "./events/transport.mjs";
+import { keep } from "./events/kept.mjs";
+import { coded, holdListeners, subscribe } from "./events/transport.mjs";
 
 // Aliases of one endpoint share its closed state, including during a transfer.
 let endpointState;
@@ -171,31 +172,30 @@ export function portClose(handle) {
 }
 export function portIsClosed(handle) { return handle.closed; }
 
-function listen(target, name, callback) {
-    target.addEventListener(name, callback);
-    return () => target.removeEventListener(name, callback);
-}
-
 export function onPortMessage(handle, listener) {
-    const remove = listen(handle.port, "message", event => {
+    if (handle.closed) { keep(listener).end(); return () => {}; }
+    const remove = subscribe(handle.port, "message", listener, (call, event) => {
         if (handle.closed) return;
         const data = message(handle.port, event.data);
-        if (data !== null) listener(data, event.ports.map(endpoint));
+        if (data !== null) call(data, event.ports.map(endpoint));
     });
     if (handle.port === parentPort) handle.port.start();
     return remove;
 }
 
 export function onPortMessageError(handle, listener) {
+    if (handle.closed) { keep(listener).end(); return () => {}; }
     return subscribe(handle.port, "messageerror", listener, (call, error) => call(coded(error)));
 }
 
 export function onPortClose(handle, listener) {
+    if (handle.closed) { keep(listener).end(); return () => {}; }
     return subscribe(handle.port, "close", listener);
 }
 
 export function createBroadcastChannel(name) {
-    return { channel: new BroadcastChannel(name), closed: false };
+    const channel = new BroadcastChannel(name);
+    return { channel, group: holdListeners(channel), closed: false };
 }
 
 export function channelPost(handle, data) {
@@ -207,19 +207,22 @@ export function channelClose(handle) {
     if (handle.closed) return;
     handle.channel.close();
     handle.closed = true;
+    handle.group.end();
 }
 
 export function channelIsClosed(handle) { return handle.closed; }
 export function channelName(handle) { return handle.channel.name; }
 
 export function onChannelMessage(handle, listener) {
-    return listen(handle.channel, "message", event => {
+    if (handle.closed) { keep(listener).end(); return () => {}; }
+    return subscribe(handle.channel, "message", listener, (call, event) => {
         if (handle.closed) return;
         const data = message(handle.channel, event.data);
-        if (data !== null) listener(data);
+        if (data !== null) call(data);
     });
 }
 
 export function onChannelMessageError(handle, listener) {
-    return listen(handle.channel, "messageerror", event => listener(coded(event.error ?? event.data)));
+    if (handle.closed) { keep(listener).end(); return () => {}; }
+    return subscribe(handle.channel, "messageerror", listener, (call, event) => call(coded(event.error ?? event.data)));
 }

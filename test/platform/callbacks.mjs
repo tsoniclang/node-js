@@ -1,3 +1,7 @@
+import { invokeLater } from "../../src/readline/platform.mjs";
+import { withServerCallbacks } from "../../src/tls/context.mjs";
+import { watchErrors } from "../../src/fs/watch.mjs";
+import { channelClose, createBroadcastChannel, createMessageChannel, onChannelMessage, onPortMessage, portClose } from "../../src/worker_threads.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { EventEmitter, once } from "node:events";
@@ -112,4 +116,79 @@ for (const reusable of [false, true]) {
     const [error] = await failure;
     assert.equal(error.message, "listener");
     assert.deepEqual(target.eventNames(), []);
+}
+
+// globals-js 281c4b47965e7f7cb9fae99e703bfa366c72d06c test/contract/retention.mjs
+const checker = readFileSync(new URL("../contract/retention.mjs", import.meta.url));
+assert.equal(createHash("sha256").update(checker).digest("hex"), "32c47ba51e1e892e0c26fa253dd9bec7393536471dfb2e69c694b20b9d76de3b");
+
+for (const fails of [true, false]) {
+    const sni = capture(), alpn = capture();
+    if (fails) {
+        assert.throws(() => withServerCallbacks(sni.listener, alpn.listener, () => { throw new Error("options"); }), /options/);
+    } else {
+        const server = withServerCallbacks(sni.listener, alpn.listener, (first, second) => {
+            const target = new EventEmitter();
+            target.on("select", first);
+            target.on("negotiate", second);
+            return target;
+        });
+        const first = holdListeners(server), second = holdListeners(server);
+        server.emit("close");
+        first.end();
+        assert.deepEqual(sni.events, []);
+        assert.deepEqual(alpn.events, []);
+        server.emit("select");
+        server.emit("negotiate");
+        second.end();
+    }
+    assert.deepEqual(sni.events, fails ? ["end"] : called);
+    assert.deepEqual(alpn.events, fails ? ["end"] : called);
+}
+
+for (const fails of [true, false]) {
+    const answer = capture(() => { if (fails) throw new Error("answer"); });
+    const pending = fails && once(process, "uncaughtException");
+    invokeLater(answer.listener, "yes");
+    assert.deepEqual(answer.events, []);
+    if (fails) assert.equal((await pending)[0].message, "answer");
+    else await turn();
+    assert.deepEqual(answer.events, called);
+}
+
+for (const closed of [false, true]) {
+    const watcher = new EventEmitter();
+    const { events, listener } = capture();
+    const stop = watchErrors({ watcher, closed }, listener);
+    assert.deepEqual(events, closed ? ["end"] : []);
+    watcher.emit("close");
+    stop();
+    assert.deepEqual(events, ["end"]);
+}
+
+{
+    const { port1, port2 } = createMessageChannel();
+    const port = capture();
+    const closed = once(port1.port, "close");
+    const stop = onPortMessage(port1, port.listener);
+    portClose(port1);
+    portClose(port2);
+    await closed;
+    assert.deepEqual(port.events, ["end"]);
+    stop();
+    const late = capture();
+    onPortMessage(port1, late.listener);
+    assert.deepEqual(late.events, ["end"]);
+}
+{
+    const channel = createBroadcastChannel("callbacks-" + process.pid);
+    const first = capture(() => channelClose(channel)), last = capture();
+    onChannelMessage(channel, first.listener);
+    onChannelMessage(channel, last.listener);
+    channel.channel.dispatchEvent(new MessageEvent("message", { data: "stop" }));
+    assert.deepEqual(first.events, called);
+    assert.deepEqual(last.events, ["end"]);
+    const late = capture();
+    onChannelMessage(channel, late.listener);
+    assert.deepEqual(late.events, ["end"]);
 }

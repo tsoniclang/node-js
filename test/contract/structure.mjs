@@ -1,3 +1,4 @@
+import { checkRetention } from "./retention.mjs";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -110,4 +111,5 @@ for (const [file, name] of owners) {
         assert(target === name || modules.get(name).allowed.includes(target), file + " imports " + target);
     }
 }
+checkRetention(join(root, "src"), new Map());
 console.log(modules.size + " modules, " + owners.size + " files checked");

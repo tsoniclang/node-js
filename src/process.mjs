@@ -54,41 +54,24 @@ export function onBeforeExitNative(listener) {
 }
 
 export function onUncaughtNative(listener) {
-    const handler = error => {
-        const message = messageOf(error);
+    return subscribe(process, "uncaughtException", listener, (call, error) => {
         const code = error !== null && typeof error === "object" && typeof error.code === "string"
             ? error.code
             : "";
-        listener(message, code);
-    };
-    process.on("uncaughtException", handler);
-    return () => {
-        process.removeListener("uncaughtException", handler);
-    };
+        call(messageOf(error), code);
+    }, "exit");
 }
 
 export function onUnhandledNative(listener) {
-    const handler = reason => {
-        listener(messageOf(reason));
-    };
-    process.on("unhandledRejection", handler);
-    return () => {
-        process.removeListener("unhandledRejection", handler);
-    };
+    return subscribe(process, "unhandledRejection", listener, (call, reason) => call(messageOf(reason)), "exit");
 }
 
 export function onSignalNative(signal, listener) {
-    const handler = () => {
-        listener();
-    };
     try {
-        process.on(signal, handler);
+        return subscribe(process, signal, listener, call => call(), "exit");
     } catch (error) {
         throw coded(error);
     }
-    return () => {
-        process.removeListener(signal, handler);
-    };
 }
 
 export function stdoutIsTTY() {
@@ -121,13 +104,7 @@ export function stdinIsTTY() {
 
 export function onOutputResize(isError, listener) {
     const stream = isError ? process.stderr : process.stdout;
-    const handler = () => {
-        listener();
-    };
-    stream.on("resize", handler);
-    return () => {
-        stream.removeListener("resize", handler);
-    };
+    return subscribe(stream, "resize", listener);
 }
 
 export function emitWarningNative(warning, isError, type, code, detail) {
@@ -154,17 +131,13 @@ export function emitWarningNative(warning, isError, type, code, detail) {
 }
 
 export function onWarningNative(listener) {
-    const handler = warning => {
+    return subscribe(process, "warning", listener, (call, warning) => {
         const error = warning instanceof Error ? warning : new Error(messageOf(warning));
         const type = typeof error.name === "string" && error.name.length > 0
             ? error.name
             : "Warning";
         const code = typeof error.code === "string" ? error.code : null;
         const detail = typeof error.detail === "string" ? error.detail : null;
-        listener(error, type, code, detail);
-    };
-    process.on("warning", handler);
-    return () => {
-        process.removeListener("warning", handler);
-    };
+        call(error, type, code, detail);
+    }, "exit");
 }

@@ -1,3 +1,4 @@
+import { keep } from "../events/kept.mjs";
 import { createInterface } from "node:readline";
 import { Readable, Writable } from "node:stream";
 
@@ -65,8 +66,10 @@ export class Editor {
 }
 
 export function invokeLater(callback, answer) {
+    const call = keep(callback);
     queueMicrotask(() => {
-        callback(answer);
+        try { call(answer); }
+        finally { call.end(); }
     });
 }
 

@@ -1,6 +1,6 @@
 import { StringDecoder } from "string_decoder";
 import { constants as osConstants } from "os";
-import { coded } from "../events/transport.mjs";
+import { coded, subscribe } from "../events/transport.mjs";
 export {
     onOutputResize, stderrColumns, stderrIsTTY, stderrRows, stdinIsTTY,
     stdoutColumns, stdoutIsTTY, stdoutRows, writeError, writeOut
@@ -53,37 +53,20 @@ export function signalSupported(signal, child) {
     return Object.hasOwn(osConstants.signals, child ? signal.toUpperCase() : signal);
 }
 
+function report(call, error) {
+    call(error instanceof Error ? error : new Error(String(error)));
+}
+
 export function onOutputError(isError, listener) {
-    const stream = isError ? process.stderr : process.stdout;
-    const handler = error => {
-        listener(error instanceof Error ? error : new Error(String(error)));
-    };
-    stream.on("error", handler);
-    return () => {
-        stream.removeListener("error", handler);
-    };
+    return subscribe(isError ? process.stderr : process.stdout, "error", listener, report);
 }
 
 export function onOutputDrain(isError, listener) {
-    const stream = isError ? process.stderr : process.stdout;
-    const handler = () => {
-        listener();
-    };
-    stream.on("drain", handler);
-    return () => {
-        stream.removeListener("drain", handler);
-    };
+    return subscribe(isError ? process.stderr : process.stdout, "drain", listener);
 }
 
 export function onInputError(listener) {
-    const stream = process.stdin;
-    const handler = error => {
-        listener(error instanceof Error ? error : new Error(String(error)));
-    };
-    stream.on("error", handler);
-    return () => {
-        stream.removeListener("error", handler);
-    };
+    return subscribe(process.stdin, "error", listener, report);
 }
 
 export function processReleaseName() {

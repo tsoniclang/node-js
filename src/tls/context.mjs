@@ -1,5 +1,21 @@
 import { Buffer } from "buffer";
-import { coded } from "../events/transport.mjs";
+import { keep } from "../events/kept.mjs";
+import { coded, onLastRelease } from "../events/transport.mjs";
+
+export function withServerCallbacks(select, negotiate, create) {
+    const sni = select === null ? null : keep(select);
+    const alpn = negotiate === null ? null : keep(negotiate);
+    try {
+        const server = create(sni, alpn);
+        if (sni) onLastRelease(server, sni.end);
+        if (alpn) onLastRelease(server, alpn.end);
+        return server;
+    } catch (error) {
+        sni?.end();
+        alpn?.end();
+        throw coded(error);
+    }
+}
 
 function copyPfx(pfx) {
     if (pfx === null) return null;

@@ -12,21 +12,19 @@ import {
 import { Buffer } from "buffer";
 import { finishOnce, coded, premature, subscribe } from "./events/transport.mjs";
 
-import { buildServerOptions, buildConnectOptions, buildContextOptions } from "./tls/context.mjs";
+import { withServerCallbacks, buildServerOptions, buildConnectOptions, buildContextOptions } from "./tls/context.mjs";
 
 export function createServerNode(
     key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion,
     ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, select, negotiate
 ) {
-    try {
+    return withServerCallbacks(select, negotiate, (sni, alpn) => {
         const options = buildServerOptions(
             key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion,
-            ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, select, negotiate
+            ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, sni, alpn
         );
         return nodeCreateServer(options);
-    } catch (error) {
-        throw coded(error);
-    }
+    });
 }
 
 export function connectNode(

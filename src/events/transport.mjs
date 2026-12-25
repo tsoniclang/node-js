@@ -41,7 +41,10 @@ export class ListenerGroup {
 
     end() {
         if (--this.owners !== 0) return;
-        if (this.listeners) for (const detach of this.listeners) detach();
+        if (this.listeners) {
+            for (const detach of this.listeners) detach();
+            this.listeners.clear();
+        }
         this.finish();
     }
 
@@ -51,16 +54,23 @@ export class ListenerGroup {
     }
 }
 
-export function holdListeners(target) {
-    const shared = target[registrations];
-    if (shared?.owners) {
-        shared.owners++;
-        return shared;
+function listenerGroup(target) {
+    const group = target[registrations] ??= new ListenerGroup();
+    if (!group.listeners) {
+        group.listeners = new Set();
+        group.owners = 0;
     }
-    const group = new ListenerGroup();
-    group.listeners = new Set();
-    target[registrations] = group;
     return group;
+}
+
+export function holdListeners(target) {
+    const group = listenerGroup(target);
+    group.owners++;
+    return group;
+}
+
+export function onLastRelease(target, action) {
+    listenerGroup(target).listeners.add(action);
 }
 
 function errorGroup(target) {
@@ -84,6 +94,9 @@ export function subscribeFailure(target, listener) {
 
 export function subscribe(target, event, listener, adapt, last = target[registrations]?.listeners ?? "close") {
     const grouped = typeof last !== "string";
+    // A MessagePort also supports on(), which discards the transferred ports.
+    const events = typeof target.on !== "function" ||
+        (event === "message" && typeof target.addEventListener === "function");
     const kept = keep(listener);
     function invoke(...args) {
         try {
@@ -95,13 +108,15 @@ export function subscribe(target, event, listener, adapt, last = target[registra
     }
     function detach() {
         if (kept.ended) return;
-        target.removeListener(event, invoke);
+        if (events) target.removeEventListener(event, invoke);
+        else target.removeListener(event, invoke);
         if (grouped) last.delete(detach);
         else if (event !== last) target.removeListener(last, detach);
         kept.end();
     }
     try {
-        target.on(event, invoke);
+        if (events) target.addEventListener(event, invoke);
+        else target.on(event, invoke);
         if (grouped) last.add(detach);
         else if (event !== last) target.once(last, detach);
         return detach;

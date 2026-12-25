@@ -6,7 +6,7 @@ import {
 } from "https";
 import { coded } from "./events/transport.mjs";
 import { headerObject } from "./http/base-native.mjs";
-import { buildServerOptions, buildConnectOptions, buildContextOptions } from "./tls/context.mjs";
+import { withServerCallbacks, buildServerOptions, buildConnectOptions, buildContextOptions } from "./tls/context.mjs";
 export { setSecureContextNode, setTicketKeysNode, getTicketKeysNode, onSecureConnection } from "./tls.mjs";
 
 export function createAgent(
@@ -56,10 +56,10 @@ export function createServerNode(
     ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, select, negotiate,
     keepAliveTimeout, headersTimeout, requestTimeout, maxHeadersCount, maxRequestsPerSocket
 ) {
-    try {
+    return withServerCallbacks(select, negotiate, (sni, alpn) => {
         const options = buildServerOptions(
             key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion,
-            ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, select, negotiate
+            ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, sni, alpn
         );
         if (keepAliveTimeout !== null) options.keepAliveTimeout = keepAliveTimeout;
         if (headersTimeout !== null) options.headersTimeout = headersTimeout;
@@ -68,9 +68,7 @@ export function createServerNode(
         if (maxHeadersCount !== null) server.maxHeadersCount = maxHeadersCount;
         if (maxRequestsPerSocket !== null) server.maxRequestsPerSocket = maxRequestsPerSocket;
         return server;
-    } catch (error) {
-        throw coded(error);
-    }
+    });
 }
 
 export { getConnectionsNative } from "./net.mjs";

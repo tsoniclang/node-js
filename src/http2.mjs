@@ -7,7 +7,7 @@ import {
 } from "http2";
 import { finishOnce, coded, premature, subscribe } from "./events/transport.mjs";
 import { headersToArrays } from "./http/base-native.mjs";
-import { buildServerOptions, buildContextOptions } from "./tls/context.mjs";
+import { withServerCallbacks, buildServerOptions, buildContextOptions } from "./tls/context.mjs";
 
 export {
     emitServerError,
@@ -34,13 +34,13 @@ export function createServerNode(settings, peers) {
 export function createSecureServerNode(
     key, cert, ca, passphrase, minVersion, maxVersion, alpnProtocols, sniResolver, settings, peers
 ) {
-    try {
+    return withServerCallbacks(sniResolver, null, sni => {
         const options = buildServerOptions(
             key, cert, null, ca, passphrase, null, null, minVersion, maxVersion,
-            null, null, null, null, null, alpnProtocols, sniResolver, null
+            null, null, null, null, null, alpnProtocols, sni, null
         );
         return nodeCreateSecureServer(configure(options, settings, peers));
-    } catch (error) { throw coded(error); }
+    });
 }
 
 export function connectNode(
