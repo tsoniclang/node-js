@@ -212,6 +212,14 @@ subscription uses EventSubscription and its native remover.
 An existing signal can still reject listener registration. The adapter
 preserves the platform error code, including EINVAL. Nothing runs at import.
 
+Use `subscribe` for process events through exit and for stream events
+through source close. Subscription close ends its own captured listener
+once, including when another wrapper keeps the underlying stream open.
+Check captured values for a signal, warning, drain and resize without
+emitting an event. Also check input and output errors, uncaught exceptions
+and rejections. A rejected registration ends the callback before returning
+the error.
+
 ### Behavior and contract
 
 - `WriteStream.write(text): void` is synchronous. Asynchronous writers use the byte overload with `Task<void>` and `writable()` returns the shared `node:stream` `Writable` over the same process output. `write` takes `owned<uint8[]>` because the platform may keep the buffer until flush; the shared stream adapter retains the owned bytes until completion.
@@ -305,6 +313,9 @@ Reading the current mask uses the no-argument form, also in a worker.
 
 ### Files of process
 
+- `contract/cases/process/streams-release.out`, `contract/cases/process/streams-release.ts`
+- `contract/cases/process/warning-release.out`, `contract/cases/process/warning-release.ts`
+- `contract/cases/process/signal-release.out`, `contract/cases/process/signal-release.ts`
 - `contract/cases/process/env.out`, `contract/cases/process/env.ts`
 - `contract/cases/process/handles.out`, `contract/cases/process/handles.ts`
 - `contract/cases/process/pipes.out`, `contract/cases/process/pipes.ts`

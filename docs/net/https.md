@@ -243,6 +243,9 @@ An `Agent` is a `Copyable` handle to a mutable connection pool. Use
 `copy(agent)` to share it with request options while retaining the
 original handle. Both refer to the same pool.
 
+The [TLS construction helper](tls.md) owns the SNI and ALPN callbacks
+through construction failure or the last server wrapper release.
+
 ### Files of https
 
 - `contract/cases/https/late-errors.out`, `contract/cases/https/late-errors.ts`

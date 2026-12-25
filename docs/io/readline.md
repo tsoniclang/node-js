@@ -72,6 +72,9 @@ and the callback and task wrappers share one implementation. An unread or
 partly read sequence owns a guard for the subscription. Explicit close and
 last-owner cleanup release the input task without ending a shared stream.
 
+The deferred answer in `invokeLater` keeps one callback. End it in
+the same microtask after invocation, even if the callback throws.
+
 The interface exposes neither platform event maps nor key bindings. Tab
 completion callbacks, signal hooks, saved history, descriptors, and the
 symbol iterator are outside this surface. Use lines for iteration and

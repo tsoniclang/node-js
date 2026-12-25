@@ -338,6 +338,9 @@ ones that outlive close. Keep the server available for further requests.
 Test two late failures after close, with and without an error listener,
 and check that completion of the first leaves the second observed.
 
+The [TLS construction helper](tls.md) owns the SNI callback
+through construction failure or the last server wrapper release.
+
 ### Files of http2
 
 - `contract/cases/http2/late-errors.out`, `contract/cases/http2/late-errors.ts`

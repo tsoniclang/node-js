@@ -89,6 +89,15 @@ file has two owners. Compare all package imports and re-exports against
 the allowed module edges. Reject cycles, including cycles in the map.
 The public entries must be exactly the files outside the private list.
 
+The structure check uses `test/contract/retention.mjs` from globals-js.
+The platform check verifies that copy. For each owned callback input in
+a native declaration, follow the implementation through named helpers
+to `keep` or `subscribe`. Include function aliases and nullable callbacks.
+The only exceptions permitted are calls that use the function only
+synchronously, identified by file, declaration and input position with
+a reason. Fail a stale exception. The installed lifetime checks also
+exercise release of real captured values.
+
 Use the limits in [the high-level design](HLD.md). The folder count
 groups companions by stem, including diagnostic expectations. Give
 every folder a subject. Reject `internal`, `misc`, `common` and
@@ -427,6 +436,8 @@ An internal handle parameter is visible only to the package that owns it.
 Only a class with no public construction path uses a private constructor.
 
 ### Files of contract
+
+- `test/contract/retention.mjs`
 
 - `test/contract/scope.mjs`
 - `test/contract/structure.mjs`

@@ -167,8 +167,19 @@ An accepted Node worker termination resolves on exit or immediately
 after exit. The wrapper rejects a repeated outstanding termination
 before calling Node. Exiting with a nonzero status still resolves.
 
+The event transport owns each port and broadcast subscription. Use
+EventTarget registration for message events, so the transferred ports
+are available and registration does not start a stopped message port.
+Subscription close releases its callback once. Final port close or
+the explicit close of a broadcast channel ends remaining callbacks.
+A subscription made after the source has closed ends immediately.
+Check captured owners before and after closing both subscriptions
+and sources.
+
 ### Files of worker_threads
 
+- `contract/cases/worker_threads/channel-release.out`, `contract/cases/worker_threads/channel-release.ts`
+- `contract/cases/worker_threads/port-release.out`, `contract/cases/worker_threads/port-release.ts`
 - `contract/cases/worker_threads/broadcast.out`, `contract/cases/worker_threads/broadcast.ts`
 - `contract/cases/worker_threads/channel.out`, `contract/cases/worker_threads/channel.ts`
 - `contract/cases/worker_threads/exit.out`, `contract/cases/worker_threads/exit.ts`

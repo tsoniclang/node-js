@@ -176,6 +176,15 @@ synchronously. Holding the registration set only stores a reference.
 Ending it can release captures, so their failures follow the native
 callback error channel.
 
+For an EventTarget use its add and remove operations. For an emitter
+use on and removeListener. The same kept registration owns both forms
+of detachment. Message ports deliver a MessageEvent with its transferred
+ports. A broadcast channel has no terminal event, so its own close
+ends its group. A server that receives callbacks in its constructor
+can register them with the group before its first wrapper is made.
+The first wrapper takes the first reference. An option callback ends
+with that group.
+
 ### Files of events
 
 - `contract/cases/events/life.out`, `contract/cases/events/life.ts`

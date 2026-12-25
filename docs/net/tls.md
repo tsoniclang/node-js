@@ -284,8 +284,16 @@ native server handle as TCP and releases registrations with the server.
 TLS sockets have one connection. Their error registrations end after
 both close and settlement of all socket handlers.
 
+The shared server constructor in `src/tls/context.mjs` takes ownership
+of SNI and ALPN callbacks before building any options. Failure ends both.
+Success attaches their end actions to the server listener group until
+the last wrapper ends. Reopening the same server must preserve both
+callbacks. Check construction failure, an unused server and the last
+of two owners. HTTPS and HTTP/2 use this same construction path.
+
 ### Files of tls
 
+- `contract/cases/tls/release.out`, `contract/cases/tls/release.ts`
 - `contract/cases/tls/handshake.out`, `contract/cases/tls/handshake.ts`
 - `contract/cases/tls/break.out`, `contract/cases/tls/break.ts`
 - `contract/cases/tls/tail.out`, `contract/cases/tls/tail.ts`
