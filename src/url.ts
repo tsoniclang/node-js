@@ -29,7 +29,7 @@ declare function paramsToStringNative(params: NodeURLSearchParams): string;
 declare function parseLegacyNative(input: string, parseQueryString: boolean): LegacyParseRecord;
 declare function formatLegacyNative(url: LegacyParseRecord): string;
 
-export class URLSearchParams implements ImplicitlyCopyable {
+export class URLSearchParams implements Copyable {
     private readonly native: NodeURLSearchParams;
 
     constructor() {
@@ -113,7 +113,7 @@ export class URLSearchParams implements ImplicitlyCopyable {
     }
 }
 
-export class URL implements ImplicitlyCopyable {
+export class URL implements Copyable {
     private readonly native: NodeURL;
 
     constructor(input: string) {

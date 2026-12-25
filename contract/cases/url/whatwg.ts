@@ -24,9 +24,11 @@ export function main(): void {
     const live = new URL("https://example.test/p?x=1&x=2", null);
     const params = live.searchParams();
     if ((params.get("x") ?? "") !== "1" || params.getAll("x").count !== 2) throw new Error("search init");
-    params.append("x", "3");
+    const sharedParams = copy(params);
+    const sharedURL = copy(live);
+    sharedParams.append("x", "3");
     if (live.search() !== "?x=1&x=2&x=3" || live.href() !== "https://example.test/p?x=1&x=2&x=3") throw new Error("linked append");
-    live.setSearch("?a=1&a=2");
+    sharedURL.setSearch("?a=1&a=2");
     if ((params.get("a") ?? "") !== "1" || params.getAll("a").count !== 2 || params.has("x")) throw new Error("setSearch live");
     params.set("a", "9");
     if (live.search() !== "?a=9") throw new Error("set via params");

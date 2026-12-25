@@ -9,7 +9,7 @@ export function main(): void {
     if ((parsed.hash ?? "") !== "#frag" || (parsed.search ?? "") !== "?x=1&x=2&q=hello+world") throw new Error("search hash");
     if ((parsed.pathname ?? "") !== "/a/b" || (parsed.path ?? "") !== "/a/b?x=1&x=2&q=hello+world") throw new Error("path");
     if ((parsed.href ?? "") !== original) throw new Error("href");
-    const query = parsed.query;
+    const query = copy(parsed.query);
     if (query === null) throw new Error("query missing");
     if (query.size() !== 3 || (query.get("x") ?? "") !== "1" || query.getAll("x").count !== 2) throw new Error("duplicate query");
     if ((query.get("q") ?? "") !== "hello world") throw new Error("query space");
