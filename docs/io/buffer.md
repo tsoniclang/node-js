@@ -43,9 +43,15 @@ memory and the host Buffer prototype have no Tsonic value-level contract.
 
 ### JavaScript implementation
 
-The Tsonic module owns allocation, comparison, copying, concatenation and
-encoding validation. The native file adapts the platform codecs, predicates
-and constants. Byte length and transcoding take the original names.
+The Tsonic module owns allocation, comparison, copying with list spread,
+encoding validation and the public concatenation operation. It calls
+`joinBytes(parts: Slice<uint8[]>): uint8[]` from `src/text/join.ts`.
+Use the supplied slice bounds, sum byte lengths and reject a total
+above either the language or host limit with ERR_OUT_OF_RANGE.
+Call Node Buffer.concat with that total, keeping all bytes in order.
+Inputs are borrowed only during the call. The result owns its bytes.
+This stateless operation can run on any thread. The native buffer
+module adapts the platform codecs, predicates and constants. Byte length and transcoding take the original names.
 The caller owns every returned byte array. JavaScript takes the low byte
 of each UTF-16 code unit for Latin-1 and ASCII. Mojo takes the low byte
 of each Unicode scalar. For U+1F600 those sequences are [61, 0] and [0].
@@ -63,3 +69,4 @@ independence after input mutation.
 - `contract/cases/buffer/bytes.out`, `contract/cases/buffer/bytes.ts`
 - `src/buffer.mjs`, `src/buffer.rules.json`, `src/buffer.ts`
 - `src/buffer/encoding.ts`
+- `src/text/join.mjs`, `src/text/join.rules.json`, `src/text/join.ts`
