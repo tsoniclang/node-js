@@ -250,17 +250,8 @@ function wordMatches(left: uint32, right: uint32, bits: uint32): boolean {
 }
 
 export function inSubnet(address: IpAddress, network: IpAddress, prefix: int32): boolean {
-    if (address.family !== network.family || prefix < 0) {
-        return false;
-    }
     if (address.family === 4) {
-        if (prefix > 32) {
-            return false;
-        }
         return wordMatches(address.w0, network.w0, uint32(prefix));
-    }
-    if (prefix > 128) {
-        return false;
     }
     let remaining: uint32 = uint32(prefix);
     if (remaining <= 32) {
@@ -304,15 +295,9 @@ function compareWords(a0: uint32, a1: uint32, a2: uint32, a3: uint32, b0: uint32
 }
 
 export function ipCompare(left: IpAddress, right: IpAddress): int32 {
-    if (left.family !== right.family) {
-        return left.family < right.family ? -1 : 1;
-    }
     return compareWords(left.w0, left.w1, left.w2, left.w3, right.w0, right.w1, right.w2, right.w3);
 }
 
 export function inRange(address: IpAddress, start: IpAddress, end: IpAddress): boolean {
-    if (address.family !== start.family || address.family !== end.family) {
-        return false;
-    }
     return ipCompare(address, start) >= 0 && ipCompare(address, end) <= 0;
 }

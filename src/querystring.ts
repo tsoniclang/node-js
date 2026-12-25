@@ -76,33 +76,17 @@ export class QueryString {
 }
 
 export function escape(text: string): string {
-    if (text.isEmpty) {
-        return "";
-    }
-    const bytes = text.toBytes();
-    let parts: string[] = [];
-    let plain: uint8[] = [];
-    for (const byte of bytes) {
+    let result: uint8[] = [];
+    for (const byte of text.toBytes()) {
         if (isUnescapedByte(byte)) {
-            plain.add(byte);
+            result.add(byte);
         } else {
-            if (plain.count > 0) {
-                const textPart = string.fromBytes(plain);
-                if (textPart !== null) {
-                    parts.add(textPart);
-                }
-                plain.clear();
-            }
-            parts.add(percentByte(byte));
+            result.add(37);
+            result.add(hexDigit(byte >> 4));
+            result.add(hexDigit(byte & 15));
         }
     }
-    if (plain.count > 0) {
-        const textPart = string.fromBytes(plain);
-        if (textPart !== null) {
-            parts.add(textPart);
-        }
-    }
-    return parts.join("");
+    return string.fromBytes(result) ?? "";
 }
 
 export function parse(text: string): QueryString {
@@ -120,14 +104,9 @@ export function parse(text: string, options: ParseOptions): QueryString {
         if (maxKeys !== 0 && count >= maxKeys) break;
         count += 1;
         const separator = text.find("&", pos);
-        const segment = separator === null
-            ? text.slice(pos, end)
-            : text.slice(pos, separator);
-        if (segment.isEmpty) {
-            if (separator === null) break;
-            pos = nextChar(text, separator);
-            continue;
-        }
+        const segment = text.slice(pos, separator ?? end);
+        pos = separator === null ? end : nextChar(text, separator);
+        if (segment.isEmpty) continue;
         let keyText = segment;
         let valueText = "";
         const equals = segment.find("=");
@@ -139,14 +118,6 @@ export function parse(text: string, options: ParseOptions): QueryString {
         const name = decodeComponent(keyText, true, decodePercent);
         const value = decodeComponent(valueText, true, decodePercent);
         entries.add(new QueryEntry(name, value));
-        if (separator === null) {
-            break;
-        }
-        const nextPos = separator.next();
-        if (nextPos === null) {
-            break;
-        }
-        pos = move(nextPos);
     }
     return new QueryString(entries);
 }
@@ -217,8 +188,8 @@ function decodeComponent(text: string, plusAsSpace: boolean, decodePercent: bool
                 parts.add(text.slice(literalStart, pos));
             }
             parts.add(" ");
-            literalStart = nextChar(text, pos);
             pos = nextChar(text, pos);
+            literalStart = pos;
             continue;
         }
         pos = nextChar(text, pos);
@@ -233,11 +204,8 @@ function afterPercentTriplet(text: string, at: Position): Position {
     return nextChar(text, nextChar(text, nextChar(text, at)));
 }
 
-function hexDigit(value: uint32): string {
-    if (value < 10) {
-        return string.fromCode(48 + value) ?? "";
-    }
-    return string.fromCode(55 + value) ?? "";
+function hexDigit(value: uint8): uint8 {
+    return value < 10 ? 48 + value : 55 + value;
 }
 
 function hexValue(code: uint32): int32 {
@@ -269,32 +237,18 @@ function isUnescapedByte(byte: uint8): boolean {
 }
 
 function nextChar(text: string, at: Position): Position {
-    const next = at.next();
-    if (next === null) {
-        return text.end;
-    }
-    return move(next);
-}
-
-function percentByte(byte: uint8): string {
-    const value = uint32(byte);
-    return "%" + hexDigit(value / 16) + hexDigit(value % 16);
+    return at.next() ?? text.end;
 }
 
 function percentByteAt(at: Position): int32 {
-    if ((at.code ?? 0) !== 37) {
-        return -1;
-    }
-    const first = at.next();
+    const first = at.after("%");
     if (first === null) {
         return -1;
     }
+    const second = first.next();
+    if (second === null) return -1;
     const high = hexValue(first.code ?? 0);
     if (high < 0) {
-        return -1;
-    }
-    const second = first.next();
-    if (second === null) {
         return -1;
     }
     const low = hexValue(second.code ?? 0);
