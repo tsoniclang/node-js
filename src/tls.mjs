@@ -184,10 +184,7 @@ export function guardServer(server) {
     server.on("error", () => {});
     server.on("tlsClientError", (error, socket) => {
         if (socket !== null && socket !== undefined && !socket.destroyed) {
-            try {
-                socket.destroy();
-            } catch {
-            }
+            socket.destroy();
         }
         try {
             server.emit("error", coded(error));

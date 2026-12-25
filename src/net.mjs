@@ -48,11 +48,7 @@ export function connectNode(host, port, localAddress, localPort, family, autoSel
 }
 
 export function connectPathNode(path) {
-    try {
-        return nodeConnect({ path: path });
-    } catch (error) {
-        throw coded(error);
-    }
+    return nodeConnect({ path });
 }
 
 export function connectSocketNode(socket, host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout) {
@@ -72,11 +68,7 @@ export function connectSocketNode(socket, host, port, localAddress, localPort, f
 }
 
 export function connectSocketPathNode(socket, path) {
-    try {
-        socket.connect({ path: path });
-    } catch (error) {
-        throw coded(error);
-    }
+    socket.connect({ path });
 }
 
 export function waitConnect(socket) {
@@ -156,12 +148,7 @@ export function listenServer(server, port, host) {
 }
 
 export function closeServer(server) {
-    return new Promise((resolve, reject) => {
-        server.close(error => {
-            if (error && error.code !== "ERR_SERVER_NOT_RUNNING") reject(coded(error));
-            else resolve();
-        });
-    });
+    return new Promise(resolve => server.close(() => resolve()));
 }
 
 export function getConnectionsNative(server) {
@@ -234,18 +221,11 @@ function writeChunk(socket, chunk) {
         }
         socket.on("error", onError);
         socket.on("close", onClose);
-        try {
-            socket.write(chunk, (error) => {
-                void chunk;
-                if (error) {
-                    finish(writeFailure(socket, error));
-                } else {
-                    finish();
-                }
-            });
-        } catch (error) {
-            finish(writeFailure(socket, error));
-        }
+        socket.write(chunk, error => {
+            void chunk;
+            if (error) finish(writeFailure(socket, error));
+            else finish();
+        });
     });
 }
 
@@ -290,13 +270,7 @@ export function endSocket(socket) {
         socket.on("finish", onFinish);
         socket.on("error", onError);
         socket.on("close", onClose);
-        if (!socket.writableEnded) {
-            try {
-                socket.end();
-            } catch (error) {
-                finish(coded(error));
-            }
-        }
+        if (!socket.writableEnded) socket.end();
     });
 }
 

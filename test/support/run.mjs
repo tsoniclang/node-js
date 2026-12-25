@@ -61,7 +61,7 @@ function unresolved(name, text) {
 
 function run([program, ...inputs], cwd) {
     return new Promise(done => execFile(program, inputs, { cwd, timeout: 60000 }, (error, output, errors) => {
-        done({ ok: error === null, output, code: error === null ? 0 : error.code, errors });
+        done({ ok: error === null, output, code: error === null ? 0 : error.code, signal: error?.signal, errors });
     }).stdin.end());
 }
 
@@ -73,6 +73,13 @@ async function runJavaScript(folder) {
     const built = await run([...command, "build"], folder);
     if (!built.ok) return { ...built, code: "build" };
     const result = await run([process.execPath, "out/js/start.mjs"], folder);
+    if (result.code === 4 && folder.endsWith("/process-status-exit-ts") && process.platform === "linux") {
+        const child = await run(["sh", "-c", 'ulimit -c 0 && exec "$@"', "abort",
+            process.execPath, "out/js/start.mjs", "abort"], folder);
+        if (child.signal !== "SIGABRT") {
+            return { ...child, ok: false, errors: "expected SIGABRT, received " + child.signal + child.errors };
+        }
+    }
     if (result.ok && folder.endsWith("/tty-standard-ts") && process.platform === "linux") {
         // Use the same client and a fixed window size with and without a terminal.
         const tty = await run(["script", "-qefc",

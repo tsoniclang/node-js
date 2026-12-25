@@ -165,6 +165,7 @@ try {
     await waitConnect(open);
     open.cork();
     open.write("x");
+    open.prependOnceListener("finish", () => open.emit("close"));
     const pending = endSocket(open);
     const again = endSocket(open);
     await Promise.all([pending, again]);

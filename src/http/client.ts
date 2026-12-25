@@ -212,7 +212,6 @@ function deliverResponse(nativeRequest: NodeClientRequest, state: Shared<Mutex<R
     let waiters: ResponseWait[] = [];
     {
         using guard = shared.value.lock();
-        if (guard.value.failure !== null) return;
         guard.value.response = copy(messageHandle);
         let emptyHandlers: Shared<ResponseHandlerEntry>[] = [];
         handlers = replace(guard.value.handlers, move(emptyHandlers));

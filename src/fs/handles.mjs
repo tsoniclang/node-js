@@ -207,13 +207,9 @@ export class FileHandleHandle {
             closeDescriptor(this.#fd);
             return;
         }
-        try {
-            nodeClose(this.#fd, error => {
-                if (error) closing.reject(coded(error));
-                else closing.resolve();
-            });
-        } catch (error) {
-            closing.reject(coded(error));
-        }
+        nodeClose(this.#fd, error => {
+            if (error) closing.reject(coded(error));
+            else closing.resolve();
+        });
     }
 }

@@ -192,11 +192,7 @@ export function writeTitle(title) {
 }
 
 export function readUmask() {
-    try {
-        return process.umask();
-    } catch (error) {
-        throw coded(error);
-    }
+    return process.umask();
 }
 
 export function writeUmask(mask) {

@@ -3,7 +3,8 @@ import { once } from "node:events";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { hostAdopt, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause, hostEnded } from "../../src/stream/platform.mjs";
-import { FileOpenGuard } from "../../src/fs/handles.mjs";
+import { closeSync, openSync } from "node:fs";
+import { FileHandleHandle, FileOpenGuard } from "../../src/fs/handles.mjs";
 import { watchIterableNative, startWatchNative, watchChanges, watchErrors, closedWatchNative } from "../../src/fs/watch.mjs";
 import { coded, observeTask, writeFailure } from "../../src/events/transport.mjs";
 import { compress } from "../../src/zlib.mjs";
@@ -186,4 +187,14 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
     await iterator.return();
     assert.equal((await pending).done, true);
     assert.equal((await iterator.next()).done, true);
+}
+
+// No operation allocates a descriptor between close and the second close.
+for (const quiet of [true, false]) {
+    const fd = openSync(path, "r");
+    const handle = new FileHandleHandle(fd);
+    closeSync(fd);
+    if (quiet) handle.closeQuietly();
+    else await assert.rejects(handle.closeAsync(), /^Error: EBADF:/);
+    assert(handle.isClosed());
 }

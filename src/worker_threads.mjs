@@ -93,8 +93,6 @@ export async function terminateWorker(handle) {
     handle.terminating = true;
     try {
         return await handle.worker.terminate();
-    } catch (error) {
-        throw coded(error);
     } finally {
         handle.terminating = false;
     }

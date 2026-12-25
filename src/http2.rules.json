@@ -4,7 +4,7 @@
     "connectNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]},
     "waitConnectSession": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "listenServer": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
-    "closeServer": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "closeServer": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "serverAddressFields": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "guardServer": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "guardSecureServer": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},

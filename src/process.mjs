@@ -18,19 +18,11 @@ export function readEnvironment(name) {
 }
 
 export function writeOut(text) {
-    try {
-        process.stdout.write(text);
-    } catch (error) {
-        throw coded(error);
-    }
+    process.stdout.write(text);
 }
 
 export function writeError(text) {
-    try {
-        process.stderr.write(text);
-    } catch (error) {
-        throw coded(error);
-    }
+    process.stderr.write(text);
 }
 
 export function environmentNames() {
@@ -139,29 +131,25 @@ export function onOutputResize(isError, listener) {
 }
 
 export function emitWarningNative(warning, isError, type, code, detail) {
-    try {
-        const value = isError ? new Error(warning) : warning;
-        const options = {};
-        let hasOptions = false;
-        if (type !== null) {
-            options.type = type;
-            hasOptions = true;
-        }
-        if (code !== null) {
-            options.code = code;
-            hasOptions = true;
-        }
-        if (detail !== null) {
-            options.detail = detail;
-            hasOptions = true;
-        }
-        if (hasOptions) {
-            process.emitWarning(value, options);
-        } else {
-            process.emitWarning(value);
-        }
-    } catch (error) {
-        throw coded(error);
+    const value = isError ? new Error(warning) : warning;
+    const options = {};
+    let hasOptions = false;
+    if (type !== null) {
+        options.type = type;
+        hasOptions = true;
+    }
+    if (code !== null) {
+        options.code = code;
+        hasOptions = true;
+    }
+    if (detail !== null) {
+        options.detail = detail;
+        hasOptions = true;
+    }
+    if (hasOptions) {
+        process.emitWarning(value, options);
+    } else {
+        process.emitWarning(value);
     }
 }
 

@@ -20,8 +20,12 @@ export ${main} {
 export const processCases = new Map([
     ["process/status-end.ts", status("")],
     ["process/status-exit.ts", {
-        source: `import { exit } from "node:process";
-export function main(): void { exit(4); }
+        source: `import { abort, argv, exit } from "node:process";
+export function main(): void {
+    const args = argv();
+    if (args.count === 3 && args[2] === "abort") abort();
+    exit(4);
+}
 `,
         expected: "", code: 4
     }],
