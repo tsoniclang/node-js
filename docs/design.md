@@ -54,7 +54,7 @@ The test column names installed clients, grouped by module.
 | values | os | Host information and constant records | — | `src`, `src/os` | `src/os.ts` | `docs/host/os.md` | `contract/cases/os` |
 | values | path | Platform, POSIX and Windows paths | — | `src`, `src/path` | `src/path.ts`, `src/path/posix.ts`, `src/path/win32.ts` | `docs/host/path.md` | `contract/cases/path` |
 | values | string_decoder | Incremental decoding of byte chunks | — | `src` | `src/string_decoder.ts` | `docs/io/string_decoder.md` | `contract/cases/string_decoder` |
-| values | timers | Timer lifetimes and delayed completion | — | `src`, `src/timers` | `src/timers.ts`, `src/timers/promises.ts` | `docs/io/timers.md` | `contract/cases/timers` |
+| delivery | timers | Timer lifetimes and delayed completion | events | `src`, `src/timers` | `src/timers.ts`, `src/timers/promises.ts` | `docs/io/timers.md` | `contract/cases/timers` |
 | delivery | events | Subscriptions, waiter notifications and listener failures | — | `src`, `src/events` | `src/events.ts` | `docs/io/events.md` | `contract/cases/events` |
 | delivery | stream | Byte flow, backpressure and stream shutdown | events, string_decoder | `src`, `src/stream`, `src/stream/transform` | `src/stream.ts`, `src/stream/consumers.ts`, `src/stream/promises.ts` | `docs/io/stream.md` | `contract/cases/stream` |
 | services | process | Environment, process state and standard streams | events, stream | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
@@ -125,7 +125,7 @@ The import name of each public Node module determines its path.
 | any number of inputs (`join`, `resolve`) | one rest parameter `...parts: Slice<string>` | preserves zero, one and many arguments |
 | a value that is known only at run time (`EOL`, `argv`, `pid`, `platform`, `sep`) | a function: `EOL()`, `argv()` | a module of Tsonic runs nothing when it is loaded |
 | `exit` in a worker ends the worker only | `exit` ends the program and can only be called on the thread on which the program began. Elsewhere it fails with `ERR_WORKER_UNSUPPORTED_OPERATION`. | the same meaning on every platform |
-| the size of a file as `number` | `int64`, up to 9007199254740991 bytes. On JavaScript a larger file fails with `ERR_OUT_OF_RANGE`. | Node has rounded a larger number before it gives it to us |
+| the size of a file as `number` | `int64`. On JavaScript a file larger than 9007199254740991 bytes fails with `ERR_OUT_OF_RANGE`. | Node has rounded a larger number before it gives it to us |
 | the first two entries of `argv()` | the program that runs the code and the code; on a platform without that difference both are the program | |
 | `process.env.NAME` | `env(name): string \| null` | |
 | `Promise<T>` | `Task<T>` | |
@@ -399,6 +399,7 @@ No host import, native declaration or host-only field belongs there.
 
 | Source | Contents |
 | --- | --- |
+| src/events.ts, src/events/wake.ts | Event dispatch, subscriptions and wait ownership |
 | src/fs/stats.ts | Stats, StatFs and Dirent |
 | src/fs/options.ts | File, directory, stream and watch options |
 | src/os/values.ts | CPU, network, user and constant snapshots |

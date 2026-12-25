@@ -91,7 +91,7 @@ finally block, aborting a pending wait. Both modules pass each delay directly to
 
 **Omissions.** `setInterval` payload `value` generic argument (Node yields arbitrary values): the form yields the tick count only, because a generic value could be a non-copyable owner; wrap your own value. `AbortSignal` in `TimerOptions`: no abort signal type; close the returned task/sequence or use `node:timers` `Timeout.close`. `scheduler` object and `scheduler.yield()`: omitted as above; `schedulerWait` covers waiting. `setTimeout` concurrency with `ref: false` and process exit: behavior follows Node's event loop and is not fixed across platforms except that `unref` does not keep the program alive.
 
-The installed clients in `contract/cases/timers/` are `handles.ts`,
+The installed clients in `contract/cases/timers/` are `lifetime.ts`, `handles.ts`,
 `cancellation.ts`, `ticks.ts`, `wait.ts` and `task-queue.ts`. The installed JavaScript client `test/platform/numbers.ts` checks overflow and its warning. Exercise immediate and timeout
 tasks, ref, unref, close and refresh. Check ticks, early exit, disabled ref,
 callback scheduling, interval cancellation and native callback errors.
