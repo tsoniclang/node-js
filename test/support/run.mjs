@@ -10,19 +10,23 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), cases = join(root, "contract/cases"), parts = process.argv.slice(2);
+const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), parts = process.argv.slice(2);
+const platform = parts[0] === "--platform";
+if (platform) parts.shift();
+const cases = join(root, platform ? "test/platform" : "contract/cases");
 const { name: library } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const compiler = process.env.TSONIC_JS === undefined ? ["tsonic-js"] : [process.execPath, resolve(process.env.TSONIC_JS)];
 const inventory = readdirSync(cases, { recursive: true }).filter(name => name.endsWith(".ts")).sort();
 
 const generatedPaths = ["path/many.ts", "path/windows.ts"];
 const os = "os/platform.ts";
-inventory.push(...generatedPaths, os, ...processCases.keys());
+if (!platform) inventory.push(...generatedPaths, os, ...processCases.keys());
 const names = inventory.filter(name => !parts.length || parts.some(part => name.includes(part)));
 const driver = process.env.TSONIC_DRIVER;
 if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) throw new Error("Specify TSONIC_DRIVER and TSONIC_PROVIDER together");
 const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
-const clients = !parts.length ? [] : null;
+if (platform && driver) throw new Error("JavaScript platform tests require the JavaScript driver");
+const clients = !parts.length && !platform ? [] : null;
 const pending = new Map();
 if (driver) {
     const list = JSON.parse(readFileSync(join(provider, "test/pending.json"), "utf8"));

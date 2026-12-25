@@ -343,7 +343,7 @@ try {
     emitter.emit("message", Uint8Array.of(1), info);
     emitter.emit("message", Uint8Array.of(2), info);
     first();
-    assert.deepEqual(heard, ["first 1", "second 1", "first 2"]);
+    assert.deepEqual(heard, ["first 1", "first 2"]);
     assert.equal(emitter.listenerCount("message"), 0);
     emitter.close();
 }

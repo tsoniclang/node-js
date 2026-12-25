@@ -1,6 +1,7 @@
 import { watch } from "fs";
 import { watch as watchFiles } from "fs/promises";
 import { errorMonitor } from "events";
+import { keep } from "../events/kept.mjs";
 import { coded, subscribe } from "../events/transport.mjs";
 
 export function startWatchNative(path, persistent, recursive) {
@@ -23,15 +24,15 @@ export function startWatchNative(path, persistent, recursive) {
 }
 
 export function watchChanges(handle, listener) {
-    if (handle.closed) return () => {};
-    return subscribe(handle.watcher, "change", (type, filename) => {
-        if (!handle.closed) listener(type, filename ?? null);
+    if (handle.closed) { keep(listener).end(); return () => {}; }
+    return subscribe(handle.watcher, "change", listener, (call, type, filename) => {
+        if (!handle.closed) call(type, filename ?? null);
     });
 }
 
 export function watchErrors(handle, listener) {
-    if (handle.closed) return () => {};
-    return subscribe(handle.watcher, "error", error => listener(coded(error)));
+    if (handle.closed) { keep(listener).end(); return () => {}; }
+    return subscribe(handle.watcher, "error", listener, (call, error) => call(coded(error)));
 }
 
 export function closeWatchNative(handle) {

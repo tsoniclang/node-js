@@ -21,13 +21,10 @@ import {
     MemoryUsage,
     ResourceUsage,
     WarningOptions,
-    toInt32Value,
-    toUint32Value,
-    toSignedInt64,
-    toNonNegativeInt64,
     validateEnvironmentName,
     validateEnvironmentValue
 } from "./process/values";
+import { toInt32Value, toUint32Value, toSignedInt64, toNonNegativeInt64 } from "./process/native";
 import type { CpuSnapshot } from "./process/native";
 import {
     ProcessEnvHandle,

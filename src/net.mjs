@@ -279,48 +279,39 @@ export function finishedSocket(socket) {
 }
 
 export function onConnection(server, sink) {
-    const listener = (socket) => sink(socket);
-    return subscribe(server, "connection", listener);
+    return subscribe(server, "connection", sink);
 }
 
 export function onServerListening(server, sink) {
-    const listener = () => sink();
-    return subscribe(server, "listening", listener);
+    return subscribe(server, "listening", sink);
 }
 
 export function onServerError(server, sink) {
-    const listener = (error) => sink(coded(error));
-    return subscribe(server, "error", listener);
+    return subscribe(server, "error", sink, (call, error) => call(coded(error)));
 }
 
 export function onServerClose(server, sink) {
-    const listener = () => sink();
-    return subscribe(server, "close", listener);
+    return subscribe(server, "close", sink);
 }
 
 export function onSocketConnect(socket, sink) {
-    const listener = () => sink();
-    return subscribe(socket, "connect", listener);
+    return subscribe(socket, "connect", sink);
 }
 
 export function onSocketClose(socket, sink) {
-    const listener = (hadError) => sink(hadError === true);
-    return subscribe(socket, "close", listener);
+    return subscribe(socket, "close", sink, (call, hadError) => call(hadError === true));
 }
 
 export function onSocketError(socket, sink) {
-    const listener = (error) => sink(coded(error));
-    return subscribe(socket, "error", listener);
+    return subscribe(socket, "error", sink, (call, error) => call(coded(error)));
 }
 
 export function onSocketTimeout(socket, sink) {
-    const listener = () => sink();
-    return subscribe(socket, "timeout", listener);
+    return subscribe(socket, "timeout", sink);
 }
 
 export function onSocketDrain(socket, sink) {
-    const listener = () => sink();
-    return subscribe(socket, "drain", listener);
+    return subscribe(socket, "drain", sink);
 }
 
 export function guardServer(server) { server.on("error", () => {}); }

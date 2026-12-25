@@ -1,6 +1,7 @@
 import { NativeStream, readableFromNative, writableFromNative } from "../stream/platform";
 import type { Readable, Writable } from "../stream";
-import { StreamOptions, WriteStreamOptions, validateMode, validatePosition } from "./options";
+import { StreamOptions, WriteStreamOptions } from "./options";
+import { validateMode, validatePosition } from "./from-node";
 
 type StreamConfig = {
     flags: string, start: int64 | null, end: int64 | null, mode: uint32 | null,

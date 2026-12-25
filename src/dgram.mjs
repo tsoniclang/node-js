@@ -113,27 +113,23 @@ export function peerFields(socket) {
 }
 
 export function onMessageNative(socket, sink) {
-    return subscribe(socket, "message", (data, info) => sink(data, info.address, info.family, info.port, info.size));
+    return subscribe(socket, "message", sink, (call, data, info) => call(data, info.address, info.family, info.port, info.size));
 }
 
 export function onConnectNative(socket, sink) {
-    const listener = () => sink();
-    return subscribe(socket, "connect", listener);
+    return subscribe(socket, "connect", sink);
 }
 
 export function onListeningNative(socket, sink) {
-    const listener = () => sink();
-    return subscribe(socket, "listening", listener);
+    return subscribe(socket, "listening", sink);
 }
 
 export function onErrorNative(socket, sink) {
-    const listener = (error) => sink(coded(error));
-    return subscribe(socket, "error", listener);
+    return subscribe(socket, "error", sink, (call, error) => call(coded(error)));
 }
 
 export function onCloseNative(socket, sink) {
-    const listener = () => sink();
-    return subscribe(socket, "close", listener);
+    return subscribe(socket, "close", sink);
 }
 
 export function guardSocket(socket) {

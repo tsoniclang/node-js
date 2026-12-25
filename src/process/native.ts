@@ -108,3 +108,47 @@ export declare function clearLine(error: boolean, direction: int32): boolean;
 export declare function clearScreenDown(error: boolean): boolean;
 export declare function cursorTo(error: boolean, x: int32, y: int32 | null): boolean;
 export declare function moveCursor(error: boolean, dx: int32, dy: int32): boolean;
+
+export function toInt32Value(value: float64, message: string): int32 {
+    if (!(value >= -2147483648.0 && value <= 2147483647.0)) {
+        throw new Error(message);
+    }
+    const converted = int32(value);
+    if (float64(converted) !== value) {
+        throw new Error(message);
+    }
+    return converted;
+}
+
+export function toUint32Value(value: float64, message: string): uint32 {
+    if (!(value >= 0.0 && value <= 4294967295.0)) {
+        throw new Error(message);
+    }
+    const converted = uint32(value);
+    if (float64(converted) !== value) {
+        throw new Error(message);
+    }
+    return converted;
+}
+
+export function toSignedInt64(value: float64, message: string): int64 {
+    if (!(value >= -9007199254740991.0 && value <= 9007199254740991.0)) {
+        throw new Error(message);
+    }
+    const converted = int64(value);
+    if (float64(converted) !== value) {
+        throw new Error(message);
+    }
+    return converted;
+}
+
+export function toNonNegativeInt64(value: float64, message: string): int64 {
+    if (!(value >= 0.0 && value <= 9007199254740991.0)) {
+        throw new Error(message);
+    }
+    const converted = int64(value);
+    if (float64(converted) !== value) {
+        throw new Error(message);
+    }
+    return converted;
+}

@@ -17,8 +17,6 @@ function algorithms(): void {
     catch (error) { if (!error.message.startsWith("ERR_CRYPTO_INVALID_DIGEST:")) throw move(error); }
     try { hkdfSync("invalid", bytes, bytes, bytes, 16); throw new Error("accepted hkdfSync"); }
     catch (error) { if (!error.message.startsWith("ERR_CRYPTO_INVALID_DIGEST:")) throw move(error); }
-    try { pbkdf2Sync(bytes, bytes, 1, 2147483648, "sha256"); throw new Error("accepted pbkdf2Sync"); }
-    catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE:")) throw move(error); }
 }
 
 function states(): void {

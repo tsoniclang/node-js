@@ -1,5 +1,5 @@
-import { toDirents } from "./from-node";
-import { validateLength, validateMode, validateTextEncoding, validateTime } from "./options";
+import { toDirents, validateLength, validateMode } from "./from-node";
+import { validateTextEncoding, validateTime } from "./options";
 import { RmOptions as NodeRmOptions } from "fs";
 import {
     access as nodeAccess,

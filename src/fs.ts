@@ -1,5 +1,5 @@
-import { toDirents } from "./fs/from-node";
-import { validateLength, validateMode, validateTextEncoding, validatePosition, validateTime } from "./fs/options";
+import { toDirents, validateLength, validateMode, validatePosition } from "./fs/from-node";
+import { validateTextEncoding, validateTime } from "./fs/options";
 import {
     accessSync as nodeAccessSync,
     appendFileSync as nodeAppendFileSync,

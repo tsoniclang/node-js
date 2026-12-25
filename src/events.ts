@@ -1,4 +1,4 @@
-import { emitWarning } from "process";
+import { emitWarning } from "./events/warning";
 import { Wake } from "./events/wake";
 
 class QueueState<T extends Copyable> {

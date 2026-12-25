@@ -202,7 +202,7 @@ export function guardSecureConnections(server) {
 }
 
 export function onSecureConnection(server, sink) {
-    return subscribe(server, "secureConnection", (socket) => sink(socket));
+    return subscribe(server, "secureConnection", sink);
 }
 
 export {

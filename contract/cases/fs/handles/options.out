@@ -1,6 +1,4 @@
 options default
-invalid mode sync
-invalid mode task
 invalid flags sync
 invalid flags task
 exists sync

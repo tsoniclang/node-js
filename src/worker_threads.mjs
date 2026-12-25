@@ -106,28 +106,28 @@ export function postWorkerMessage(handle, data, port) {
 }
 
 export function onWorkerMessage(handle, listener) {
-    return subscribe(handle.worker, "message", value => {
+    return subscribe(handle.worker, "message", listener, (call, value) => {
         const port = value?.port;
         const attached = port instanceof MessagePort;
         const data = message(handle.worker, attached ? value.data : value);
-        if (data !== null) listener(data, attached ? [endpoint(port)] : []);
-    });
+        if (data !== null) call(data, attached ? [endpoint(port)] : []);
+    }, "exit");
 }
 
 export function onWorkerMessageError(handle, listener) {
-    return subscribe(handle.worker, "messageerror", error => listener(coded(error)));
+    return subscribe(handle.worker, "messageerror", listener, (call, error) => call(coded(error)), "exit");
 }
 
 export function onWorkerError(handle, listener) {
-    return subscribe(handle.worker, "error", error => listener(coded(error)));
+    return subscribe(handle.worker, "error", listener, (call, error) => call(coded(error)), "exit");
 }
 
 export function onWorkerExit(handle, listener) {
-    return subscribe(handle.worker, "exit", listener);
+    return subscribe(handle.worker, "exit", listener, undefined, "exit");
 }
 
 export function onWorkerOnline(handle, listener) {
-    return subscribe(handle.worker, "online", listener);
+    return subscribe(handle.worker, "online", listener, undefined, "exit");
 }
 
 export function workerRef(handle) { handle.worker.ref(); }
@@ -187,7 +187,7 @@ export function onPortMessage(handle, listener) {
 }
 
 export function onPortMessageError(handle, listener) {
-    return subscribe(handle.port, "messageerror", error => listener(coded(error)));
+    return subscribe(handle.port, "messageerror", listener, (call, error) => call(coded(error)));
 }
 
 export function onPortClose(handle, listener) {

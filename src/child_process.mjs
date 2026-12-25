@@ -95,7 +95,7 @@ export function onChildClose(child, listener) {
 }
 
 export function onChildError(child, listener) {
-    return subscribe(child, "error", error => listener(coded(error)));
+    return subscribe(child, "error", listener, (call, error) => call(coded(error)));
 }
 
 export function onChildSpawn(child, listener) {

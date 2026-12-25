@@ -93,3 +93,19 @@ export function toDirents(records: EntryRecord[]): Dirent[] {
     }
     return move(result);
 }
+
+export function validateMode(mode: uint32): void {
+    if (mode > 2147483647) throw new Error("ERR_OUT_OF_RANGE: The mode must fit a signed 32-bit integer");
+}
+
+export function validateLength(length: int64): void {
+    if (length < 0 || length > 9007199254740991) {
+        throw new Error("ERR_OUT_OF_RANGE: The length must be between 0 and 9007199254740991");
+    }
+}
+
+export function validatePosition(position: int64 | null): void {
+    if (position !== null && (position < 0 || position > 9007199254740991)) {
+        throw new Error("ERR_OUT_OF_RANGE: The position must be between 0 and 9007199254740991");
+    }
+}

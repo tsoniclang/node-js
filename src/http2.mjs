@@ -113,10 +113,10 @@ export function guardSecureServer(server) {
     });
 }
 
-export function onSession(server, sink) { return subscribe(server, "session", (session) => sink(session)); }
-export function onServerStream(server, sink) { return subscribe(server, "stream", (stream, headers) => sink(stream, headersToArrays(headers))); }
-export function onServerSessionError(server, sink) { return subscribe(server, "sessionError", (error) => sink(coded(error))); }
-export function onServerError(server, sink) { return subscribe(server, "error", (error) => sink(coded(error))); }
-export function onServerTimeout(server, sink) { return subscribe(server, "timeout", () => sink()); }
-export function onServerListening(server, sink) { return subscribe(server, "listening", () => sink()); }
-export function onServerClose(server, sink) { return subscribe(server, "close", () => sink()); }
+export function onSession(server, sink) { return subscribe(server, "session", sink); }
+export function onServerStream(server, sink) { return subscribe(server, "stream", sink, (call, stream, headers) => call(stream, headersToArrays(headers))); }
+export function onServerSessionError(server, sink) { return subscribe(server, "sessionError", sink, (call, error) => call(coded(error))); }
+export function onServerError(server, sink) { return subscribe(server, "error", sink, (call, error) => call(coded(error))); }
+export function onServerTimeout(server, sink) { return subscribe(server, "timeout", sink); }
+export function onServerListening(server, sink) { return subscribe(server, "listening", sink); }
+export function onServerClose(server, sink) { return subscribe(server, "close", sink); }

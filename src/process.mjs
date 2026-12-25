@@ -46,11 +46,11 @@ export function removeEnvironment(name) {
 }
 
 export function onExitNative(listener) {
-    return subscribe(process, "exit", listener);
+    return subscribe(process, "exit", listener, undefined, "exit");
 }
 
 export function onBeforeExitNative(listener) {
-    return subscribe(process, "beforeExit", listener);
+    return subscribe(process, "beforeExit", listener, undefined, "exit");
 }
 
 export function onUncaughtNative(listener) {

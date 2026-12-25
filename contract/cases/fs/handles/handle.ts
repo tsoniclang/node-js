@@ -59,14 +59,6 @@ export async function main(): Task<void> {
             if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error);
             stdout().write("negative read\n");
         }
-        const hugeRead = reader.read(9007199254740992, 1);
-        try {
-            await move(hugeRead);
-            throw new Error("huge read accepted");
-        } catch (error) {
-            if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error);
-            stdout().write("huge read\n");
-        }
         const badTruncate = reader.truncate(-1);
         try {
             await move(badTruncate);

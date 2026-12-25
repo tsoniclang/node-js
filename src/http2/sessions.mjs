@@ -67,14 +67,13 @@ export function requestStream(session, names, values, endStream, exclusive, wait
 }
 
 export function onSessionSettings(session, sink) {
-    return subscribe(session, "remoteSettings", record => sink(settingsSnapshot(record)));
+    return subscribe(session, "remoteSettings", sink, (call, record) => call(settingsSnapshot(record)));
 }
 
 export function onSessionGoaway(session, sink) {
-    return subscribe(session, "goaway", (code, last, data) =>
-        sink(code, last, data ? new Uint8Array(data) : new Uint8Array(0)));
+    return subscribe(session, "goaway", sink, (call, code, last, data) => call(code, last, data ? new Uint8Array(data) : new Uint8Array(0)));
 }
 
-export function onSessionTimeout(session, sink) { return subscribe(session, "timeout", () => sink()); }
-export function onSessionError(session, sink) { return subscribe(session, "error", (error) => sink(coded(error))); }
-export function onSessionClose(session, sink) { return subscribe(session, "close", () => sink()); }
+export function onSessionTimeout(session, sink) { return subscribe(session, "timeout", sink); }
+export function onSessionError(session, sink) { return subscribe(session, "error", sink, (call, error) => call(coded(error))); }
+export function onSessionClose(session, sink) { return subscribe(session, "close", sink); }

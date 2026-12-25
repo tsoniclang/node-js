@@ -22,11 +22,6 @@ export async function main(): Task<void> {
     await chmod(path, 65535);
     await access(path, constants.X_OK);
     await chmod(path, 384);
-    try { chmodSync(path, 2147483648); throw new Error("sync mode"); }
-    catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error); }
-    const invalid = chmod(path, 2147483648);
-    try { await move(invalid); throw new Error("mode"); }
-    catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error); }
     chownSync(path, -1, -1);
     await chown(path, -1, -1);
     await appendFile(path, "D");

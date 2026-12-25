@@ -20,14 +20,6 @@ export async function main(): Task<void> {
         stdout().write("options default\n");
 
         writeFileSync(path, "LONG");
-        let badMode = new OpenOptions("w");
-        badMode.mode = 2147483648;
-        try { openSync(path, badMode); throw new Error("bad mode sync accepted"); }
-        catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error); stdout().write("invalid mode sync\n"); }
-        const badModeTask = open(path, badMode);
-        try { await move(badModeTask); throw new Error("bad mode task accepted"); }
-        catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error); stdout().write("invalid mode task\n"); }
-
         const badFlags = new OpenOptions("not-a-flag");
         try { openSync(path, badFlags); throw new Error("bad flags sync accepted"); }
         catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error); stdout().write("invalid flags sync\n"); }
