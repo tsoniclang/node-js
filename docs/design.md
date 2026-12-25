@@ -237,7 +237,9 @@ have to run.
 
 Once per full JavaScript run, `test/run.mjs` supplies the exact client
 sources, including generated programs, to the test reader in
-`tsonic-js/test/support/uses.mjs`. The reader uses the Tsonic compiler's
+`tsonic-js/test/support/uses.mjs`. `TSONIC_USES` may name another copy of
+this script. `TSONIC_ROOT` names the compiler checkout. Without these
+overrides both projects are siblings of this package. The reader uses the Tsonic compiler's
 selected calls, fields and constants. `test/scope.mjs` matches each by
 declaring module and source offset. An interface call names its interface
 and ordered slot. A target that the compiler cannot identify counts for
