@@ -177,11 +177,4 @@ export function validateSecureContextOptions(options: SecureContextOptions): voi
 export function validateServerOptions(options: ServerOptions): void {
     checkVersion(options.minVersion, "minVersion");
     checkVersion(options.maxVersion, "maxVersion");
-    if (options.ticketKeys !== null) validateTicketKeys(options.ticketKeys);
-}
-
-export function validateTicketKeys(keys: Slice<uint8>): void {
-    if (keys.count !== 48) {
-        throw new Error("ERR_INVALID_ARG_VALUE: The ticket keys must be exactly 48 bytes");
-    }
 }

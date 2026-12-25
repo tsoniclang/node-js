@@ -23,3 +23,9 @@ export declare class TLSSocketHandle implements ImplicitlyCopyable {
     decodeWrite(data: Slice<uint8>): string;
     decodeEnd(): string;
 }
+
+export function validateTicketKeys(keys: Slice<uint8>): void {
+    if (keys.count !== 48) {
+        throw new Error("ERR_INVALID_ARG_VALUE: The ticket keys must be exactly 48 bytes");
+    }
+}

@@ -9,7 +9,7 @@ import {
 } from "./http";
 import { Server as HttpServer } from "./http/server";
 import { snapshotOutgoingHeaders } from "./http/headers";
-import { validateTicketKeys } from "./tls/options";
+import { validateTicketKeys } from "./tls/handles";
 import { TLSSocket } from "./tls";
 import type { SecureContext } from "./tls";
 import { EventSubscription } from "./events";
@@ -174,6 +174,7 @@ export class Server {
 
     setSecureContext(options: ServerOptions): void {
         validateHttpsServerOptions(options);
+        if (options.ticketKeys !== null) validateTicketKeys(options.ticketKeys);
         setSecureContextNode(
             this.handle.native(),
             options.key,
@@ -260,6 +261,7 @@ export class Server {
 
 function buildServer(options: owned<ServerOptions>): Server {
     validateHttpsServerOptions(options);
+    if (options.ticketKeys !== null) validateTicketKeys(options.ticketKeys);
     const select = replace(options.sniCallback, null);
     const negotiate = replace(options.alpnCallback, null);
     const native = createServerNode(

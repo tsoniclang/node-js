@@ -12,10 +12,10 @@ import type {
 import { AddressInfo } from "./net";
 import { checkPort, AddressFields, addressInfo } from "./net/addresses";
 import { isIP } from "./net/ip";
-import { SecureContextHandle, ServerHandle, TLSSocketHandle } from "./tls/handles";
+import { SecureContextHandle, ServerHandle, TLSSocketHandle, validateTicketKeys } from "./tls/handles";
 import {
     ConnectOptions, PeerCertificate, SecureContextOptions, ServerOptions,
-    validateConnectOptions, validateSecureContextOptions, validateServerOptions, validateTicketKeys
+    validateConnectOptions, validateSecureContextOptions, validateServerOptions
 } from "./tls/options";
 import { tlsSocketValues } from "./tls/support";
 
@@ -136,6 +136,7 @@ export class Server {
 
     setSecureContext(options: ServerOptions): void {
         validateServerOptions(options);
+        if (options.ticketKeys !== null) validateTicketKeys(options.ticketKeys);
         const native = this.handle.native();
         setSecureContextNode(
             native,
@@ -386,6 +387,7 @@ export function checkServerIdentity(hostname: string, certificate: PeerCertifica
 
 function buildServer(options: owned<ServerOptions>): Server {
     validateServerOptions(options);
+    if (options.ticketKeys !== null) validateTicketKeys(options.ticketKeys);
     const select = replace(options.sniCallback, null);
     const negotiate = replace(options.alpnCallback, null);
     const native = createServerNode(

@@ -1,7 +1,7 @@
 import type { Headers } from "../http";
 import { checkPort } from "../net/addresses";
 import type { SecureContext } from "../tls";
-import { checkVersion, validateTicketKeys } from "../tls/options";
+import { checkVersion } from "../tls/options";
 import type { Agent } from "../https";
 
 export class AgentOptions {
@@ -173,5 +173,4 @@ export class RequestOptions {
 export function validateHttpsServerOptions(options: ServerOptions): void {
     checkVersion(options.minVersion, "minVersion");
     checkVersion(options.maxVersion, "maxVersion");
-    if (options.ticketKeys !== null) validateTicketKeys(options.ticketKeys);
 }
