@@ -271,8 +271,20 @@ success or ERR_SERVER_NOT_RUNNING, both of which mean the listener has
 stopped. An early exit from socket values closes the connection. Check
 the first byte and await the close without an explicit socket close.
 
+TCP sockets can reconnect and TCP servers can listen again. Each owns
+a private `ListenerHold` through release, including across repeated close.
+The transport observer tracks server and socket handler tasks separately.
+
+
+A failed handler task reaches the owner's `onError` listeners and closes the affected connection even without a listener, while an exception thrown by a synchronous listener is uncaught.
+Keep error listeners through settlement of every started handler, including
+ones that outlive close. Keep the server available for further requests.
+Test two late failures after close, with and without an error listener,
+and check that completion of the first leaves the second observed.
+
 ### Files of net
 
+- `contract/cases/net/late-errors.out`, `contract/cases/net/late-errors.ts`
 - `contract/cases/net/break.out`, `contract/cases/net/break.ts`
 - `contract/cases/net/tail.out`, `contract/cases/net/tail.ts`
 - `contract/cases/net/connection-errors.out`, `contract/cases/net/connection-errors.ts`

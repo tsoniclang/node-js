@@ -158,6 +158,24 @@ abandonment. The end of that callback follows the same error path as
 invocation. A removable native registration ends when detached.
 A Tsonic emitter still dispatches its in-progress snapshot.
 
+Reusable sources offer a private `holdListeners()` on the native handle.
+The Tsonic wrapper stores its returned action in a private `ListenerHold`.
+Its `@drop` calls the action exactly once. A source with multiple wrappers
+ends its registrations at release of the last wrapper. A connection close
+can be followed by a new connection or listen on the same object. Each
+subscription can still detach independently. A one-use source instead
+names its terminal condition at attachment.
+
+`events/transport.mjs` keeps the registrations and outstanding handler
+count on their source. The typed `observeServer`, `observeSocket` and
+`observeRequest` names use the same observer. It retains the error
+registrations until both the source ends and the last started task
+settles. Detaching a subscription directly takes effect even then.
+A task observer installs a continuation and cannot fail or call back
+synchronously. Holding the registration set only stores a reference.
+Ending it can release captures, so their failures follow the native
+callback error channel.
+
 ### Files of events
 
 - `contract/cases/events/life.out`, `contract/cases/events/life.ts`

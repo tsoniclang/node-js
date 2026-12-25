@@ -363,8 +363,26 @@ the end callback and only then emits finish. The callback removes the
 close listener. A close reaching that listener before completion is
 therefore an error.
 
+A server can listen again after close. Its `ListenerHold` uses the same
+native server handle as TCP and releases registrations with the server.
+For requests, keep an abort listener until abort is delivered or the
+request closes without an abort. Node 26.13.1 `lib/_http_client.js`
+lines 693–699 set `aborted`, queue abort on the next tick and destroy
+the request. Lines 1183–1201 can deliver close before that tick when
+the socket is still being assigned. Lines 877–880 deliver upgrade and
+close on one stack, before a rejected handler's continuation can run.
+The request error listener therefore ends after close and the last
+handler, independent of the order of abort and close.
+
+A failed handler task reaches the owner's `onError` listeners and closes the affected connection even without a listener, while an exception thrown by a synchronous listener is uncaught.
+Keep error listeners through settlement of every started handler, including
+ones that outlive close. Keep the server available for further requests.
+Test two late failures after close, with and without an error listener,
+and check that completion of the first leaves the second observed.
+
 ### Files of http
 
+- `contract/cases/http/late-errors.out`, `contract/cases/http/late-errors.ts`
 - `contract/cases/http/break.out`, `contract/cases/http/break.ts`
 - `contract/cases/http/tail.out`, `contract/cases/http/tail.ts`
 - `contract/cases/http/request-errors.out`, `contract/cases/http/request-errors.ts`

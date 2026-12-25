@@ -162,6 +162,9 @@ closes the socket. Check both byte values, a single close event and no
 delivery after that event. The platform test also removes one listener
 from the other during delivery.
 
+A UDP socket ends once. Its error registrations wait for both close
+and completion of the last observed message handler.
+
 ### Files of dgram
 
 - `contract/cases/dgram/close-during-delivery.out`, `contract/cases/dgram/close-during-delivery.ts`

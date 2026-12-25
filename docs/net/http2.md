@@ -329,8 +329,18 @@ The handshake client starts a connection to a passive local TCP peer.
 That peer reads the opening bytes but never completes the handshake.
 Releasing the pending connect task must close the peer connection.
 
+A server can listen again after close. Its `ListenerHold` uses the same
+native server handle as TCP and releases registrations with the server.
+
+A failed handler task reaches the owner's `onError` listeners and closes the affected connection even without a listener, while an exception thrown by a synchronous listener is uncaught.
+Keep error listeners through settlement of every started handler, including
+ones that outlive close. Keep the server available for further requests.
+Test two late failures after close, with and without an error listener,
+and check that completion of the first leaves the second observed.
+
 ### Files of http2
 
+- `contract/cases/http2/late-errors.out`, `contract/cases/http2/late-errors.ts`
 - `contract/cases/http2/handshake.out`, `contract/cases/http2/handshake.ts`
 - `contract/cases/http2/break.out`, `contract/cases/http2/break.ts`
 - `contract/cases/http2/tail.out`, `contract/cases/http2/tail.ts`

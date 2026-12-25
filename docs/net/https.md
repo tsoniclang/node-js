@@ -229,8 +229,18 @@ failed handler task.
 The installed handshake client checks that malformed credentials fail
 before listen or request I/O with the platform error code.
 
+The HTTP server delegate owns the `ListenerHold`, including through
+repeated listen. Secure connections use the HTTP server task observer.
+
+A failed handler task reaches the owner's `onError` listeners and closes the affected connection even without a listener, while an exception thrown by a synchronous listener is uncaught.
+Keep error listeners through settlement of every started handler, including
+ones that outlive close. Keep the server available for further requests.
+Test two late failures after close, with and without an error listener,
+and check that completion of the first leaves the second observed.
+
 ### Files of https
 
+- `contract/cases/https/late-errors.out`, `contract/cases/https/late-errors.ts`
 - `contract/cases/https/configured.out`, `contract/cases/https/configured.ts`
 - `contract/cases/https/callback-failure.out`, `contract/cases/https/callback-failure.ts`
 - `contract/cases/https/handshake.out`, `contract/cases/https/handshake.ts`

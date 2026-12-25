@@ -279,6 +279,11 @@ Releasing the pending connect task must close the peer connection.
 The tail client uses a trusted loopback certificate with only a common
 name. A missing subject alternative name is reported as empty text.
 
+A server can listen again after close. Its `ListenerHold` uses the same
+native server handle as TCP and releases registrations with the server.
+TLS sockets have one connection. Their error registrations end after
+both close and settlement of all socket handlers.
+
 ### Files of tls
 
 - `contract/cases/tls/handshake.out`, `contract/cases/tls/handshake.ts`
