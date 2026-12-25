@@ -52,6 +52,7 @@
     "setResponseStatusCode": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
     "guardResponse": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "destroyIncoming": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "finishFailedRequest": { "fails": false, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "destroyResponse": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "messageStream": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "finishedMessage": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },

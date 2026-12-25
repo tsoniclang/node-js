@@ -221,6 +221,21 @@ export function destroyIncoming(message) {
     destroyStream(message);
 }
 
+export function finishFailedRequest(response) {
+    if (response.destroyed || response.writableEnded) return;
+    if (!response.headersSent) {
+        try {
+            for (const name of response.getHeaderNames()) response.removeHeader(name);
+            response.writeHead(500, { Connection: "close", "Content-Length": "0" });
+            response.end();
+            return;
+        } catch {
+            // Failure after the client closed leaves only the stream to release.
+        }
+    }
+    destroyStream(response);
+}
+
 export function destroyResponse(response) {
     destroyStream(response);
 }

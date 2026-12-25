@@ -132,6 +132,7 @@ export declare function responseStatusCode(response: NodeServerResponse): uint32
 export declare function setResponseStatusCode(response: NodeServerResponse, value: uint32): void;
 export declare function guardResponse(response: NodeServerResponse): void;
 export declare function destroyIncoming(message: NodeIncomingMessage): void;
+export declare function finishFailedRequest(response: NodeServerResponse): void;
 export declare function destroyResponse(response: NodeServerResponse): void;
 export declare function messageStream(message: NodeIncomingMessage): NativeStream;
 export declare function finishedMessage(message: NodeIncomingMessage): Task<void>;

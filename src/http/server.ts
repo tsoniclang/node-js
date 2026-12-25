@@ -30,8 +30,7 @@ import {
     closeServer,
     guardServer,
     emitServerError,
-    destroyResponse,
-    destroyIncoming,
+    finishFailedRequest,
     destroyDuplex,
     onRequest,
     onCheckContinue,
@@ -172,12 +171,11 @@ export class Server {
     }
 }
 
-function reportServerRequestFailure(server: NodeServer, request: NodeIncomingMessage, response: NodeServerResponse, error: Error): void {
+function reportServerRequestFailure(server: NodeServer, response: NodeServerResponse, error: Error): void {
     try {
         emitServerError(server, error);
     } finally {
-        destroyResponse(response);
-        destroyIncoming(request);
+        finishFailedRequest(response);
     }
 }
 
@@ -194,13 +192,12 @@ function serverRequestSink(server: NodeServer, handler: owned<(request: owned<In
     return move((rawRequest: NodeIncomingMessage, rawResponse: NodeServerResponse) => {
         const request = new IncomingMessage(new IncomingMessageHandle(rawRequest));
         const response = new ServerResponse(new ServerResponseHandle(rawResponse));
-        const failureRequest = rawRequest;
         const failureResponse = rawResponse;
         try {
             const task = callback(move(request), move(response));
-            observeServer(server, move(task), move((error: Error) => reportServerRequestFailure(server, failureRequest, failureResponse, error)));
+            observeServer(server, move(task), move((error: Error) => reportServerRequestFailure(server, failureResponse, error)));
         } catch (error) {
-            reportServerRequestFailure(server, rawRequest, rawResponse, error);
+            reportServerRequestFailure(server, rawResponse, error);
         }
     });
 }
@@ -224,7 +221,11 @@ function serverClientErrorSink(handler: owned<(error: Error, socket: Duplex) => 
     const callback = move(handler);
     return move((error: Error, rawSocket: NodeDuplex) => {
         const socket = duplexFromNative(rawSocket);
-        callback(error, socket);
+        try { callback(error, socket); }
+        catch (failure) {
+            destroyDuplex(rawSocket);
+            throw move(failure);
+        }
     });
 }
 
