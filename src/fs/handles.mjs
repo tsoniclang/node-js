@@ -41,11 +41,8 @@ export class FileOpenGuard {
 
     open(path, flags, hasMode, mode) {
         return new Promise((resolve, reject) => {
-            let settled = false;
             const done = (error, fd) => {
-                if (settled) return;
-                settled = true;
-                if (error !== null && error !== undefined) {
+                if (error) {
                     reject(coded(error));
                     return;
                 }
@@ -116,12 +113,8 @@ export class FileHandleHandle {
         if (length === 0) return new Uint8Array(0);
         const buffer = new Uint8Array(length);
         const at = nodePosition(position);
-        return await this.#track(done => {
-            nodeRead(fd, buffer, 0, length, at, (error, bytesRead) => {
-                if (error !== null && error !== undefined) done(false, error);
-                else done(true, buffer.subarray(0, bytesRead));
-            });
-        });
+        const bytesRead = await this.#track(done => nodeRead(fd, buffer, 0, length, at, done));
+        return buffer.subarray(0, bytesRead);
     }
 
     write(data, position) {
@@ -134,12 +127,7 @@ export class FileHandleHandle {
         const fd = this.#ensureOpen();
         if (data.length === 0) return 0;
         const at = nodePosition(position);
-        return await this.#track(done => {
-            nodeWrite(fd, data, 0, data.length, at, (error, written) => {
-                if (error !== null && error !== undefined) done(false, error);
-                else done(true, written);
-            });
-        });
+        return await this.#track(done => nodeWrite(fd, data, 0, data.length, at, done));
     }
 
     writeText(data, position) {
@@ -152,43 +140,23 @@ export class FileHandleHandle {
         const fd = this.#ensureOpen();
         if (data.length === 0) return 0;
         const at = nodePosition(position);
-        return await this.#track(done => {
-            nodeWrite(fd, data, at, "utf8", (error, written) => {
-                if (error !== null && error !== undefined) done(false, error);
-                else done(true, written);
-            });
-        });
+        return await this.#track(done => nodeWrite(fd, data, at, "utf8", done));
     }
 
     async statAsync() {
         const fd = this.#ensureOpen();
-        return await this.#track(done => {
-            nodeFstat(fd, (error, found) => {
-                if (error !== null && error !== undefined) done(false, error);
-                else done(true, statRecord(found));
-            });
-        });
+        return statRecord(await this.#track(done => nodeFstat(fd, done)));
     }
 
     async truncateAsync(length) {
         const fd = this.#ensureOpen();
         const size = Number(length);
-        return await this.#track(done => {
-            nodeFtruncate(fd, size, error => {
-                if (error !== null && error !== undefined) done(false, error);
-                else done(true, undefined);
-            });
-        });
+        return await this.#track(done => nodeFtruncate(fd, size, done));
     }
 
     async syncAsync() {
         const fd = this.#ensureOpen();
-        return await this.#track(done => {
-            nodeFsync(fd, error => {
-                if (error !== null && error !== undefined) done(false, error);
-                else done(true, undefined);
-            });
-        });
+        return await this.#track(done => nodeFsync(fd, done));
     }
 
     closeSync() {
@@ -218,19 +186,16 @@ export class FileHandleHandle {
     #track(start) {
         this.#pending += 1;
         return new Promise((resolve, reject) => {
-            let settled = false;
-            const done = (ok, value) => {
-                if (settled) return;
-                settled = true;
+            const done = (error, result) => {
                 this.#pending -= 1;
-                if (ok) resolve(value);
-                else reject(coded(value));
+                if (error) reject(coded(error));
+                else resolve(result);
                 if (this.#closed && this.#pending === 0) this.#finishClose();
             };
             try {
                 start(done);
             } catch (error) {
-                done(false, error);
+                done(error);
             }
         });
     }

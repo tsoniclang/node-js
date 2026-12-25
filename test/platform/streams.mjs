@@ -34,6 +34,21 @@ const pending = guard.open(path, "r", false, 0);
 guard.cancel();
 await assert.rejects(pending, /^Error: ERR_TASK_CLOSED:/);
 
+const delivered = FileOpenGuard.create();
+const dropped = await delivered.open(path, "r", true, 0o600);
+delivered.cancel();
+assert(dropped.isClosed());
+await dropped.closeAsync();
+
+const active = FileOpenGuard.create();
+const file = await active.open(path, "r", false, 0);
+active.disarm();
+const read = file.readAsync(null, 6);
+file.closeSync();
+assert(file.isClosed());
+assert.equal(Buffer.from(await read).toString(), "import");
+await file.closeAsync();
+
 const handle = startWatchNative(path, false, false);
 let message;
 watchErrors(handle, error => { message = error.message; });

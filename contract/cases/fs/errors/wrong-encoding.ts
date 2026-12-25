@@ -9,7 +9,7 @@ export function main(): void {
         const path = join(folder, "encoding.txt");
         writeFileSync(path, "x");
         try {
-            readFileSync(path, "ascii");
+            readFileSync(path, "");
             stdout().write("not thrown\n");
         } catch (error) {
             stdout().write(`${error.message.startsWith("ERR_INVALID_ARG_VALUE: ")}\n`);

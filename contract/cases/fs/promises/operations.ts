@@ -16,8 +16,15 @@ export async function main(): Task<void> {
     await access(path, constants.R_OK | constants.W_OK);
     chmodSync(path, 448);
     accessSync(path, constants.X_OK);
+    chmodSync(path, 4096);
+    try { accessSync(path, constants.X_OK); throw new Error("unexpected execute bit"); }
+    catch (error) { if (!error.message.startsWith("EACCES")) throw move(error); }
+    await chmod(path, 65535);
+    await access(path, constants.X_OK);
     await chmod(path, 384);
-    const invalid = chmod(path, 4096);
+    try { chmodSync(path, 2147483648); throw new Error("sync mode"); }
+    catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error); }
+    const invalid = chmod(path, 2147483648);
     try { await move(invalid); throw new Error("mode"); }
     catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error); }
     chownSync(path, -1, -1);

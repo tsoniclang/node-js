@@ -1,5 +1,5 @@
 import { toDirents } from "./fs/from-node";
-import { validateLength, validatePosition, validateTime } from "./fs/options";
+import { validateLength, validateMode, validateTextEncoding, validatePosition, validateTime } from "./fs/options";
 import {
     accessSync as nodeAccessSync,
     appendFileSync as nodeAppendFileSync,
@@ -74,6 +74,7 @@ declare function readdirNamesNative(path: string, recursive: boolean): string[];
 declare function readdirEntriesNative(path: string, recursive: boolean): EntryRecord[];
 declare function statfsNative(path: string): StatFsRecord;
 declare function globOptionsNative(pattern: string, cwd: string | null, exclude: string[] | null): string[];
+declare function readTextNative(path: string, encoding: string): string;
 declare function chmodNative(path: string, mode: uint32): void;
 declare function utimesNative(path: string, follow: boolean, atimeSeconds: float64, mtimeSeconds: float64): void;
 declare function cpNative(
@@ -176,9 +177,7 @@ export function appendFileSync(path: string, data: string): void { nodeAppendFil
 export function appendFileSync(path: string, data: Slice<uint8>): void { nodeAppendFileSync(path, data); }
 
 export function chmodSync(path: string, mode: uint32): void {
-    if (mode > 4095) {
-        throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
-    }
+    validateMode(mode);
     chmodNative(path, mode);
 }
 
@@ -265,9 +264,7 @@ export function openSync(path: string): FileHandle {
 export function openSync(path: string, options: OpenOptions): FileHandle {
     const mode = options.mode;
     if (mode !== null) {
-        if (mode > 4095) {
-            throw new Error("ERR_OUT_OF_RANGE: The mode must be between 0 and 4095");
-        }
+        validateMode(mode);
         return openWithFlags(path, options.flags, true, mode);
     }
     return openWithFlags(path, options.flags, false, 0);
@@ -280,10 +277,8 @@ export function opendirSync(path: string): Sequence<Dirent> {
 export function readFileSync(path: string): uint8[] { return nodeReadFileSync(path); }
 
 export function readFileSync(path: string, encoding: string): string {
-    if (encoding !== "utf8") {
-        throw new Error("ERR_INVALID_ARG_VALUE: The encoding must be utf8");
-    }
-    return nodeReadFileSync(path, "utf8");
+    validateTextEncoding(encoding);
+    return readTextNative(path, encoding);
 }
 
 export function readSync(

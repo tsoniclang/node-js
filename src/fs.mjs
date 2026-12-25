@@ -7,11 +7,17 @@ import {
     lstatSync,
     lutimesSync,
     mkdirSync,
+    readFileSync,
     readdirSync,
     statfsSync,
     statSync,
     utimesSync
 } from "fs";
+
+export function readTextNative(path, encoding) {
+    try { return readFileSync(path, encoding); }
+    catch (error) { throw coded(error); }
+}
 
 export function statNative(path, follow, throwIfNoEntry) {
     const options = { throwIfNoEntry: throwIfNoEntry };

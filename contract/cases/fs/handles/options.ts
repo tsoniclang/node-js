@@ -21,7 +21,7 @@ export async function main(): Task<void> {
 
         writeFileSync(path, "LONG");
         let badMode = new OpenOptions("w");
-        badMode.mode = 4096;
+        badMode.mode = 2147483648;
         try { openSync(path, badMode); throw new Error("bad mode sync accepted"); }
         catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error); stdout().write("invalid mode sync\n"); }
         const badModeTask = open(path, badMode);

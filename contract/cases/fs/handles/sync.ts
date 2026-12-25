@@ -74,7 +74,7 @@ export function main(): void {
         if (appended !== "ZBx!?") throw new Error("append text");
         stdout().write("append " + appended + "\n");
 
-        try { readFileSync(path, "utf16le"); throw new Error("bad encoding accepted"); }
+        try { readFileSync(path, "bogus"); throw new Error("bad encoding accepted"); }
         catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error); stdout().write("bad encoding\n"); }
         writeFileSync(path, "hello");
         const replaced = readFileSync(path, "utf8");

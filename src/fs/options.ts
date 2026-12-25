@@ -116,6 +116,14 @@ export class StatOptions {
     constructor() { this.throwIfNoEntry = null; }
 }
 
+export function validateMode(mode: uint32): void {
+    if (mode > 2147483647) throw new Error("ERR_OUT_OF_RANGE: The mode must fit a signed 32-bit integer");
+}
+
+export function validateTextEncoding(name: string): void {
+    if (name.isEmpty) throw new Error("ERR_INVALID_ARG_VALUE: Empty encoding selects bytes");
+}
+
 export function validateLength(length: int64): void {
     if (length < 0 || length > 9007199254740991) {
         throw new Error("ERR_OUT_OF_RANGE: The length must be between 0 and 9007199254740991");

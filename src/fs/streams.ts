@@ -1,6 +1,6 @@
 import { NativeStream, readableFromNative, writableFromNative } from "../stream/platform";
 import type { Readable, Writable } from "../stream";
-import { StreamOptions, WriteStreamOptions, validatePosition } from "./options";
+import { StreamOptions, WriteStreamOptions, validateMode, validatePosition } from "./options";
 
 type StreamConfig = {
     flags: string, start: int64 | null, end: int64 | null, mode: uint32 | null,
@@ -11,7 +11,9 @@ declare function openReadStream(path: string, options: StreamConfig): NativeStre
 declare function openWriteStream(path: string, options: StreamConfig): NativeStream;
 
 function checkEncoding(encoding: string | null): void {
-    if (encoding !== null && encoding !== "utf8") throw new Error("ERR_INVALID_ARG_VALUE: Expected utf8");
+    if (encoding === null) return;
+    const name = encoding.lower();
+    if (name !== "utf8" && name !== "utf-8") throw new Error("ERR_INVALID_ARG_VALUE: Expected utf8");
 }
 
 export function createReadStream(path: string): Readable {
@@ -20,7 +22,6 @@ export function createReadStream(path: string): Readable {
 
 export function createReadStream(path: string, options: StreamOptions): Readable {
     const flags = options.flags ?? "r";
-    if (flags !== "r") throw new Error("ERR_INVALID_ARG_VALUE: Expected r");
     checkEncoding(options.encoding);
     validatePosition(options.start);
     validatePosition(options.end);
@@ -39,13 +40,10 @@ export function createWriteStream(path: string): Writable {
 
 export function createWriteStream(path: string, options: WriteStreamOptions): Writable {
     const flags = options.flags ?? "w";
-    if (flags !== "w" && flags !== "a" && flags !== "r+" && flags !== "wx" && flags !== "ax") {
-        throw new Error("ERR_INVALID_ARG_VALUE: Invalid write flag");
-    }
     checkEncoding(options.encoding);
     validatePosition(options.start);
     const mode = options.mode;
-    if (mode !== null && mode > 4095) throw new Error("ERR_OUT_OF_RANGE: Invalid mode");
+    if (mode !== null) validateMode(mode);
     return writableFromNative(openWriteStream(path, {
         flags: flags, start: options.start, end: null, mode: mode,
         highWaterMark: options.highWaterMark, autoClose: options.autoClose

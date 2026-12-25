@@ -8,10 +8,16 @@ import {
     lutimes as nodeLutimes,
     mkdir as nodeMkdir,
     opendir as nodeOpendir,
+    readFile,
     readdir as nodeReaddir,
     statfs as nodeStatfs,
     utimes as nodeUtimes
 } from "fs/promises";
+
+export async function readTextNative(path, encoding) {
+    try { return await readFile(path, encoding); }
+    catch (error) { throw coded(error); }
+}
 
 export async function mkdirNative(path, recursive) {
     if (!recursive) {
