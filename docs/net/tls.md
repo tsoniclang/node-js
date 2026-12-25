@@ -256,8 +256,11 @@ platform rejection of malformed PEM, invalid protocol names and
 malformed PFX records in both byte and text form. Also check invalid
 replacement options and that a connection with a malformed context
 fails at await. A connection without a listener is destroyed.
-The two ticket operations have no failure after the public length
-check. The context belongs to the server and Node accepts a buffer of
+`src/tls/handles.ts` owns the JavaScript check for 48 bytes. TLS and
+HTTPS call it before creating a server with ticket keys, replacing a
+context with those options, or setting the keys themselves. The shared
+options carry the bytes without assigning a size to another provider.
+The two ticket operations have no failure after this length check. The context belongs to the server and Node accepts a buffer of
 exactly 48 bytes. Keep the copy at each ownership boundary. The
 JavaScript platform test checks the size, changes the caller’s copy
 and confirms that each server retains its keys. Use an ephemeral local
