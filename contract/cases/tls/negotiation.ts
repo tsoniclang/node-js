@@ -19,9 +19,18 @@ function contexts(): void {
     options.minVersion = "other";
     try { createSecureContext(options); throw new Error("invalid TLS version"); }
     catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error); }
+    const previous = empty.getTicketKeys();
+    const expected = previous.count;
     const small: uint8[] = [1, 2];
     try { empty.setTicketKeys(small); throw new Error("short ticket"); }
-    catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error); }
+    catch (error) {
+        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:") || error.message.find(`${expected}`) === null) throw move(error);
+    }
+    const retained = empty.getTicketKeys();
+    if (retained.count !== expected) throw new Error("keys changed after refusal");
+    for (let index: uint32 = 0; index < expected; index += 1) {
+        if (retained[index] !== previous[index]) throw new Error("keys changed after refusal");
+    }
     let invalid = new ServerOptions();
     invalid.ticketKeys = move(small);
     try { createServer(move(invalid)); throw new Error("short ticket options"); }

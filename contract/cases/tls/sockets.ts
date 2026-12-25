@@ -32,7 +32,8 @@ export async function main(): Task<void> {
     const bound = server.address();
     if (!listening.value.load() || bound === null || bound.port === 0 || bound.address !== "127.0.0.1") throw new Error("listen");
     if (DEFAULT_MIN_VERSION().isEmpty || DEFAULT_MAX_VERSION().isEmpty || getCiphers().count === 0) throw new Error("defaults");
-    const before = server.getTicketKeys();
+    const first = createServer(new ServerOptions(key, cert));
+    const before = first.getTicketKeys();
     if (before.count === 0) throw new Error("ticket keys");
     server.setTicketKeys(before);
     const after = server.getTicketKeys();

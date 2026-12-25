@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { createServer as createH2Server, connect as connectH2 } from "node:http2";
 import { createServer, Socket } from "node:net";
-import { TLSSocket, createServer as createTlsServer } from "node:tls";
-import { guardServer as guardTls, guardSecureConnections } from "../../src/tls.mjs";
+import { TLSSocket, connect as connectTls, createServer as createTlsServer } from "node:tls";
+import { guardServer as guardTls, guardSecureConnections, getTicketKeysNode, setTicketKeysNode } from "../../src/tls.mjs";
 import { buildServerOptions } from "../../src/tls/context.mjs";
 import { guardConnections } from "../../src/net.mjs";
 import { guardServer as guardH2, guardSecureServer } from "../../src/http2.mjs";
@@ -21,6 +22,51 @@ import { closeServer, listenServer, connectSocketPathNode, endSocket, finishedSo
 import { onStreamTimeout, onStreamError } from "../../src/http2/streams.mjs";
 import { socketAuthorized, socketAlpnProtocol, socketServername, peerCertificate,
     socketCipherName, socketProtocol, waitSecureConnect } from "../../src/tls.mjs";
+
+async function handshake(server, options, session) {
+    const client = connectTls({ ...options, host: "127.0.0.1", port: server.address().port, servername: "localhost", session });
+    let ticket;
+    client.once("session", value => { ticket = value; });
+    try {
+        await once(client, "secureConnect");
+        assert.equal(client.isSessionReused(), session !== undefined);
+        const end = once(client, "end");
+        client.resume();
+        await end;
+        return ticket;
+    } finally {
+        client.destroy();
+    }
+}
+
+const pem = execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+    "-nodes", "-days", "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost", "-keyout", "-", "-out", "-"],
+    { timeout: 5000, stdio: ["ignore", "pipe", "pipe"] });
+for (const version of ["TLSv1.2", "TLSv1.3"]) {
+    const limits = { minVersion: version, maxVersion: version };
+    const create = () => createTlsServer({ ...limits, key: pem, cert: pem }, socket => socket.end("done"));
+    const first = create(), second = create();
+    await listenServer(first, 0, "127.0.0.1");
+    try {
+        await listenServer(second, 0, "127.0.0.1");
+        try {
+            const client = { ...limits, ca: pem };
+            const ticket = await handshake(first, client);
+            assert.ok(ticket?.length);
+            const keys = getTicketKeysNode(first);
+            assert.equal(keys.length, 48);
+            setTicketKeysNode(second, keys);
+            keys.fill(0);
+            assert.deepEqual(getTicketKeysNode(first), getTicketKeysNode(second));
+            assert.notDeepEqual(getTicketKeysNode(second), keys);
+            await handshake(second, client, ticket);
+        } finally {
+            await closeServer(second);
+        }
+    } finally {
+        await closeServer(first);
+    }
+}
 
 const premature = /^Error: ERR_STREAM_PREMATURE_CLOSE:/;
 const failure = Object.assign(new Error("reset"), { code: "ECONNRESET" });

@@ -97,7 +97,13 @@ async function switchProtocol(port: uint32, cert: string, first: string, reply: 
 
 function configure(server: Server): void {
     const ticketKeys = server.getTicketKeys();
-    need(ticketKeys.count === 48, "ticket count");
+    need(ticketKeys.count > 0, "ticket count");
+    try { server.setTicketKeys([1, 2]); throw new Error("short ticket"); }
+    catch (error) {
+        need(error.message.startsWith("ERR_INVALID_ARG_VALUE:"), "ticket error");
+        need(error.message.find(`${ticketKeys.count}`) !== null, "ticket length in error");
+    }
+    need(sameBytes(ticketKeys, server.getTicketKeys()), "keys changed after refusal");
     server.setTicketKeys(ticketKeys);
     const ticketAgain = server.getTicketKeys();
     need(sameBytes(ticketKeys, ticketAgain), "ticket keys");

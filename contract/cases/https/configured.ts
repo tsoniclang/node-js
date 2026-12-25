@@ -17,16 +17,20 @@ export async function main(): Task<void> {
     const cert = readFileSync("loopback.crt", "utf8");
     const key = readFileSync("loopback.key", "utf8");
     let serverOptions = new ServerOptions(key, cert);
-    let ticket: uint8[] = [];
-    ticket.resize(48, uint8(0));
-    serverOptions.ticketKeys = move(ticket);
+    const first = createServer(new ServerOptions(key, cert));
+    const ticket = first.getTicketKeys();
+    serverOptions.ticketKeys = [...ticket];
     serverOptions.keepAliveTimeout = 3000;
     serverOptions.headersTimeout = 5000;
     serverOptions.requestTimeout = 10000;
     serverOptions.maxHeadersCount = 32;
     serverOptions.maxRequestsPerSocket = 2;
     const server = createServer(move(serverOptions));
-    if (server.getTicketKeys().count !== 48) throw new Error("ticket length");
+    const transferred = server.getTicketKeys();
+    if (ticket.count === 0 || transferred.count !== ticket.count) throw new Error("ticket length");
+    for (let index: uint32 = 0; index < ticket.count; index += 1) {
+        if (ticket[index] !== transferred[index]) throw new Error("lost ticket bytes");
+    }
     const token = server.onRequest(respond);
     const address = await server.listen(0, "127.0.0.1");
     let requestOptions = new RequestOptions("127.0.0.1", address.port);
