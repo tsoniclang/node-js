@@ -180,7 +180,11 @@ bytes. A synchronous read fills only the given view. A pending asynchronous
 read owns its result storage. Never retain a mutable loan across a wait.
 
 Copy honors the recursion, overwrite, symlink and timestamp options on the
-host. Conflicting link policies fail with ERR_INVALID_ARG_VALUE. Removing
+host. Both overloads of each copy operation use the same native call and
+the existing `coded` conversion. Node's `ERR_FS_CP_EEXIST` and
+`ERR_FS_CP_EINVAL` are carried separately from the message. Add the
+code to the message only when it is absent. Conflicting link policies
+fail with ERR_INVALID_ARG_VALUE. Removing
 a nonempty directory fails. Permission errors from link, chown and time
 changes are reported unchanged. StatFs copies exact integer counts. Glob
 uses the selected working directory and exclusion patterns. The directory
@@ -241,7 +245,7 @@ The following names identify required scenarios.
 - `write-stream-text-bytes`: write, write, end, flush, queued order, close error.
 - `fs-watch-event`: create/change/rename in a temporary folder, close stops events, subscription close removes listener.
 - `access-modes`: F_OK/R_OK/W_OK/X_OK on existing, missing and non-readable cases as the platform allows.
-- `chmod-utimes`: chmod bits and read back; utimes sets times, NaN/infinity errors, missing path ENOENT.
+- `chmod-utimes`: chmod bits and read back; utimes sets times, a negative timestamp selects the current wall time, NaN/infinity errors, missing path ENOENT.
 - `link-and-readlink`: symlinkSync then readlinkSync; broken link lstat distinguishes link.
 - `append-bytes`: appendFileSync slice appends exact bytes.
 - `stat-options-null`: lstatSync missing with `throwIfNoEntry=false` returns null; `true` throws ENOENT.
