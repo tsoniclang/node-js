@@ -89,8 +89,13 @@ file has two owners. Compare all package imports and re-exports against
 the allowed module edges. Reject cycles, including cycles in the map.
 The public entries must be exactly the files outside the private list.
 
-The structure check uses `test/contract/retention.mjs` from globals-js.
-The platform check verifies that copy. For each owned callback input in
+Use the shared `test/contract/{structure,mojo,retention}.mjs` from
+globals-js. The platform check verifies all three files at the same
+revision. Run the checker with the optional absolute path of a Mojo
+provider to check its module map and physical limits. Read the
+TypeScript parser from `TSONIC_ROOT` or the sibling compiler checkout.
+Exclude the receiver from the input count. For Mojo native operations
+also exclude the loop and state supplied by the compiler. For each owned callback input in
 a native declaration, follow the implementation through named helpers
 to `keep` or `subscribe`. Include function aliases and nullable callbacks.
 Owned callback aliases must be declared locally. The check rejects
@@ -111,6 +116,31 @@ stand under `contract/cases`. Their module name matches the map.
 
 Only the public module folder `src` has a higher limit, 28 units.
 The import name of each public Node module determines its path.
+
+Keep helpers and test programs within the same limits. Separate
+independent scenarios into named functions while keeping each public
+call in the installed client. Put fields that form one option set into
+a private typed record for the native call. Keep slices separate and
+leave ownership and invocation facts on the individual callback inputs.
+Each larger public signature below has a fixed order in the common form.
+An unused exception fails the check.
+
+### Fixed inputs
+
+| File | Function | Inputs | Reason |
+| --- | --- | ---: | --- |
+| `src/child_process.ts` | `SpawnSyncResult.constructor` | 6 | The common spawn result takes all six public output fields. |
+| `src/dns/records.ts` | `NaptrRecord.constructor` | 6 | The public constructor takes the six NAPTR fields. |
+| `src/dns/records.ts` | `SoaRecord.constructor` | 7 | The public constructor takes the seven SOA fields. |
+| `src/dns/records.ts` | `AnyNaptrRecord.constructor` | 6 | The tagged NAPTR result has the same six public inputs. |
+| `src/dns/records.ts` | `AnySoaRecord.constructor` | 7 | The tagged SOA result has the same seven public inputs. |
+| `src/fs/stats.ts` | `Dirent.constructor` | 9 | The public entry takes both names and seven kind flags. |
+| `src/fs/stats.ts` | `StatFs.constructor` | 7 | The public snapshot requires seven file system counters. |
+| `src/os/values.ts` | `CpuInfo.constructor` | 7 | The public processor record requires the model, speed and five times. |
+| `src/os/values.ts` | `NetworkAddress.constructor` | 6 | The public address record requires all six network fields. |
+| `src/process/values.ts` | `ResourceUsage.constructor` | 16 | The public snapshot preserves the order of all resource counters. |
+| `src/tls/options.ts` | `PeerCertificate.constructor` | 6 | The public certificate snapshot takes six fields. |
+| `src/url/parts.ts` | `LegacyUrl.constructor` | 12 | The public legacy parser result exposes all twelve components in order. |
 
 ## 3. Rules for the code
 
@@ -287,7 +317,7 @@ stay separate. A failed build has `ok: false` and `code: "build"` so it
 cannot pass a case expecting a particular exit code. Every target uses the
 same output, error, exit and cleanup checks.
 
-During implementation a provider keeps `test/pending.json`, an array of
+During implementation a provider keeps `test/contract/pending.json`, an array of
 pairs of exact client path and missing dependency. The dependency names its missing module and expected unresolved operations. Only the listed client diagnostics count as a pending result. Validate names against the
 whole inventory, including generated clients, even on a focused run.
 Duplicates, unknown paths and empty reasons fail. Attempt each selected
@@ -442,6 +472,7 @@ Only a class with no public construction path uses a private constructor.
 
 ### Files of contract
 
+- `test/contract/mojo.mjs`
 - `test/contract/retention.mjs`
 - `test/contract/scope.mjs`
 - `test/contract/structure.mjs`

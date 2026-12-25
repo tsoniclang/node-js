@@ -35,6 +35,9 @@ has at most 600 lines, preferably at most 500. A folder holds at most
 rules and expected output with one stem count as one unit. Subfolders
 do not count. The exception is `src` with 28 units. Its public names
 are the import paths of the 28 top-level Node modules.
+Each function, including each test, has at most 60 physical lines and
+five inputs apart from the receiver. Only fixed public signatures can
+exceed the input limit. The module map names each one with its reason.
 
 ## Public surface
 
