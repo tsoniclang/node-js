@@ -205,7 +205,8 @@ listener. The HTTPS adapter also forwards it to the server error listener.
 
 ### Construction boundary
 
-`ServerHandle` and `AgentSlot` are private to the library. Only the package
+`ServerHandle` is private to HTTPS. Both protocols share the private
+`AgentSlot` and `NativeAgent` of `http/handles.ts`. Only the package
 can pass a slot to `Agent` or its `select` method. The default constructor
 creates an independent pool. The global factory wraps the platform pool.
 Requests use the supplied agent when present.

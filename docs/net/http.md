@@ -18,6 +18,8 @@ export class AgentOptions implements ImplicitlyCopyable {
 export class Agent implements Copyable {
     constructor();
     constructor(options: AgentOptions);
+    constructor(slot: AgentSlot);
+    select(slot: mut<AgentSlot>): void;
     destroy(): void;
 }
 export function globalAgent(): Agent;
@@ -286,9 +288,15 @@ The following scenarios are test requirements.
 
 Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Raw Node handles stay private fields of the wrapper classes.
 
-The native Agent and its plain options value are described in `src/http.ts`
-and `src/http.rules.json`. The HTTP operations use `src/http/handles.ts`
-and its matching rules. The JavaScript module imports its adapters from
+`src/http.ts` owns the Tsonic agent and declares its plain options and
+`createAgent` with facts in `src/http.rules.json`. Construction validates
+options using the target pool. The private `src/http/handles.ts` and
+its rules describe `NativeAgent` and its infallible `destroy()` on the
+program thread. Both HTTP and HTTPS supply a native pool with this API.
+They share the private `AgentSlot` in the same file. The two rows that
+take a slot are reachable only in the library because no client can
+construct a slot. The global factory invokes the constructor and request
+creation calls `select` to choose a supplied pool. The JavaScript module imports its adapters from
 `src/http/`. A single incoming handle shares a `StreamReader` and an incremental
 `StringDecoder` across response consumers. Each outgoing operation passes
 the original payload directly to the Node write or end method. Canceled
