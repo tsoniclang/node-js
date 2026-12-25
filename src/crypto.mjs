@@ -33,7 +33,8 @@ function fail(error) {
 }
 
 export function createHashNative(algorithm) {
-    try { return nodeCreateHash(algorithm); } catch (error) { fail(error); }
+    try { return nodeCreateHash(algorithm); }
+    catch (error) { throw new Error("ERR_CRYPTO_INVALID_DIGEST: " + error.message); }
 }
 
 export function hashUpdateNative(handle, data) {
@@ -201,7 +202,7 @@ export function createPublicKeyFromKeyNative(key) {
 }
 
 export function createSecretKeyNative(bytes) {
-    try { return nodeCreateSecretKey(new Uint8Array(bytes)); } catch (error) { fail(error); }
+    return nodeCreateSecretKey(bytes);
 }
 
 export function diffieHellmanNative(privateKey, publicKey) {
@@ -212,29 +213,9 @@ export function diffieHellmanNative(privateKey, publicKey) {
     }
 }
 
-export function keyObjectTypeNative(handle) {
-    try {
-        return typeof handle.type === "string" ? handle.type : "";
-    } catch (error) {
-        fail(error);
-    }
-}
-
-export function keyObjectAsymmetricTypeNative(handle) {
-    try {
-        return typeof handle.asymmetricKeyType === "string" ? handle.asymmetricKeyType : null;
-    } catch (error) {
-        fail(error);
-    }
-}
-
-export function keyObjectSymmetricKeySizeNative(handle) {
-    try {
-        return typeof handle.symmetricKeySize === "number" ? handle.symmetricKeySize : null;
-    } catch (error) {
-        fail(error);
-    }
-}
+export function keyObjectTypeNative(handle) { return handle.type; }
+export function keyObjectAsymmetricTypeNative(handle) { return handle.asymmetricKeyType ?? null; }
+export function keyObjectSymmetricKeySizeNative(handle) { return handle.symmetricKeySize ?? null; }
 
 export function signDataKeyNative(algorithm, data, key) {
     try { return bytesOf(nodeSignData(algorithm, data, key)); } catch (error) { fail(error); }
@@ -258,17 +239,9 @@ function keyPairOptions(type, modulusLength, namedCurve) {
     return options;
 }
 
-function keyPairResult(publicKey, privateKey) {
-    if (typeof publicKey !== "string" || typeof privateKey !== "string") {
-        throw new Error("ERR_CRYPTO_INVALID_KEY_OBJECT_TYPE: Key generation did not return PEM text");
-    }
-    return { publicKey: publicKey, privateKey: privateKey };
-}
-
 export function generateKeyPairSyncNative(type, modulusLength, namedCurve) {
     try {
-        const pair = nodeGenerateKeyPairSync(type, keyPairOptions(type, modulusLength, namedCurve));
-        return keyPairResult(pair.publicKey, pair.privateKey);
+        return nodeGenerateKeyPairSync(type, keyPairOptions(type, modulusLength, namedCurve));
     } catch (error) {
         fail(error);
     }
@@ -276,22 +249,11 @@ export function generateKeyPairSyncNative(type, modulusLength, namedCurve) {
 
 export function generateKeyPairNative(type, modulusLength, namedCurve) {
     return new Promise((resolve, reject) => {
-        try {
-            nodeGenerateKeyPair(type, keyPairOptions(type, modulusLength, namedCurve), (error, publicKey, privateKey) => {
-                if (error !== null && error !== undefined) {
-                    reject(coded(error));
-                    return;
-                }
-                try {
-                    resolve(keyPairResult(publicKey, privateKey));
-                } catch (failure) {
-                    reject(coded(failure));
-                }
-            });
-        } catch (error) {
-            reject(coded(error));
-        }
-    });
+        nodeGenerateKeyPair(type, keyPairOptions(type, modulusLength, namedCurve), (error, publicKey, privateKey) => {
+            if (error) reject(error);
+            else resolve({ publicKey, privateKey });
+        });
+    }).catch(fail);
 }
 
 export function pbkdf2SyncNative(password, salt, iterations, keylen, digest) {

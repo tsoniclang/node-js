@@ -27,7 +27,7 @@ export function main(): void {
         throw new Error("invalid algorithm accepted");
     } catch (error) {
         if (error.message === "invalid algorithm accepted") throw move(error);
-        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error);
+        if (!error.message.startsWith("ERR_CRYPTO_INVALID_DIGEST")) throw move(error);
         stdout().write("invalid algorithm\n");
     }
 

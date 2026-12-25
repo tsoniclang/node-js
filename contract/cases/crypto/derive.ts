@@ -58,7 +58,7 @@ export async function main(): Task<void> {
         throw new Error("invalid digest accepted");
     } catch (error) {
         if (error.message === "invalid digest accepted") throw move(error);
-        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error);
+        if (!error.message.startsWith("ERR_CRYPTO_INVALID_DIGEST")) throw move(error);
         stdout().write("sync error\n");
     }
 
@@ -69,7 +69,7 @@ export async function main(): Task<void> {
         throw new Error("invalid digest accepted");
     } catch (error) {
         if (error.message === "invalid digest accepted") throw move(error);
-        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error);
+        if (!error.message.startsWith("ERR_CRYPTO_INVALID_DIGEST")) throw move(error);
         stdout().write("async error\n");
     }
 }
