@@ -1,4 +1,4 @@
-import { parseIPv4, parseIPv6 } from "./ip";
+import { formatIPv6, parseIPv4, parseIPv6 } from "./ip";
 
 export function checkPort(port: uint32): void {
     if (port > 65535) {
@@ -26,32 +26,31 @@ export class SocketAddress {
     readonly flowlabel: uint32;
 
     constructor() {
-        this.address = "";
-        this.family = "";
+        this.address = "127.0.0.1";
+        this.family = "ipv4";
         this.port = 0;
         this.flowlabel = 0;
     }
 
     constructor(address: string, family: string, port: uint32, flowlabel: uint32) {
+        const kind = family.lower();
+        if (kind !== "ipv4" && kind !== "ipv6") {
+            throw new Error(`ERR_INVALID_ARG_VALUE: The property 'options.family' is invalid. Received '${family}'`);
+        }
         checkPort(port);
-        if (flowlabel > 1048575) {
-            throw new Error("ERR_OUT_OF_RANGE: The flowlabel must be at most 1048575");
-        }
-        if (family === "ipv4") {
-            if (parseIPv4(address) === null) {
-                throw new Error("ERR_INVALID_ARG_VALUE: The address must be a valid IPv4 address");
-            }
-        } else if (family === "ipv6") {
-            if (parseIPv6(address) === null) {
-                throw new Error("ERR_INVALID_ARG_VALUE: The address must be a valid IPv6 address");
-            }
+        if (kind === "ipv4") {
+            if (parseIPv4(address) === null) throw new Error("ERR_INVALID_ADDRESS: Invalid socket address");
+            this.address = address;
+            this.flowlabel = 0;
         } else {
-            throw new Error("ERR_INVALID_ARG_VALUE: The family must be ipv4 or ipv6");
+            const parsed = parseIPv6(address);
+            if (parsed === null) throw new Error("ERR_INVALID_ADDRESS: Invalid socket address");
+            if (flowlabel > 1048575) throw new Error("ERR_OUT_OF_RANGE: The flowlabel must be at most 1048575");
+            this.address = formatIPv6(parsed);
+            this.flowlabel = flowlabel;
         }
-        this.address = address;
-        this.family = family;
+        this.family = kind;
         this.port = port;
-        this.flowlabel = flowlabel;
     }
 }
 

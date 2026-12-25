@@ -183,6 +183,53 @@ export function parseIPv6(text: string): IpAddress | null {
     return packIPv6(all);
 }
 
+function hexGroup(group: uint32): string {
+    if (group === 0) return "0";
+    let value = group;
+    let text = "";
+    while (value !== 0) {
+        const digit = value & 15;
+        text = (string.fromCode(digit < 10 ? 48 + digit : 87 + digit) ?? "") + text;
+        value = value >> 4;
+    }
+    return text;
+}
+
+export function formatIPv6(address: IpAddress): string {
+    const a = address.w0;
+    const b = address.w1;
+    const c = address.w2;
+    const d = address.w3;
+    // Node prints a dotted tail for IPv4-mapped addresses and for exactly six leading zero groups.
+    if (a === 0 && b === 0 && (c === 65535 || (c === 0 && d > 65535))) {
+        const prefix = c === 65535 ? "::ffff:" : "::";
+        return prefix + `${d >> 24}.${(d >> 16) & 255}.${(d >> 8) & 255}.${d & 255}`;
+    }
+    const words: uint32[] = [a >> 16, a & 65535, b >> 16, b & 65535, c >> 16, c & 65535, d >> 16, d & 65535];
+    // Compress the first longest run of at least two zeros.
+    let start: uint32 = 8;
+    let longest: uint32 = 1;
+    let run: uint32 = 0;
+    for (let i: uint32 = 0; i < 8; i += 1) {
+        run = words[i] === 0 ? run + 1 : 0;
+        if (run > longest) {
+            longest = run;
+            start = i + 1 - run;
+        }
+    }
+    let text = "";
+    for (let i: uint32 = 0; i < 8; i += 1) {
+        if (i === start) {
+            text += "::";
+            i += longest - 1;
+        } else {
+            if (i !== 0 && i !== start + longest) text += ":";
+            text += hexGroup(words[i]);
+        }
+    }
+    return text;
+}
+
 export function parseAddress(text: string): IpAddress | null {
     const v4 = parseIPv4(text);
     if (v4 !== null) {
