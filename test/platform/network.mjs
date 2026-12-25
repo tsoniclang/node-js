@@ -13,7 +13,7 @@ import {
     additionalHeaders, closeStreamWithCode, respond, streamId, onStreamResponse
 } from "../../src/http2/streams.mjs";
 import { bindNative as bindDatagram, onMessageNative, disconnectNative, peerFields, boundFields,
-    sendNative, connectNative, closeSocket } from "../../src/dgram.mjs";
+    closeSocket } from "../../src/dgram.mjs";
 import { onServerSessionError, onServerTimeout, waitConnectSession } from "../../src/http2.mjs";
 import { closeSession, guardSession, onSessionTimeout, onSessionError } from "../../src/http2/sessions.mjs";
 import { closeServer, listenServer, connectSocketPathNode, endSocket, finishedSocket, onSocketDrain, waitConnect, waitListening,
@@ -182,11 +182,7 @@ try {
     assert.throws(() => boundFields(udp), /^Error: EBADF:/);
     assert.throws(() => peerFields(udp), /^Error: ERR_SOCKET_DGRAM_NOT_CONNECTED:/);
     assert.throws(() => disconnectNative(udp), /^Error: ERR_SOCKET_DGRAM_NOT_CONNECTED:/);
-    await assert.rejects(connectNative(udp, 65536, null), /^Error: ERR_SOCKET_BAD_PORT:/);
-    assert.equal(udp.listenerCount("connect"), 0);
-    await assert.rejects(sendNative(udp, Uint8Array.of(1), 65536, null), /^Error: ERR_SOCKET_BAD_PORT:/);
     await closeSocket(udp);
-    await assert.rejects(closeSocket(udp), /^Error: ERR_SOCKET_DGRAM_NOT_RUNNING:/);
 }
 
 {

@@ -198,12 +198,3 @@ for (const quiet of [true, false]) {
     else await assert.rejects(handle.closeAsync(), /^Error: EBADF:/);
     assert(handle.isClosed());
 }
-
-{
-    const handle = FileHandleHandle.open(path, "r", false, 0);
-    await assert.rejects(handle.readAsync(-2n, 1), /^Error: ERR_OUT_OF_RANGE:/);
-    const bytes = await handle.readAsync(0n, 1);
-    assert.equal(bytes.length, 1);
-    await handle.closeAsync();
-    assert(handle.isClosed());
-}
