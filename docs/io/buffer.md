@@ -46,7 +46,11 @@ memory and the host Buffer prototype have no Tsonic value-level contract.
 The Tsonic module owns allocation, comparison, copying, concatenation and
 encoding validation. The native file adapts the platform codecs, predicates
 and constants. Byte length and transcoding take the original names.
-The caller owns every returned byte array.
+The caller owns every returned byte array. JavaScript takes the low byte
+of each UTF-16 code unit for Latin-1 and ASCII. Mojo takes the low byte
+of each Unicode scalar. For U+1F600 those sequences are [61, 0] and [0].
+Explicit UTF-16LE produces [61, 216, 0, 222] on both targets.
+The installed platform cases check the lengths as well as the bytes.
 
 ### Cases
 
