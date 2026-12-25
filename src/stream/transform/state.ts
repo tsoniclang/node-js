@@ -45,7 +45,6 @@ export class TransformState {
     finishWaiters: WaiterSet;
     closed: boolean;
     readBusy: boolean;
-    readDone: boolean;
     writeDone: boolean;
     errorText: string | null;
     highWaterMark: uint32;
@@ -59,10 +58,13 @@ export class TransformState {
         this.finishWaiters = new WaiterSet();
         this.closed = false;
         this.readBusy = false;
-        this.readDone = false;
         this.writeDone = false;
         this.errorText = null;
         this.highWaterMark = highWaterMark;
+    }
+
+    complete(): boolean {
+        return this.writeDone && this.output.isEmpty();
     }
 }
 

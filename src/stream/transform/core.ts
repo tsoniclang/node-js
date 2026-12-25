@@ -91,6 +91,10 @@ export class TransformEngine implements TransformEndpoint {
                     if (ending) {
                         const writers = guard.value.writeWaiters.drain();
                         appendWakes(wakes, move(writers));
+                        if (guard.value.complete()) {
+                            const finished = guard.value.finishWaiters.drain();
+                            appendWakes(wakes, move(finished));
+                        }
                     }
                 }
             }
@@ -113,7 +117,7 @@ export class TransformEngine implements TransformEndpoint {
                 }
                 throw new Error(move(text));
             }
-            if (guard.value.readDone) {
+            if (guard.value.complete()) {
                 return null;
             }
             guard.value.readBusy = true;
@@ -129,10 +133,11 @@ export class TransformEngine implements TransformEndpoint {
                     if (!guard.value.output.isEmpty()) {
                         chunk = guard.value.output.take();
                         wakes = guard.value.spaceWaiters.drain();
-                    } else if (guard.value.writeDone) {
-                        guard.value.readDone = true;
-                        wakes = guard.value.finishWaiters.drain();
-                    } else {
+                        if (guard.value.complete()) {
+                            const finished = guard.value.finishWaiters.drain();
+                            appendWakes(wakes, move(finished));
+                        }
+                    } else if (!guard.value.writeDone) {
                         ticket = guard.value.outputWaiters.add();
                     }
                 }
@@ -166,7 +171,7 @@ export class TransformEngine implements TransformEndpoint {
             using guard = state.value.lock();
             if (guard.value.closed) return;
             guard.value.closed = true;
-            if (guard.value.errorText === null && !guard.value.readDone) {
+            if (guard.value.errorText === null && !guard.value.complete()) {
                 guard.value.errorText = prematureCloseMessage();
             }
             wakes = stop(guard.value);
@@ -181,7 +186,7 @@ export class TransformEngine implements TransformEndpoint {
             {
                 using guard = state.value.lock();
                 if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
-                if (!guard.value.readDone) ticket = guard.value.finishWaiters.add();
+                if (!guard.value.complete()) ticket = guard.value.finishWaiters.add();
             }
             if (ticket === null) return;
             const pending = copy(ticket);

@@ -1,6 +1,6 @@
 {
     "hostGetDefaultHighWaterMark": {
-        "fails": false,
+        "fails": true,
         "reenters": false,
         "thread": "program",
         "requires": "nothing",

@@ -1,6 +1,26 @@
+import { EventEmitter, once } from "node:events";
 import { Writable, WritableSink, Transform } from "node:stream";
 import { setImmediate as turn } from "node:timers/promises";
 import { stdout } from "node:process";
+
+class Blocked implements WritableSink {
+    private readonly gate: Shared<EventEmitter<string>>;
+
+    constructor(gate: owned<Shared<EventEmitter<string>>>) {
+        this.gate = move(gate);
+    }
+
+    async write(data: owned<uint8[]>): Task<void> {
+        const gate = copy(this.gate);
+        const release = once(gate.value, "release");
+        gate.value.emit("entered", "");
+        await move(release);
+        throw new Error("canceled write resumed");
+    }
+
+    async end(): Task<void> {}
+    close(): void {}
+}
 
 class Delayed implements WritableSink {
     async write(data: owned<uint8[]>): Task<void> {
@@ -66,8 +86,15 @@ async function failures(): Task<void> {
     await failing(writer.finished(), "sink failed");
     await failing(writer.end(), "sink failed");
 
-    const dropped = new Writable(new Delayed());
-    { const active = dropped.write("Y"); await turn(); }
+    const gate = new Shared<EventEmitter<string>>(new EventEmitter<string>());
+    const dropped = new Writable(new Blocked(copy(gate)));
+    {
+        const started = once(gate.value, "entered");
+        const active = dropped.write("Y");
+        await move(started);
+        if (gate.value.listenerCount("release") !== 1) throw new Error("inactive sink");
+    }
+    if (gate.value.listenerCount("release") !== 0) throw new Error("retained sink");
     await failing(dropped.finished(), "ERR_STREAM_PREMATURE_CLOSE");
 
     const broken = new Transform((data: owned<uint8[]>): Task<uint8[]> => reject(move(data)));
