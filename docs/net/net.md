@@ -209,8 +209,10 @@ Each Tsonic `BlockList` owns a single Node `BlockList` through
 `BlockListHandle` in `src/net/handles.ts`. Node owns the index, matching,
 deduplication and order. A typed method supplies the default family
 or the family carried by `SocketAddress`. It calls the corresponding
-handle method, converting any insertion error through the shared
-`coded` adapter. The `blockRules` getter returns Node's fresh array
+handle method. The private `BlockListHandle` in `src/net/handles.mjs`
+extends Node's class. Its three insertion methods translate Node's
+insertion errors through the shared `coded` adapter before returning
+to the common Tsonic wrapper. The `blockRules` getter returns Node's fresh array
 directly. The handle stays on the program thread. None of its operations
 calls user code. Only insertions can fail because Node validates the
 address, family, range and prefix. The constructor has no arguments,
@@ -219,6 +221,11 @@ a malformed lookup returns false and reading the rules needs no I/O.
 The prefix client mixes all three kinds, checks both group boundaries
 and newest-first order within subnets and ranges, and compares distinct
 exact addresses as a set. Editing a returned list leaves the index intact.
+In Node 26.13.1 IPv4 and the corresponding mapped IPv6 spelling occupy
+one exact entry, with the spelling of the last insertion. An IPv4 value
+matches `::/0`, but an IPv4 lookup compares with an IPv6 range only if
+both endpoints are mapped. A lookup written as mapped IPv6 uses all
+128 bits for the range. Exercise each of these in the same client.
 
 ### Construction boundary
 
