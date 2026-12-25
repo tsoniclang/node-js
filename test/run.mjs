@@ -1,19 +1,77 @@
 // Builds each case of contract/ as a package that has this library installed, runs it, and compares the output.
 //   node test/run.mjs [PART…]
 // TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
+import { osCase } from "./os.mjs";
+import { pathCase } from "./paths.mjs";
 import { withDns } from "./dns.mjs";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, copyFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), cases = join(root, "contract/cases"), parts = process.argv.slice(2);
 const { name: library } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const command = process.env.TSONIC_JS === undefined ? ["tsonic-js"] : [process.execPath, resolve(process.env.TSONIC_JS)];
-const names = readdirSync(cases, { recursive: true }).filter(name => name.endsWith(".ts") && (parts.length === 0 || parts.some(part => name.includes(part)))).sort();
+const inventory = readdirSync(cases, { recursive: true }).filter(name => name.endsWith(".ts")).sort();
+
+const generatedPaths = ["path/many.ts", "path/windows.ts"];
+const os = "os/platform.ts";
+inventory.push(...generatedPaths, os);
+const names = inventory.filter(name => !parts.length || parts.some(part => name.includes(part)));
+const driver = process.env.TSONIC_DRIVER;
+if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) throw new Error("Specify TSONIC_DRIVER and TSONIC_PROVIDER together");
+const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
+const pending = new Map();
+if (driver) {
+    const list = JSON.parse(readFileSync(join(provider, "test/pending.json"), "utf8"));
+    if (!Array.isArray(list)) throw new Error("Expected a pending client list");
+    for (const pair of list) {
+        if (!Array.isArray(pair) || pair.length !== 2) throw new Error("Expected a client and its missing module");
+        const [name, missing] = pair;
+        if (!inventory.includes(name)) throw new Error("Unknown pending client " + name);
+        if (pending.has(name)) throw new Error("Duplicate pending client " + name);
+        if (!missing || typeof missing.module !== "string" || !missing.module.trim() ||
+            !Array.isArray(missing.diagnostics) || !missing.diagnostics.length ||
+            missing.diagnostics.some(text => typeof text !== "string" || !text.trim())) {
+            throw new Error("Missing module and expected diagnostics required for " + name);
+        }
+        pending.set(name, missing);
+    }
+}
+const runClient = driver ? (await import(pathToFileURL(resolve(driver)))).runClient : runJavaScript;
+
+// Account for each missing operation. Reject any other diagnostic or output.
+function unresolved(name, text) {
+    const expected = pending.get(name).diagnostics;
+    const actual = [];
+    for (const line of text.trimEnd().split("\n")) {
+        if (/^  related \S+\.ts:\d+:\d+$/.test(line)) continue;
+        const match = line.match(/^src\/main\.ts:\d+:\d+ (LINK0[37]|FIELD04) "([^"]+)" /);
+        if (match) actual.push(match[1] + " " + match[2]);
+        else {
+            const issue = line.match(/^src\/main\.ts:(\d+:\d+ (?:CALL03|NUM01) expected \S+ found \S+) /);
+            if (!issue) return false;
+            actual.push(issue[1]);
+        }
+    }
+    return expected.length === actual.length && actual.every((text, i) => text === expected[i]);
+}
 
 function run([program, ...inputs], cwd) {
-    return new Promise(done => execFile(program, inputs, { cwd, timeout: 60000 }, (error, output, errors) => done({ ok: error === null, output, errors: errors + (error?.code ?? "") })));
+    return new Promise(done => execFile(program, inputs, { cwd, timeout: 60000 }, (error, output, errors) => {
+        done({ ok: error === null, output, code: error === null ? 0 : error.code, errors });
+    }));
+}
+
+async function runJavaScript(folder) {
+    mkdirSync(join(folder, "node_modules/@tsonic"), { recursive: true });
+    symlinkSync(root, join(folder, "node_modules", library), "dir");
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }));
+    writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
+    const built = await run([...command, "build"], folder);
+    if (!built.ok) return { ...built, code: "build" };
+    const result = await run([process.execPath, "out/js/start.mjs"], folder);
+    return { ...result, ok: typeof result.code === "number" };
 }
 
 // The first line that is different.
@@ -27,17 +85,13 @@ async function check(name, folder, endpoint) {
         return withDns(address => check(name, folder, address));
     }
     mkdirSync(join(folder, "src"), { recursive: true });
-    mkdirSync(join(folder, "node_modules/@tsonic"), { recursive: true });
-    symlinkSync(root, join(folder, "node_modules", library), "dir");
-    if (endpoint) {
+    const generated = name === os ? osCase() : generatedPaths.includes(name) ? pathCase(name === generatedPaths[1], folder) : null;
+    if (generated) writeFileSync(join(folder, "src/main.ts"), generated.source);
+    else if (endpoint) {
         const program = readFileSync(join(cases, name), "utf8").replace("127.0.0.1:0", endpoint);
         writeFileSync(join(folder, "src/main.ts"), program);
     } else copyFileSync(join(cases, name), join(folder, "src/main.ts"));
     if (name.startsWith("child/")) copyFileSync(join(root, "test/echo.mjs"), join(folder, "echo.mjs"));
-    writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }));
-    writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
-    const built = await run([...command, "build"], folder);
-    if (!built.ok) return built.output + built.errors;
     if (name.startsWith("net/tls-") || name.startsWith("net/https-") || name.startsWith("net/http2-secure")) {
         // Ephemeral identity confined to this case's temporary directory.
         const identity = await run(["openssl", "req", "-x509", "-newkey", "ec",
@@ -46,11 +100,17 @@ async function check(name, folder, endpoint) {
             "-keyout", "loopback.key", "-out", "loopback.crt"], folder);
         if (!identity.ok) return "Cannot create local TLS test identity. " + identity.errors;
     }
-    const { ok, output, errors } = await run([process.execPath, "out/js/start.mjs"], folder), wanted = readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
-    if (!ok) return output + errors;
+    const { ok, code, output, errors } = await runClient(folder, provider);
+    if (!ok) {
+        if (pending.has(name) && code === "build" && unresolved(name, errors + output)) return undefined;
+        return output + errors + "exit " + code;
+    }
+    const wanted = generated?.expected ?? readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
+    if (code !== 0) return output + errors + "exit " + code;
     if (name === "process/handles.ts" && errors !== "independent diagnostic\n") {
         return "Expected diagnostic after ending a stderr wrapper, received " + JSON.stringify(errors);
     }
+    if (generated?.compare) return generated.compare(output);
     const warning = join(cases, name.replace(/ts$/, "warnings"));
     if (existsSync(warning)) {
         const actual = [...errors.matchAll(/\b(\w+Warning):/g)].map(match => match[1]).join("\n") + "\n";
@@ -60,16 +120,28 @@ async function check(name, folder, endpoint) {
     return output === wanted ? null : difference(wanted, output);
 }
 
-mkdirSync(join(root, ".temp"), { recursive: true });
-const work = mkdtempSync(join(root, ".temp/run-")), failed = [];
+mkdirSync(join(provider, ".temp"), { recursive: true });
+const work = mkdtempSync(join(provider, ".temp/run-")), failed = [], waiting = [];
 let next = 0;
-await Promise.all(Array.from({ length: 4 }, async () => {
+async function worker() {
     while (next < names.length) {
-        const name = names[next++], reason = await check(name, join(work, name.replace(/[/.]/g, "-")));
-        if (reason !== null) failed.push(`FAIL ${name}\n${reason}`);
+        const name = names[next++];
+        try {
+            const reason = await check(name, join(work, name.replace(/[/.]/g, "-")));
+            if (reason === undefined) waiting.push(`PENDING ${name} needs ${pending.get(name).module}`);
+            else if (reason !== null) failed.push(`FAIL ${name}\n${reason}`);
+            else if (pending.has(name)) failed.push(`FAIL ${name} passes but is listed as pending`);
+        } catch (error) {
+            failed.push(`FAIL ${name}\n${error.message}`);
+        }
     }
-}));
-rmSync(work, { recursive: true });
-for (const text of failed) console.log(text);
-console.log(`${names.length - failed.length} of ${names.length} cases passed`);
+}
+try {
+    await Promise.all(Array.from({ length: 4 }, worker));
+} finally {
+    rmSync(work, { recursive: true });
+}
+for (const text of waiting.sort()) console.log(text);
+for (const text of failed.sort()) console.log(text);
+console.log(`${names.length - failed.length - waiting.length} of ${names.length} cases passed, ${waiting.length} pending`);
 process.exitCode = failed.length === 0 && names.length > 0 ? 0 : 1;

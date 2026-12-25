@@ -3,10 +3,26 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { isBuiltin } from "node:module";
-import { dirname, join, posix } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
+const installed = JSON.parse(readFileSync(join(provider, "tsonic.json"), "utf8"));
+const mojo = installed.targets.includes("mojo");
+
+function fieldOrder(members) {
+    const fields = new Map();
+    for (const line of members) {
+        const field = line.match(/^(\w+): (?:static )?(?:readonly )?(\w+): /);
+        if (field) {
+            if (!fields.has(field[1])) fields.set(field[1], []);
+            fields.get(field[1]).push(field[2]);
+        }
+    }
+    return fields;
+}
+
 // The source and the inventory use a line per public declaration or member.
 // Resolve named re-exports before comparing signatures, including every overload.
 const plain = text => text.trim().replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")").replace(/^(?:public )?(?:async )?/, "");
@@ -14,7 +30,7 @@ const modules = new Map();
 function exportsOf(path, parents = []) {
     if (modules.has(path)) return modules.get(path);
     assert(!parents.includes(path), "Cyclic re-export in " + path);
-    const text = readFileSync(join(root, "src", path + ".ts"), "utf8");
+    const text = readFileSync(join(provider, "src", path + ".ts"), "utf8");
     const found = new Map();
     function add(name, signatures) {
         if (!found.has(name)) found.set(name, []);
@@ -77,15 +93,32 @@ for (const [name, entries] of listed) {
     assert(listed.has(forwarded[1]) && name !== forwarded[1], "Unknown forwarding source " + entries[0]);
     listed.set(name, listed.get(forwarded[1]));
 }
-const files = readdirSync(join(root, "src"), { recursive: true }).filter(file => file.endsWith(".ts"));
+if (mojo) {
+    const enabled = ["path", "path/posix", "path/win32", "fs", "fs/promises", "os", "process", "url", "crypto"];
+    for (const [name, entries] of listed) {
+        if (!enabled.includes(name)) listed.delete(name);
+        else if (name === "crypto") listed.set(name, entries.filter(line => /^function (hash|randomBytes|randomUUID)\(/.test(line)));
+        else if (name === "fs" || name === "fs/promises") {
+            listed.set(name, entries.filter(line => !/^(?:class FSWatcher|FSWatcher:|function (?:watch|createReadStream|createWriteStream)\()/.test(line)));
+        } else if (name === "process") {
+            // The text sink gains its stream interfaces together with node:stream.
+            const selected = entries.filter(line => !/^(class ReadStream|ReadStream:|function (?:on\w+|stdin)\()/.test(line));
+            listed.set(name, selected.filter(line => !line.startsWith("WriteStream:") ||
+                line === "WriteStream: constructor(error: boolean)" || line === "WriteStream: write(text: string): void")
+                .map(line => line === "class WriteStream implements WritableSink, StreamCompletion" ? "class WriteStream" : line));
+        }
+    }
+}
+const files = readdirSync(join(provider, "src"), { recursive: true }).filter(file => file.endsWith(".ts"));
 const names = files.map(file => file.replaceAll("\\", "/"));
-const { internal } = JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8"));
+const { internal } = installed;
 assert.deepEqual(names.map(file => file.slice(0, -3)).filter(file => !isBuiltin("node:" + file)).sort(), internal.toSorted(), "Files in src that are no module of Node, and internal in tsonic.json");
 const exported = new Map(names.filter(file => !internal.includes(file.slice(0, -3))).map(file => [file.slice(0, -3), [...exportsOf(file.slice(0, -3)).values()].flat()]));
 
 assert.deepEqual([...listed.keys()].sort(), [...exported.keys()].sort(), "The modules of docs/scope.md and src");
 const differences = [...exported].flatMap(([module, own]) => {
     const wanted = listed.get(module);
+    assert.deepEqual(fieldOrder(own), fieldOrder(wanted), module + " public field order");
     assert.equal(new Set(own).size, own.length, module + " duplicate public signature");
     assert.equal(new Set(wanted).size, wanted.length, module + " duplicate documented signature");
     return [...own.filter(item => !wanted.includes(item)).map(item => `node:${module}: only in src: ${item}`), ...wanted.filter(item => !own.includes(item)).map(item => `node:${module}: only in docs/scope.md: ${item}`)];
