@@ -438,7 +438,6 @@ Only a class with no public construction path uses a private constructor.
 ### Files of contract
 
 - `test/contract/retention.mjs`
-
 - `test/contract/scope.mjs`
 - `test/contract/structure.mjs`
 - `test/contract/uncovered.json`
