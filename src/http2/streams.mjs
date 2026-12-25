@@ -36,13 +36,7 @@ export function http2Stream(stream) {
 }
 
 export function closeStreamWithCode(stream, code) {
-    try {
-        if (!stream.closed && !stream.destroyed) {
-            stream.close(code);
-        }
-    } catch (error) {
-        throw coded(error);
-    }
+    if (!stream.closed && !stream.destroyed) stream.close(code);
 }
 
 export function setStreamTimeout(stream, milliseconds) {

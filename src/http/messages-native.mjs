@@ -123,11 +123,7 @@ export function writeEarlyHints(response, names, values) {
 }
 
 export function addTrailers(message, names, values) {
-    try {
-        message.addTrailers(headerObject(names, values));
-    } catch (error) {
-        throw coded(error);
-    }
+    message.addTrailers(headerObject(names, values));
 }
 
 export function headerNames(message, trailers) {

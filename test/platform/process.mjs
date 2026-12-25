@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { isMainThread, parentPort } from "node:worker_threads";
 import { onBeforeExitNative, onUncaughtNative, onOutputResize, onUnhandledNative, onWarningNative } from "../../src/process.mjs";
-import { onInputError, onOutputDrain, onOutputError, setUserId, writeUmask } from "../../src/process/native.mjs";
+import { killProcess, onInputError, onOutputDrain, onOutputError, setUserId, writeUmask } from "../../src/process/native.mjs";
 import { spawnProcess } from "../../src/child_process.mjs";
 import { createBroadcastChannel, channelClose, createMessageChannel, createWorker,
     onChannelMessage, onPortMessage, onWorkerMessage, parentPortHandle, portPostMessage, workerDataPayload,
@@ -113,4 +113,8 @@ if (isMainThread) {
     });
     assert.throws(() => process.setuid(process.getuid()), { code: "ERR_WORKER_UNSUPPORTED_OPERATION" });
     assert.throws(() => setUserId(0, false, process.getuid(), ""), /^Error: ERR_WORKER_UNSUPPORTED_OPERATION:/);
+}
+
+if (process.platform === "linux") {
+    assert.throws(() => killProcess(2147483647, 0), /^Error: ESRCH:/);
 }

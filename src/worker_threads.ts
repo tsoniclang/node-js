@@ -104,9 +104,9 @@ export class Worker {
     readonly stderr: Readable;
 
     constructor(filename: string) {
-        const { handle, stdin, stdout, stderr } = startWorker(filename, new WorkerOptions());
+        const { handle, stdout, stderr } = startWorker(filename, new WorkerOptions());
         this.handle = move(handle);
-        this.stdin = stdin === null ? null : writableFromBorrowedNative(stdin);
+        this.stdin = null;
         this.stdout = readableFromBorrowedNative(stdout);
         this.stderr = readableFromBorrowedNative(stderr);
     }

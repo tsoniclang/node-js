@@ -1,6 +1,6 @@
 {
     "timelineEntries": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}] },
-    "observeNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {}]},
+    "observeNode": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {}]},
     "performanceMarkWithDetailNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
     "performanceMeasureNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}]},
     "eventLoopUtilizationSinceNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},

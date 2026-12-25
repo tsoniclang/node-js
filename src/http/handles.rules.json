@@ -41,7 +41,7 @@
     "outgoingHeaderValues": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
     "writeHead": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, { "escapes": "no" }, { "escapes": "no" }] },
     "writeEarlyHints": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }, { "escapes": "no" }] },
-    "addTrailers": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }, { "escapes": "no" }] },
+    "addTrailers": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }, { "escapes": "no" }] },
     "readOutgoingFields": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "responseStatusCode": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "setResponseStatusCode": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },

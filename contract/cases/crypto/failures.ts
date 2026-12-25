@@ -140,6 +140,9 @@ export async function main(): Task<void> {
     const pending = generateKeyPair("ec", empty);
     try { await move(pending); throw new Error("accepted missing curve"); }
     catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_TYPE:")) throw move(error); }
+    const tooSmall = generateKeyPair("rsa", new KeyPairOptions(1));
+    try { await move(tooSmall); throw new Error("provider accepted a one-bit modulus"); }
+    catch (error) { if (!error.message.startsWith("ERR_OSSL_KEY_SIZE_TOO_SMALL:")) throw move(error); }
     const rsa = generateKeyPairSync("rsa", new KeyPairOptions(2048));
     const ed = generateKeyPairSync("ed25519", empty);
     const x = generateKeyPairSync("x25519", empty);

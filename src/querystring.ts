@@ -86,7 +86,9 @@ export function escape(text: string): string {
             result.add(hexDigit(byte & 15));
         }
     }
-    return string.fromBytes(result) ?? "";
+    const escaped = string.fromBytes(result);
+    if (escaped === null) throw new Error("Escaped query text must contain only ASCII bytes");
+    return escaped;
 }
 
 export function parse(text: string): QueryString {

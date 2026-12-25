@@ -14,6 +14,7 @@ export async function main(): Task<void> {
     let identity = new SecureContextOptions();
     identity.key = key;
     identity.cert = cert;
+    identity.sigalgs = "rsa_pss_rsae_sha256:rsa_pkcs1_sha256:ecdsa_secp256r1_sha256";
     const context = createSecureContext(identity);
     const selected = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
     const called = copy(selected);

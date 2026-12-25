@@ -1,7 +1,7 @@
 import { EventSubscription } from "../events";
 import { Headers } from "../http/headers";
 import { SessionPlatform, StreamPlatform, destroySession, setSessionTimeout } from "./handles";
-import { snapshotRequestHeaders } from "./headers";
+import { snapshotHeaders } from "./headers";
 import { ClientSessionRequestOptions, Settings, SettingsSnapshot, settingsOf } from "./options";
 import { ClientHttp2Stream } from "./streams";
 
@@ -46,7 +46,7 @@ export class ClientHttp2Session {
     }
 
     request(headers: Headers, options: ClientSessionRequestOptions): ClientHttp2Stream {
-        const snapshot = snapshotRequestHeaders(headers);
+        const snapshot = snapshotHeaders(headers);
         const native = requestStream(
             this.handle,
             snapshot.names,

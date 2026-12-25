@@ -101,7 +101,7 @@ export function guardServer(server) {
     server.on("error", () => {});
     server.on("stream", (stream) => {
         if (server.listenerCount("stream") === 1) {
-            if (!stream.destroyed) stream.close();
+            stream.close();
         }
     });
 }

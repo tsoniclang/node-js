@@ -57,7 +57,7 @@ export class Wake implements Copyable {
     async wait(): Task<void> {
         const state = copy(this.state);
         let pendingId: uint64 = 0;
-        let pendingHandle: WakeHandle | null = null;
+        let handle: WakeHandle;
         {
             using guard = state.value.lock();
             if (guard.value.pendingHandle !== null) {
@@ -69,14 +69,10 @@ export class Wake implements Copyable {
             }
             pendingId = guard.value.nextId + 1;
             guard.value.nextId = pendingId;
-            pendingHandle = createWakeHandle();
+            handle = createWakeHandle();
             guard.value.pendingId = pendingId;
-            guard.value.pendingHandle = pendingHandle;
+            guard.value.pendingHandle = handle;
         }
-        if (pendingHandle === null) {
-            return;
-        }
-        const handle = pendingHandle;
         const attempt = new WakeGuard(state.weak(), pendingId, handle);
         await waitFor(handle);
     }

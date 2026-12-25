@@ -4,7 +4,7 @@ import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { hostAdopt, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause, hostEnded } from "../../src/stream/platform.mjs";
 import { FileOpenGuard } from "../../src/fs/handles.mjs";
-import { startWatchNative, watchChanges, watchErrors, closedWatchNative } from "../../src/fs/watch.mjs";
+import { watchIterableNative, startWatchNative, watchChanges, watchErrors, closedWatchNative } from "../../src/fs/watch.mjs";
 import { coded, observeTask, writeFailure } from "../../src/events/transport.mjs";
 import { compress } from "../../src/zlib.mjs";
 
@@ -178,4 +178,12 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
     writer.destroy();
     await assert.rejects(hostEnd(port), /ERR_STREAM_PREMATURE_CLOSE/);
     hostClose(port);
+}
+
+{
+    const iterator = watchIterableNative(path, true, false);
+    const pending = iterator.next();
+    await iterator.return();
+    assert.equal((await pending).done, true);
+    assert.equal((await iterator.next()).done, true);
 }

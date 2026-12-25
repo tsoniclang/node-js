@@ -51,5 +51,12 @@ export async function main(): Task<void> {
     try { await refused.response(); } catch (error) {
         if (observed.value.load()) stdout().write("refused\n");
     }
+    const received = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const flag = copy(received);
+    const ignored = refused.onResponse(move(async (input: owned<IncomingMessage>): Task<void> => {
+        flag.value.store(true);
+    }));
+    ignored.close();
+    if (received.value.load() || !ignored.isClosed()) throw new Error("late response");
     listener.close();
 }

@@ -18,7 +18,7 @@ async function succeed(stream: owned<ServerHttp2Stream>, headers: owned<Headers>
     let bad = new Headers();
     bad.set(":path", "/");
     try { stream.respond(bad, true); throw new Error("response accepted path"); }
-    catch (error) { if (!error.message.startsWith("ERR_HTTP2_INVALID_HEADER_VALUE:")) throw move(error); }
+    catch (error) { if (!error.message.startsWith("ERR_HTTP2_INVALID_PSEUDOHEADER:")) throw move(error); }
     let response = new Headers();
     response.set(":status", "204");
     stream.respond(response, true);
@@ -59,13 +59,19 @@ export async function main(): Task<void> {
     let headers = new Headers();
     headers.set(":method", "GET");
     let invalid = new Headers();
-    invalid.set(":status", "200");
-    try {
-        const incorrect = session.request(invalid);
-        throw new Error("accepted response pseudo-header");
-    } catch (error) {
-        if (!error.message.startsWith("ERR_HTTP2_INVALID_HEADER_VALUE:")) throw move(error);
-    }
+    invalid.set(":other", "x");
+    try { session.request(invalid); throw new Error("accepted unknown pseudo-header"); }
+    catch (error) { if (!error.message.startsWith("ERR_HTTP2_INVALID_PSEUDOHEADER:")) throw move(error); }
+    let paths = new Headers();
+    paths.set(":path", "/");
+    paths.append(":path", "/other");
+    try { session.request(paths); throw new Error("accepted duplicate paths"); }
+    catch (error) { if (!error.message.startsWith("ERR_HTTP2_HEADER_SINGLE_VALUE:")) throw move(error); }
+    let wrong = new Headers();
+    wrong.set(":status", "200");
+    const incorrect = session.request(wrong);
+    try { await incorrect.responseHeaders(); throw new Error("accepted request status"); }
+    catch (error) { if (!error.message.startsWith("ERR_HTTP2_STREAM_ERROR:")) throw move(error); }
     const first = session.request(headers);
     if (first.destroyed()) throw new Error("new stream destroyed");
     try {

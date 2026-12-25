@@ -95,6 +95,12 @@ await once(http2, "listening");
 const connection = connectH2("http://127.0.0.1:" + http2.address().port);
 try {
     await waitConnectSession(connection);
+    const pings = await Promise.allSettled(Array.from({ length: 12 }, () => sendPing(connection, null)));
+    assert.equal(pings.filter(ping => ping.status === "fulfilled").length, 10);
+    for (const ping of pings.slice(10)) {
+        assert.equal(ping.status, "rejected");
+        assert.match(ping.reason.message, /^ERR_HTTP2_PING_CANCEL:/);
+    }
     const stream = connection.request({ ":path": "/" });
     const events = [];
     for (const [target, timeout, error, name] of [
@@ -132,6 +138,21 @@ for (const error of [null, failure]) {
     secureTarget.on("error", () => {});
     secureTarget.destroy(error);
     await assert.rejects(waitSecureConnect(secureTarget), expected);
+}
+
+// Node saves the stream error before dispatching either event. A close
+// during teardown must preserve that error and clean up the registration.
+for (const operation of [waitConnect, waitSecureConnect, endSocket, writeSocketString]) {
+    const target = operation === waitSecureConnect ? new TLSSocket() : new Socket();
+    target.on("error", () => {});
+    if (operation === waitConnect) connectSocketPathNode(target, "./absent-test-listener.sock");
+    else target.cork();
+    const result = operation(target, "held");
+    target.destroy(failure);
+    target.emit("close");
+    await assert.rejects(result, /^Error: ECONNRESET: reset$/);
+    assert.equal(target.listenerCount("finish"), 0);
+    assert.equal(target.listenerCount("secureConnect"), 0);
 }
 
 const listener = createServer(peer => peer.resume());
@@ -235,6 +256,13 @@ try {
         target.emit("tlsClientError", failure, rejected);
         assert(rejected.destroyed);
         assert.deepEqual(errors, ["ECONNRESET: reset"]);
+        if (guard === guardTls) {
+            target.on("error", () => { throw new Error("listener failure"); });
+            const another = new TLSSocket();
+            target.emit("tlsClientError", failure, another);
+            assert(another.destroyed);
+            assert.deepEqual(errors, ["ECONNRESET: reset", "ECONNRESET: reset"]);
+        }
     }
     const options = buildServerOptions(
         null, null, null, null, null, null, null, null, null, null, null, null,

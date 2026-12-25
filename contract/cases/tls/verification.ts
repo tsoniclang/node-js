@@ -39,6 +39,16 @@ export async function main(): Task<void> {
     } catch (error) {
         stdout().write("untrusted\n");
     }
+    for (const host of ["localhost", "127.0.0.1"]) {
+        const attemptDefault = connect(addr.port, host);
+        try {
+            const connected = await move(attemptDefault);
+            connected.close();
+            throw new Error("accepted untrusted certificate");
+        } catch (error) {
+            if (!error.message.startsWith("DEPTH_ZERO_SELF_SIGNED_CERT:")) throw move(error);
+        }
+    }
     options.ca = cert;
     options.servername = "wrong.example";
     try {
