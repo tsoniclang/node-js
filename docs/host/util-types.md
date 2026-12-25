@@ -1,12 +1,12 @@
 ## node:util/types
 
-No product file and no public exports. `node:util/types` is not offered by the library. The previous draft's `src/util/types.ts` and its `Unknown` predicates are removed.
+No product file and no public exports. `node:util/types` is not offered by the library.
 
 ### Reason
 
 Every Node `util.types` predicate asks whether a platform object is one of JavaScript's exotic or built-in object representations: `ArrayBuffer`, `SharedArrayBuffer`, typed arrays, `DataView`, boxed primitives, `Date`, `RegExp`, `Map`, `Set`, their iterators, `WeakMap`, `WeakSet`, generator functions/objects, `Promise`, `Arguments`, `Proxy`, native `Error`, or V8 internals. None of those kinds can cross the Tsonic public form:
 
-- Tsonic bytes in this lane cross as `Slice<uint8>` inputs and owned `uint8[]` results, never as `ArrayBuffer`, `Uint8Array` views or `DataView`.
+- Tsonic bytes cross as `Slice<uint8>` inputs and owned `uint8[]` results, never as `ArrayBuffer`, `Uint8Array` views or `DataView`.
 - Tsonic `Map` and `Set` are language containers, not guaranteed to be the platform's `Map`/`Set` objects; other platforms implement them differently, so testing platform identity would give different answers per library.
 - `Task<T>` is a language task, not a platform `Promise`; Tsonic functions are language functions, not guaranteed to be native async/generator function objects; Tsonic classes are library values, not boxed primitives or `Date`/`RegExp` handles.
 - `Proxy`, symbols, arguments objects, iterators-as-values and Weak collections are not in the public form (part 14 leaves out `Proxy` and prototype/reflection forms).

@@ -1,6 +1,6 @@
 # Scope
 
-These are the implemented declarations. [The design](HLD.md) records proposed additions and omissions.
+These are the implemented declarations. [The design](HLD.md) links the module contracts and explains exclusions.
 
 [Network modules](scope/net.md) include DNS, TCP, UDP, TLS and HTTP.
 

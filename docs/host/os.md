@@ -2,11 +2,12 @@
 
 Product tree:
 
-    src/os.ts        public node:os (existing exports plus the surface below)
+    src/os.ts        public node:os
+    src/os/values.ts  owned snapshots
     src/os.mjs, src/os.rules.json    calls missing from descriptions
     docs/host/os.md
 
-Use the described module for exact calls. A native call is needed for dynamic result keys. Existing exports keep their names and signatures.
+Use the described module for exact calls. A native call is needed for dynamic result keys.
 
 ```ts
 export class CpuInfo {
@@ -81,7 +82,7 @@ export function constants(): OsConstants;
 
 ### Behavior and contract
 
-- Priority is an int32 from -20 to 19. Omitted pid means this process. Check the range before changing anything and preserve native permission and missing-process errors. Test reading this process, an invalid priority and a missing pid without changing the test runner priority.
+- Both `setPriority` overloads accept `int32` values from −20 through 19 inclusive. Other values fail with `ERR_OUT_OF_RANGE`. Omitted pid means this process. Check the range before changing anything and preserve native permission and missing-process errors. Test reading this process, an invalid priority and a missing pid without changing the test runner priority.
 
 - All functions read the live platform when called. Nothing is cached at import. `EOL` and `constants` are functions for the same reason.
 - `cpus` returns a copy per call; the order is that of the platform. `times*` are milliseconds as `float64`. `speedMhz` is the platform's reported speed, `0` when unknown; a value beyond `uint32` (`4294967295`) fails with `ERR_OUT_OF_RANGE` instead of clamping or wrapping.
@@ -89,7 +90,7 @@ export function constants(): OsConstants;
 - `totalmem`/`freemem` are bytes as `int64`. A platform value beyond `9007199254740991` fails with `ERR_OUT_OF_RANGE`, never rounded silently.
 - `loadavg` differs by platform: Windows always has `[0,0,0]`. Always exactly three entries.
 - `endianness()` is `"BE"` or `"LE"`. `devNull()` is the platform null device path. `userInfo()` returns `shell: null` when the platform has no shell field; `uid`/`gid` are `-1` on platforms without numeric identities (Windows), matching Node's values where present.
-- `constants()` copies the three Node constant maps into Tsonic `Map<string, int32>`. Numeric values outside `int32` fail with `ERR_OUT_OF_RANGE`; unknown keys are absent, never `0`. The `OsConstants` constructor copies its maps, and `signals`/`errno`/`priority` fields are never live platform maps.
+- `constants()` copies the three Node constant maps into Tsonic `Map<string, int32>`. Numeric values outside `int32` fail with `ERR_OUT_OF_RANGE`; unknown keys are absent, never `0`. The `OsConstants` constructor takes ownership of these fresh maps. Its fields are independent of the platform.
 - `tmpdir()` returns the directory Node resolves, including `TMPDIR`/`TEMP` environment overrides.
 - Errors are the platform's, with code at the start. Functions that cannot fail on a given platform do not invent failures.
 
@@ -99,6 +100,6 @@ export function constants(): OsConstants;
 - `os.networkInterfaces()` raw address objects with Node-specific `cidr`: `cidr` is derivable from `address` and `netmask`, so it is omitted rather than storing redundant text.
 - Any raw namespace object: omitted as platform metadata outside the portable form.
 
-### Tests
+### Required scenarios for `contract/cases/os`
 
 `os-eol-nonempty`, `os-arch-platform-type`, `os-available-parallelism-positive`, `os-cpus-shape`, `os-cpus-times-nonnegative`, `os-cpus-speed-range`, `os-network-interfaces-shape`, `os-network-interfaces-copy`, `os-tmpdir-exists`, `os-homedir-nonempty`, `os-hostname-nonempty`, `os-memory-positive`, `os-loadavg-three`, `os-userinfo-shape`, `os-constants-known-signal`, `os-constants-maps-copy`, `os-devnull`, `os-endianness-value`, `os-version-release`, `os-no-import-side-effect`.

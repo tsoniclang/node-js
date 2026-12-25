@@ -244,7 +244,7 @@ export function getDefaultResultOrder(): string;
 - `resolve*` queries DNS directly and does not consult the hosts file. `resolveTxt` returns one array of text chunks per TXT record, preserving grouping; a program joins chunks when one string is needed. `resolveAny` returns the closed union `AnyRecord[]`; each record copy has its `type` text and the fields of its record class. Only A and AAAA supply `ttl` seconds. A TLSA answer owns the bytes of its data. `reverse` maps an IP to host names. All results are owned copies; no native address object is returned.
 - `Resolver` starts with the system servers; its no-argument constructor initializes the default resolver fields, and the `ResolverOptions` constructor initializes every field from its two inputs. `ResolverOptions.timeout` is milliseconds and `ResolverOptions.tries` is the try count; Node validates both at construction and its error code is preserved. `setLocalAddress` selects the local IPv4 address and optional local IPv6 address for subsequent queries; an invalid address throws `ERR_INVALID_IP_ADDRESS`. `setServers` validates synchronously and throws `ERR_INVALID_IP_ADDRESS` for an invalid entry; `getServers` returns a copy of normalized entries. `cancel()` rejects every outstanding task created by that resolver with `ECANCELLED` and leaves the resolver usable. Module-level `setServers`/`getServers` configure the shared system resolver list.
 - `setDefaultResultOrder` accepts only `"verbatim"`, `"ipv4first"` and `"ipv6first"`; any other text throws `ERR_INVALID_ARG_VALUE`. `getDefaultResultOrder` returns the current value.
-- Lookup and resolution return a `Task`; failures are in the task, never thrown after the call returns. Input validation (`setServers`, `setDefaultResultOrder`, option values) throws at the call before a task is created.
+- Lookup and resolution return a `Task`; failures are in the task, never thrown after the call returns. Synchronous setters and constructors validate at the call. Lookup option errors fail the task.
 
 ## errors
 
@@ -259,24 +259,19 @@ Validation fails through the task for async operations and directly for synchron
 
 ## files and tests
 
-Product paths: `src/dns.ts`, `src/dns/promises.ts`; `src/dns.mjs` and `src/dns.rules.json` for results missing from descriptions. Tests under `contract/cases/net/` (`dns-*` for `node:dns`, `dns-promises-*` for `node:dns/promises`):
+`src/dns.ts` owns the operations. `src/dns/promises.ts` re-exports them.
+`contract/cases/dns/localhost.ts` checks literal addresses. The record
+client `contract/cases/dns/records.ts` uses an IPv4 loopback server in
+`test/dns.mjs` with an ephemeral port. The runner closes the server after
+the client exits, including on failure. No case requires a public DNS server.
 
-- `dns-lookup-localhost.ts` / `.out`: `localhost` resolves to an address with family 4 or 6.
-- `dns-lookup-all.ts` / `.out`: `lookupAll("localhost")` is non-empty; each family is 4 or 6; order preserved.
-- `dns-lookup-options.ts` / `.out`: `family: 4` and `family: 6` filter results; invalid family throws `ERR_INVALID_ARG_VALUE`.
-- `dns-not-found.ts` / `.out` (caught code): an invalid name rejects the task with `ENOTFOUND`.
-- `dns-invalid-ip.ts` / `.out` (caught code): `setServers` with bad text throws `ERR_INVALID_IP_ADDRESS`.
-- `dns-set-order.ts` / `.out`: all three allowed order values round-trip; other text throws `ERR_INVALID_ARG_VALUE`.
-- `dns-resolver-cancel.ts` / `.out` (caught code): `cancel()` rejects outstanding DNS queries with `ECANCELLED`; a later lookup works.
-- `dns-reverse-invalid.ts` / `.out` (caught code): reverse of an invalid IP rejects in the task.
-- `dns-resolver-servers.ts` / `.out`: `setServers` then `getServers` round-trips normalized addresses; module-level pair also works.
-- `dns-txt-shape.ts` / `.out` (loopback fixture or skip when unavailable): grouping is `string[][]`, not flattened.
-- `dns-record-types.ts` / `.out` (local DNS fixture): `resolveCaa`, `resolveNaptr`, `resolveSoa` and `lookupService` return copied class values with every field.
-- `dns-resolve-any-union.ts` / `.out` (local DNS fixture): `resolveAny` returns `AnyRecord[]` values with `type`, `ttl` for A and AAAA and the fields of each record class; every class in the union is covered.
-- `dns-resolver-options.ts` / `.out` (caught code): `ResolverOptions` timeout and tries validation preserves Node's code; `setLocalAddress` rejects invalid IP text with `ERR_INVALID_IP_ADDRESS`.
-- `dns-lookup-hints-order.ts` / `.out`: lookup hints are accepted and all three order values round-trip; `ipv6first` is accepted; invalid values throw.
-- `dns-promises-localhost.ts` / `.out`: promise module lookup and lookupAll return the same typed values.
-- `dns-promises-resolver.ts` / `.out`: resolver and `AnyRecord` types from `node:dns/promises` are the same types as from `node:dns`; cancel and servers work.
+Required checks for both entry points include the following.
+
+- System lookup, family selection, hints and order, invalid options, service lookup and invalid reverse lookup.
+- Server list round trips, invalid IP text, all three result orders and a rejected order.
+- Record fields for CAA, NAPTR, SOA, grouped TXT and every variant of `AnyRecord`, including address TTLs.
+- Resolver timeout, tries and local address validation. An unknown name reports `ENOTFOUND`. Cancellation reports `ECANCELLED` and leaves the resolver usable.
+- The two imports share resolver and record types.
 
 ## JavaScript implementation
 
@@ -294,4 +289,4 @@ addresses use the selected IP family. Order is verbatim, ipv4first or
 ipv6first. Lookup hints are the host resolver mask. Preserve CAA tag names,
 NAPTR order and preference and all SOA integer fields. Cover invalid family,
 invalid order, a localhost service lookup, cancellation and synthetic records
-through a local DNS fixture. Shared data classes for lookup, records, resolver options and the `AnyRecord` union live in src/dns/values.ts.
+through a local DNS fixture. Shared data classes for lookup, records, resolver options and the `AnyRecord` union live in `src/dns/records.ts`.
