@@ -65,6 +65,7 @@ A function of the platform with a similar name is not enough. `File.Exists` of .
             scope.mjs               compares docs/scope.md with the exports in src
             paths.mjs               generates clients and direct Node path comparisons
             os.mjs                  compares installed values with live Node controls
+            process.mjs             checks interface version and program exit status
 
 - A file in `src` is a module of Node, or it is in `internal` of `tsonic.json`, so that no program can import it.
 - A type belongs to the module where Node declares it. Another module imports it from there with `./`.
@@ -191,6 +192,8 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 8. `test/scope.mjs` follows named exports in each provider and compares its public modules and signatures in both directions with the same checked `scope.md` and linked pages. Check each overload, constructors, field order, access, ownership, origins and abilities under LINK08. Reject duplicate entries and helpers exposed as public modules. Native checks verify thread, retention, failure and cleanup rules. Only documented F5 omissions qualify as platform limits.
 
 9. `test/os.mjs` supplies `os/platform.ts`. Compare the full sets of names and values for signals, errno and priorities. Compare total memory exactly. Use tolerances for free memory, uptime and load averages.
+
+10. `test/process.mjs` checks the declared version against the running Node interpreter. Check the process status after a normal return, a file read task, clearing a previously assigned status and an uncaught error, with the status set to 3. Compare every byte of a write larger than a pipe buffer through ordinary return.
 
 ### Installed clients
 
