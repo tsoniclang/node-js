@@ -243,7 +243,7 @@ installed clients. They supply no credit for a public declaration.
 - `test/platform/process.mjs` checks standard stream events, process
   diagnostics, unavailable worker operations and message delivery errors.
 
-The Linux runner uses `script` and `stty` for a client with all three
+The Linux runner uses `script` and `stty` for a second run of `tty/standard.ts` with all three
 descriptors attached to one 80 by 24 terminal. It checks the exact cursor
 sequences and the restored input mode. Pipe clients retain separate output
 and error channels. Their input ends after any fixture bytes.

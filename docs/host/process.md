@@ -249,7 +249,7 @@ preserves the platform error code, including EINVAL. Nothing runs at import.
 ### Tests
 
 The installed clients in `contract/cases/process/` are `env.ts`,
-`handles.ts`, `snapshots.ts`, `terminal.ts`, `values.ts` and `warnings.ts`. `test/support/process.mjs` supplies the identity,
+`handles.ts`, `snapshots.ts`, `values.ts` and `warnings.ts`. `test/support/process.mjs` supplies the identity,
 status and live host checks as installed clients. The test requirements include the
 following checks.
 
@@ -280,13 +280,12 @@ transfers ownership without exposing a platform object.
 
 The JavaScript implementation calls the Node 26 memory and thread CPU
 queries directly. POSIX credential setters can be absent on worker threads.
-The terminal case checks both output dimensions, color capability, cursor
+The installed `tty/standard.ts` case checks both output dimensions, color capability, cursor
 operations and raw mode. The pipe case reads through EOF. A process signal
 test targets only the client itself.
 
 ### Files of process
 
-- `contract/cases/process/terminal.out`, `contract/cases/process/terminal.ts`
 - `contract/cases/process/env.out`, `contract/cases/process/env.ts`
 - `contract/cases/process/handles.out`, `contract/cases/process/handles.ts`
 - `contract/cases/process/snapshots.out`, `contract/cases/process/snapshots.ts`
