@@ -7,6 +7,7 @@ export function main(): void {
     if (!Buffer.equals(copyBytes, Buffer.from("AB", "ASCII")) || !isAscii(copyBytes)) throw new Error("copy");
     if (isUtf8(input) || !isUtf8(input.slice(1, 3))) throw new Error("utf8");
     if (Buffer.compare(copyBytes, Buffer.from("A")) !== 1) throw new Error("prefix");
+    if (Buffer.byteLength("𝄞€A") !== 8) throw new Error("UTF-8 length");
     const parts: uint8[][] = [Buffer.alloc(2), Buffer.from("A"), Buffer.alloc(2, 66)];
     const result = Buffer.concat(parts.slice(1, 3));
     if (!Buffer.equals(result, Buffer.from("ABB"))) throw new Error("concat");

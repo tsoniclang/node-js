@@ -63,6 +63,8 @@ function checkInput(stream: ReadStream): void {
 }
 
 export function main(): void {
+    const dimensions = new WindowSize(120, 32);
+    if (dimensions.columns !== 120 || dimensions.rows !== 32) throw new Error("dimensions");
     if (isatty(-1)) throw new Error("unknown descriptor");
     checkInput(stdin());
     checkOutput(stdout(), 1);

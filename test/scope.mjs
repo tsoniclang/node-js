@@ -81,7 +81,7 @@ function exportsOf(path, parents = []) {
         const body = source.slice(open + 1, end);
         let slot = 0;
         const at = text.length - source.length + open + 1;
-        for (const match of body.matchAll(/^ {4}(?!\s|\}|\)|private |\/\/|@)([^{;]+)[{;]/gm)) {
+        for (const match of body.matchAll(/^ {4}(?:@drop\r?\n {4})?(?!\s|\}|\)|private |\/\/|@)([^{;]+)[{;]/gm)) {
             const header = name + ": " + plain(match[1]);
             if (kind === "interface") declaration(name, header, index, slot++);
             else {

@@ -1,5 +1,5 @@
 import { watch } from "node:fs/promises";
-import { writeFileSync } from "node:fs";
+import { writeFileSync, WatchOptions } from "node:fs";
 import { stdout } from "node:process";
 
 async function first(): Task<string> {
@@ -18,6 +18,14 @@ export async function main(): Task<void> {
     try {
         for await (const unexpected of watch("absent")) throw new Error(unexpected.eventType);
         throw new Error("missing");
+    } catch (error) {
+        if (!error.message.startsWith("ENOENT")) throw move(error);
+    }
+    let options = new WatchOptions();
+    options.recursive = false;
+    try {
+        for await (const entry of watch("absent", options)) throw new Error(entry.eventType);
+        throw new Error("missing file");
     } catch (error) {
         if (!error.message.startsWith("ENOENT")) throw move(error);
     }

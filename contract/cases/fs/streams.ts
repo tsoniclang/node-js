@@ -4,6 +4,11 @@ import { stdout } from "node:process";
 
 export async function main(): Task<void> {
     writeFileSync("data.txt", "abcdef");
+    const fresh = createWriteStream("fresh.txt");
+    await fresh.write("created");
+    await fresh.end();
+    fresh.close();
+    if (readFileSync("fresh.txt", "utf8") !== "created") throw new Error("default file");
     let input = new StreamOptions();
     input.start = 1;
     input.end = 3;

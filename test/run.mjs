@@ -115,6 +115,14 @@ async function check(name, folder, endpoint) {
         return "Expected diagnostic after ending a stderr wrapper, received " + JSON.stringify(errors);
     }
     if (generated?.compare) return generated.compare(output);
+    if (name === "console/default.ts") {
+        const diagnostic = "Assertion failed: free a\nwarn w\nerror e\nTrace: trace t\n";
+        if (errors !== diagnostic) return "stderr " + difference(diagnostic, errors);
+        const timed = /^running: (\d+\.\d{3})ms part one\nrunning: (\d+\.\d{3})ms\n/.exec(output);
+        if (!timed || Number(timed[2]) < Number(timed[1])) return "invalid timer output " + output;
+        const fixed = output.slice(timed[0].length);
+        return fixed === wanted ? null : difference(wanted, fixed);
+    }
     const warning = join(cases, name.replace(/ts$/, "warnings"));
     if (existsSync(warning)) {
         const actual = [...errors.matchAll(/\b(\w+Warning):/g)].map(match => match[1]).join("\n") + "\n";

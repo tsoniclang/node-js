@@ -2,6 +2,7 @@ import {
     AnyAaaaRecord, AnyARecord, AnyCaaRecord, AnyCnameRecord, AnyMxRecord, AnyNaptrRecord,
     AnyNsRecord, AnyPtrRecord, AnySoaRecord, AnySrvRecord, AnyTlsaRecord, AnyTxtRecord,
     LookupOptions, ResolverOptions, lookup, lookupService, resolveAny, resolveCaa, resolveSoa,
+    resolve4, resolve6, resolveCname, resolveMx, resolveNs, resolvePtr, resolveSrv, reverse,
     setDefaultResultOrder, setServers,
     type AnyRecord
 } from "node:dns";
@@ -46,9 +47,57 @@ function mixed(records: AnyRecord[]): void {
     check(records.count === 11 && kinds.count === 11, "mixed reply");
 }
 
+async function domainQueries(): Task<void> {
+    const ip = await lookup("127.0.0.1");
+    check(ip.address === "127.0.0.1" && ip.family === 4, "literal");
+    const v4 = await resolve4("record.test");
+    check(v4.count === 1 && v4[0] === "192.0.2.1", "v4");
+    const v6 = await resolve6("record.test");
+    check(v6.count === 1 && v6[0] === "::1", "v6");
+    const cname = await resolveCname("alias.test");
+    check(cname.count === 1 && cname[0] === "target.test", "CNAME");
+    const mx = await resolveMx("record.test");
+    check(mx[0].exchange === "mail.test" && mx[0].priority === 10, "MX query");
+    const ns = await resolveNs("record.test");
+    check(ns[0] === "ns.test", "NS query");
+    const ptr = await resolvePtr("record.test");
+    check(ptr[0] === "ptr.test", "PTR query");
+    const srv = await resolveSrv("record.test");
+    check(srv[0].name === "server.test" && srv[0].port === 8080, "SRV query");
+    const names = await reverse("192.0.2.1");
+    check(names[0] === "ptr.test", "reverse");
+}
+
+async function resolverQueries(resolver: Resolver): Task<void> {
+    resolver.setLocalAddress("127.0.0.1", "::1");
+    const v6 = await resolver.resolve6("record.test");
+    check(v6[0] === "::1", "resolver v6");
+    const caa = await resolver.resolveCaa("record.test");
+    check(caa[0].value === "ca.test", "resolver CAA");
+    const alias = await resolver.resolveCname("alias.test");
+    check(alias[0] === "target.test", "resolver alias");
+    const mx = await resolver.resolveMx("record.test");
+    check(mx[0].exchange === "mail.test", "resolver MX");
+    const naptr = await resolver.resolveNaptr("record.test");
+    check(naptr[0].replacement === "sip.test", "resolver NAPTR");
+    const ns = await resolver.resolveNs("record.test");
+    check(ns[0] === "ns.test", "resolver NS");
+    const ptr = await resolver.resolvePtr("record.test");
+    check(ptr[0] === "ptr.test", "resolver PTR");
+    const soa = await resolver.resolveSoa("record.test");
+    check(soa.nsname === "ns.test" && soa.serial === 1, "resolver SOA");
+    const srv = await resolver.resolveSrv("record.test");
+    check(srv[0].name === "server.test" && srv[0].weight === 7, "resolver SRV");
+    const tlsa = await resolver.resolveTlsa("record.test");
+    check(tlsa[0].data[1] === 2, "resolver TLSA");
+    const txt = await resolver.resolveTxt("record.test");
+    check(txt[0][0] === "one", "resolver TXT");
+}
+
 export async function main(): Task<void> {
     const server = "127.0.0.1:0";
     setServers([server]);
+    await domainQueries();
     check(getServers()[0] === server, "shared servers");
     const caa = await resolveCaa("record.test");
     check(caa.count === 1 && caa[0].tag === "issue" && caa[0].critical === 128 && caa[0].value === "ca.test", "CAA query");
@@ -71,6 +120,7 @@ export async function main(): Task<void> {
     resolver.setServers([server]);
     check(resolver.getServers()[0] === server, "resolver servers");
     resolver.setLocalAddress("127.0.0.1");
+    await resolverQueries(resolver);
     for (const order of ["verbatim", "ipv4first", "ipv6first"]) {
         setDefaultResultOrder(order);
         check(getDefaultResultOrder() === order, "lookup order");

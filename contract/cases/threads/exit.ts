@@ -1,10 +1,68 @@
 import { Worker, WorkerOptions, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { stdout } from "node:process";
+import { stdout, stdin, exit as exitProcess, abort, setuid, setgid, seteuid, setegid, setgroups, initgroups } from "node:process";
 import { EventEmitter, once } from "node:events";
 import { text } from "node:stream/consumers";
 
+// These operations must stop at the worker boundary. None may change the host.
+function workerBoundary(): void {
+    let refused = 0;
+    try { abort(); }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { exitProcess(2); }
+    catch (error) { if (error.message.startsWith("ERR_WORKER_UNSUPPORTED_OPERATION:")) refused += 1; }
+    if (refused !== 2) throw new Error("process termination in worker");
+
+    const none: uint32 = 4294967295;
+    const absent = "tsonic-absent-account-name-for-process-test";
+    const ids: uint32[] = [none];
+    const names: string[] = [absent];
+    try { setuid(none); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { setgid(none); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { seteuid(none); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { seteuid(absent); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { setegid(none); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { setegid(absent); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { setgroups(ids); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { setgroups(names); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { initgroups(absent, absent); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { initgroups(absent, none); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { initgroups(none, absent); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    try { initgroups(none, none); }
+    catch (error) { if (error.message.startsWith("ERR_UNSUPPORTED_OPERATION:")) refused += 1; }
+    if (refused !== 14) throw new Error("worker process operations");
+}
+
+async function workerInput(): Task<void> {
+    const input = stdin();
+    const failed = input.onError((error: Error): void => { throw new Error(error.message); });
+    const view = input.readable();
+    if (input.isClosed() || input.destroyed() || view.isClosed()) throw new Error("premature close");
+    const message = await input.readText();
+    if ((message ?? "") !== "from parent") throw new Error("worker input");
+    const end = await input.read();
+    if (end !== null) throw new Error("extra worker data");
+    for await (const chunk of input.values()) throw new Error("extra worker chunk");
+    await input.finished();
+    failed.close();
+    input.close();
+    if (!view.isClosed() || !input.destroyed() || !input.isClosed()) throw new Error("open after close");
+}
+
 export async function main(): Task<void> {
     if (!isMainThread()) {
+        workerBoundary();
+        await workerInput();
         const data = workerData();
         if (!is<string>(data)) throw new Error("missing data");
         const first = parentPort();
@@ -21,12 +79,16 @@ export async function main(): Task<void> {
     let options = new WorkerOptions();
     options.workerData = "stdout from worker";
     options.stdout = true;
+    options.stdin = true;
     const worker = new Worker("./out/js/start.mjs", options);
     const exit = worker.onExit(move((code: int32): void => {
         const live = exitLink.upgrade();
         if (live !== null) live.value.emit("exit", code === 0 ? "ok" : "error");
     }));
     const done = once(signal.value, "exit");
+    if (worker.stdin === null) throw new Error("worker stdin");
+    await worker.stdin.write("from parent");
+    await worker.stdin.end();
     const output = await text(copy(worker.stdout));
     const code = await move(done);
     if (code !== "ok" || output !== "stdout from worker") throw new Error("exit");

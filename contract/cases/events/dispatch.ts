@@ -1,4 +1,4 @@
-import { EventEmitter } from "node:events";
+import { EventEmitter, EventSubscription, eventNames, listenerCount } from "node:events";
 import { stdout } from "node:process";
 
 export function main(): void {
@@ -6,6 +6,14 @@ export function main(): void {
     if (emitter.emit("example", "none")) throw new Error("phantom listener");
     const first = emitter.on("example", (value: string): void => { stdout().write("on " + value + "\n"); });
     const second = emitter.once("example", (value: string): void => { stdout().write("once " + value + "\n"); });
+    const names = eventNames(emitter);
+    if (names.count !== 1 || names[0] !== "example") throw new Error("names");
+    if (listenerCount(emitter, "example") !== 2) throw new Error("count");
+    const closing = new EventSubscription((): void => { stdout().write("detached\n"); });
+    if (closing.isClosed()) throw new Error("early removal");
+    closing.close();
+    closing.close();
+    if (!closing.isClosed()) throw new Error("late removal");
     emitter.emit("example", "a");
     emitter.emit("example", "b");
     first.close();

@@ -1,6 +1,23 @@
-import { emitWarning, WarningOptions, WriteStream } from "node:process";
+import { emitWarning, onBeforeExit, onUnhandledRejection, onUncaughtException, onWarning, WarningOptions, WriteStream } from "node:process";
 
 export function main(): void {
+    const uncaught = onUncaughtException((message: string, code: string): void => {});
+    const rejection = onUnhandledRejection((message: string): void => {});
+    if (uncaught.isClosed() || rejection.isClosed()) throw new Error("subscription");
+    uncaught.close();
+    rejection.close();
+    if (!uncaught.isClosed() || !rejection.isClosed()) throw new Error("unsubscribe");
+    const notice = onWarning((warning: Error, kind: string, code: string | null, detail: string | null): void => {
+        if (kind === "GammaWarning") {
+            if (warning.message !== "warning four" || (code ?? "") !== "GAMMA_CODE" || (detail ?? "") !== "Gamma detail") {
+                throw new Error("warning details");
+            }
+        }
+    });
+    const before = onBeforeExit((code: int32): void => {
+        if (code !== 0) throw new Error("before exit");
+    });
+    if (notice.isClosed() || before.isClosed()) throw new Error("notification");
     emitWarning("warning one");
     emitWarning("warning two", "AlphaWarning");
     emitWarning("warning three", "BetaWarning", "BETA_CODE");
