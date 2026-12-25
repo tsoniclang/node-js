@@ -312,6 +312,7 @@ No host import, native declaration or host-only field belongs there.
 | src/fs/options.ts | File, directory, stream and watch options |
 | src/os/values.ts | CPU, network, user and constant snapshots |
 | src/path/parts.ts | The single ParsedPath used by all three path modules |
+| src/process/values.ts | Process snapshots, validation and the supported signal names |
 | src/url/parts.ts | QueryEntry, LegacyUrl and HttpUrlOptions |
 | src/querystring/options.ts | ParseOptions and StringifyOptions |
 

@@ -8,7 +8,7 @@ Product tree:
     src/process/native.ts        internal platform declarations
     src/process/native.mjs       stream handles and platform records
     src/process/native.rules.json   contracts for the internal operations
-    src/process/values.ts        snapshot values and validation
+    src/process/values.ts        snapshot values, validation and the portable signal name check
     src/process.mjs              environment, warnings, signals and standard stream helpers
     src/process.rules.json       contracts for declarations in process.ts
     docs/host/process.md
@@ -227,7 +227,7 @@ preserves the platform error code, including EINVAL. Nothing runs at import.
 - `resourceUsage()` returns a copied snapshot whose CPU times are microseconds, `maxRSS` is kilobytes and size fields are bytes; fault, I/O, IPC, signal and context-switch fields are counts. `availableMemory()` and `constrainedMemory()` return bytes as `int64`; `constrainedMemory()` returns `0` when the platform reports no memory constraint. `threadCpuUsage()` returns the current thread's microsecond user/system snapshot and `threadCpuUsage(previous)` subtracts the previous snapshot in the same way as `cpuUsage`. Values beyond the checked `int64` range fail with `ERR_OUT_OF_RANGE`.
 - `getuid`, `geteuid`, `getgid`, `getegid` return current `uint32` ids and `getgroups` returns a copied `uint32[]`. `setuid`, `seteuid`, `setgid`, `setegid` accept a `uint32` id or a user/group name, `setgroups` accepts ids or names, and `initgroups` accepts a user id or name plus a group id or name. Each changes the process credentials or throws Node's or the platform's `Error` with its code at the start; no wrapper-invented `ENOSYS` is promised.
 - `abort()` follows the `exit` thread rule: outside the first thread it fails with `ERR_WORKER_UNSUPPORTED_OPERATION`; on the first thread it terminates the program with the platform abort signal and never returns.
-- Signalling uses text names from the fixed list (`SIGINT`, `SIGTERM`, `SIGKILL`, `SIGHUP`, `SIGQUIT`, `SIGUSR1`, `SIGUSR2`, `SIGBREAK`, `SIGWINCH`, `SIGSTOP`, `SIGCONT`). Any other text fails with `ERR_INVALID_ARG_VALUE`. A platform that does not support the named signal fails with `ERR_UNKNOWN_SIGNAL`.
+- The shared `isKnownSignal` predicate in `process/values.ts` validates text in the fixed list (`SIGINT`, `SIGTERM`, `SIGKILL`, `SIGHUP`, `SIGQUIT`, `SIGUSR1`, `SIGUSR2`, `SIGBREAK`, `SIGWINCH`, `SIGSTOP`, `SIGCONT`). Any other text fails with `ERR_INVALID_ARG_VALUE`. A platform that does not support the named signal fails with `ERR_UNKNOWN_SIGNAL`.
 - Calling `exit` outside the first thread fails with `ERR_WORKER_UNSUPPORTED_OPERATION`. On the first thread it terminates the program and never returns. `setExitCode(null)` clears the value; `exitCode()` reads it.
 - `hrtime()` returns nanoseconds as `int64` from an arbitrary monotonic origin; the value fits `int64` for a process lifetime and is not truncated. `memoryUsage()` values are bytes as `int64`; `cpuUsage()` values are microseconds as `int64`; `cpuUsage(previous)` subtracts the previous snapshot as Node does. A value beyond the `int64` checked range fails with `ERR_OUT_OF_RANGE`.
 - `versions()` is a copied `Map`; changing it does not change the process. `environment()` returns the live environment through `ProcessEnv`: `get` returns `null` when absent, `has` checks presence including an empty value, `set` stores text, `unset` removes it, and `names()` returns a copied key list. Keys and values are text; NUL in either fails with `ERR_INVALID_ARG_VALUE`. `env(name)` reads the same live environment.
@@ -249,7 +249,8 @@ preserves the platform error code, including EINVAL. Nothing runs at import.
 ### Tests
 
 The installed clients in `contract/cases/process/` are `env.ts`,
-`handles.ts` and `snapshots.ts`. The test requirements include the
+`handles.ts` and `snapshots.ts`. `test/process.mjs` supplies the identity,
+status and live host checks as installed clients. The test requirements include the
 following checks.
 
 - Check argv text, cwd and chdir round trips and ENOENT. Exercise absent
