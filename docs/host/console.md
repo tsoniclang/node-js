@@ -84,3 +84,9 @@ Installed cases in contract/cases/console cover two independent consoles,
 the shared defaults, custom streams, both output channels, explicit and
 ignored failures, formatting, colors, grouped multiline output, counter
 reset, timer removal and clearing on a pipe.
+
+The default client checks the exact text on both channels. The two
+lines for the running timer have the label, elapsed milliseconds and
+three fractional digits. The log includes the formatted message. The
+end time is at least the logged time. The runner compares the elapsed
+values and removes only these two variable lines from the fixed output.

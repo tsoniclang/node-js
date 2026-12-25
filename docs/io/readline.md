@@ -45,6 +45,13 @@ line mode. crlfDelay is in milliseconds, at most 2147483647, with Node's
 100 ms floor. tabSize must be positive. Invalid ranges fail synchronously.
 The prompt defaults to `> `. A question writes its query without changing
 the configured prompt. Prompt and edit output go to the sink in order.
+The reader and its asynchronous output observer share the reader's ended
+flag. After interface close, prompt writes already in flight can finish on
+a retained output. If the caller also closes that output, an interrupted
+prompt write belongs to teardown. A write failure while the reader is
+live and unrelated failures during teardown still reach the error handler.
+Cancelling an outstanding write on interface close would break a shared
+output that the caller keeps using.
 
 Only one lines sequence can be active per interface. A second fails with
 ERR_INVALID_STATE. The sequence yields lines without terminators and ends
@@ -100,3 +107,9 @@ The InterfaceHandle constructor parameter is internal. No native object
 crosses the public API. Installed tests in contract/cases/readline cover
 both forms, prompt behavior, line endings, terminal editing, early exit,
 invalid options, errors and cancellation.
+
+
+The installed client `readline/shutdown.ts` closes both kinds of interface
+and their shared streams with pending prompts, in both orders. The client
+`readline/prompts.ts` reads the rendered prompts and verifies the combined
+input from `write` and the input stream.

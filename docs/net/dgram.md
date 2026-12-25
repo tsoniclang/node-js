@@ -94,7 +94,7 @@ export function createSocket(family: string): Socket;
 
 ## files and tests
 
-Product paths: `src/dgram.ts`, `src/dgram.mjs`, `src/dgram.rules.json`, `src/dgram/state.ts`, `src/internal/dgram-handles.ts` and the shared `src/internal/transport` adapter. Installed cases `net/dgram-roundtrip.ts` and `net/dgram-close.ts` cover connected and unconnected sends, delivery, addresses, buffer queries, duplicate bind, duplicate close and listener removal. The full test plan follows.
+Product paths: `src/dgram.ts`, `src/dgram.mjs`, `src/dgram.rules.json`, `src/dgram/state.ts`, `src/internal/dgram-handles.ts` and the shared `src/internal/transport` adapter. Installed cases `net/dgram-roundtrip.ts`, `net/dgram-options.ts` and `net/dgram-close.ts` cover connected and unconnected sends, delivery, addresses, buffer queries, duplicate bind, duplicate close and listener removal. The full test plan follows.
 
 - two sockets on port 0 send bytes and text; received bytes are copied and `RemoteInfo` address/port/size match.
 - IPv6 loopback round-trip when available; otherwise the runner records a clear skip outcome.

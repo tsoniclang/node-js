@@ -240,6 +240,14 @@ The installed cases under `contract/cases/net/` exercise the following paths.
 - `http2-trailers.ts` checks premature trailers, ordered writes across the
   flow-control window and a final trailer.
 
+- `http2-request-trailers.ts` sends a request trailer from the client
+  and checks the server's copy, stream identities, text and byte writes,
+  completion and close delivery.
+- `http2-cancel.ts` releases one pending response task, keeps two others
+  alive for the same stream, and checks both failures after peer reset.
+  A new stream on the same session must still succeed. Closing a client
+  stream before response delivery also wakes its waiter.
+
 The test plan also covers request trailers, peer settings notifications,
 GOAWAY while a stream is active, a reset with a supplied code, a dropped
 connection during a pending read, and suppressed delivery after removing

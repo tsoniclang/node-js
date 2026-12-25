@@ -230,10 +230,17 @@ They grant no scope exception. The completed provider has no pending clients.
 Each public function, overload, constructor, method, field or constant
 requires a use in a checked common client. Aliases share the declaration
 they forward. Type names and headings alone do not count. A field read
-or write counts. A library body calling another library member supplies
-no client evidence. This check of the closed client bodies does not
-establish which paths execute. Ordinary, limit and error cases still
-have to run.
+or write counts. A client release of a class value counts its release
+hook. An interface member requires a call through that interface or a bound
+that includes it. A call through the class counts the class member.
+
+A declaration with an input type outside the public module exports,
+including a type inside another input, may require a call inside the
+library. This exception applies only when no public declaration supplies
+a value of that type. Count an actual call to that declaration reachable
+from the checked client. Other declarations require client uses. The
+closed bodies establish reachability. Ordinary, limit and error cases
+still have to run.
 
 Once per full JavaScript run, `test/run.mjs` supplies the exact client
 sources, including generated programs, to the test reader in
