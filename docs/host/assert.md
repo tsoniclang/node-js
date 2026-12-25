@@ -139,7 +139,10 @@ The installed clients are `contract/cases/assert/synchronous.ts`, `contract/case
 - Exercise true and false assertions, supplied, empty and null messages,
   generated text, the error code prefix, `fail` and both `ifError` paths.
 - Compare equal and unequal texts, numbers and byte sequences. Check the
-  first differing byte, deep comparisons, negation and the strict aliases.
+  first differing byte, including a shorter prefix, deep comparisons,
+  negation and the strict aliases. Diagnostic text quotes single quotes,
+  backslashes, tabs, line feeds and carriage returns. Preserve Unicode
+  characters directly, without decoding their scalar values again.
 - Match, fail to match and reject malformed patterns.
 - Check normal return and failure for `throws`, `doesNotThrow`, `rejects`
   and `doesNotReject`. Include synchronous callback failure in a task,

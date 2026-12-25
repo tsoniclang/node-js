@@ -30,7 +30,10 @@ instances. All arrays returned belong to the caller. Synchronous inputs
 are lent only for the call. Use the complete case-insensitive encoding list
 and aliases from [StringDecoder](string_decoder.md). Reject an unknown
 encoding with ERR_UNKNOWN_ENCODING. Transcoding follows the native pairs
-for ASCII, UTF-8, UTF-16LE and Latin-1. An unsupported pair fails. Compare
+for ASCII, UTF-8, UTF-16LE and Latin-1. A non-text transfer encoding
+such as hex or base64 fails with ERR_INVALID_ARG_VALUE before conversion.
+If a supported conversion fails, prefix the native ICU message with
+its code, for example U_INVALID_CHAR_FOUND for malformed input. Compare
 in byte order and report -1, 0 or 1. Concat preserves order. Allocation
 defaults to zero fill. The allocation limit follows the representable count
 and the host. Out-of-range sizes fail with ERR_OUT_OF_RANGE. Uninitialized
@@ -46,7 +49,7 @@ The caller owns every returned byte array.
 ### Cases
 
 Cover each encoding and alias, malformed hex, base64 and UTF-8, valid and
-invalid transcodes, empty concat, a slice offset, ordering, allocation and
+invalid transcodes, empty concat, a slice offset, ordering by differing bytes and prefixes, allocation and
 independence after input mutation.
 
 ### Files of buffer
