@@ -182,8 +182,9 @@ stage holds that task. An ordinary Duplex creates its own completion. `src/strea
 subpaths. These algorithms are written in Tsonic. `src/events/wake.ts`
 supplies a wait without transporting data. `src/stream/platform.ts` adapts
 host endpoints to the interfaces with `src/stream/platform.mjs` and
-`src/stream/platform.rules.json`. Host high-water mark access uses the bare
-stream module or `src/stream.mjs` and `src/stream.rules.json` where absent.
+`src/stream/platform.rules.json`. The shared entry makes two high-water mark
+calls with uint32 values. `src/stream.mjs` and `src/stream.rules.json`
+adapt these calls to the host stream module.
 Host callbacks never implement pipeline policy or program transformations.
 
 ## Waiting, termination and platform callbacks
@@ -221,8 +222,12 @@ share one submission path for data and end. A null payload means end.
 A zero length array is a data item.
 
 The high-water mark setter takes a nonnegative integer by type. All
-`uint32` values are valid for Node. The getter checks that a host value
-fits the declared type because a native dependency may use a larger value.
+`uint32` values are valid for Node. The JavaScript getter checks that a
+host value is an integer from 0 through 4294967295. A native dependency
+can set a larger value in Node. Reject that read with ERR_OUT_OF_RANGE
+before conversion to uint32. Check both modes with the maximum and the
+next integer and restore the original values. The setter passes its
+uint32 through unchanged.
 
 The JavaScript bridge adopts Node byte streams. Each read copies a
 Buffer or Uint8Array to an independent byte array. The native writer
