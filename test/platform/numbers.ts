@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { chmodSync, OpenOptions, openSync, unlinkSync, writeFileSync } from "node:fs";
 import { chmod, open } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
@@ -55,7 +56,19 @@ function sizes(): void {
     }
 }
 
+function encodings(): void {
+    const expected: uint8[] = [61, 0];
+    const pair: uint8[] = [61, 216, 0, 222];
+    if (!Buffer.equals(Buffer.from("😀", "ascii"), expected)) throw new Error("ascii bytes");
+    if (!Buffer.equals(Buffer.from("😀", "latin1"), expected)) throw new Error("latin1 bytes");
+    if (!Buffer.equals(Buffer.from("😀", "utf16le"), pair)) throw new Error("utf16le bytes");
+    if (Buffer.byteLength("😀", "ascii") !== 2) throw new Error("ascii length");
+    if (Buffer.byteLength("😀", "latin1") !== 2) throw new Error("latin1 length");
+    if (Buffer.byteLength("😀", "utf16le") !== 4) throw new Error("utf16le length");
+}
+
 export async function main(): Task<void> {
+    encodings();
     sizes();
     const path = "numbers.txt";
     await files(path);
