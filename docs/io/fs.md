@@ -192,7 +192,10 @@ and glob iterators close on failure, exhaustion or early exit. Cover all
 these cases, an empty directory, short I/O and a nonzero slice offset.
 
 
-`createReadStream` and `createWriteStream` return the shared `node:stream` `Readable` and `Writable` classes, not a platform fs stream class, through the internal stream factory in `src/stream/platform.ts`; the native fs stream never appears in a public signature. `start`/`end` are inclusive byte offsets (`end` at most file size minus one, otherwise the stream ends at EOF); Node validates the supplied open flags, with defaults `"r"` and `"w"`. The shared stream contracts carry bytes and write text as UTF-8, so the encoding option accepts UTF-8 and its aliases. A different encoding would require a stream of text chunks or a different text writer. Use a decoder or encoder on the bytes in that case. Closing the returned stream closes the underlying native file; `close()` on the shared handle destroys it and fails pending tasks with `ERR_STREAM_DESTROYED`. `watch` starts one native watcher; the owned listener runs for every native event with a `WatchEvent` value copy whose `eventType` is `"rename"` or `"change"` and whose `filename` is the changed path relative to the watched path or `null`; listener errors propagate according to the subscription contract. `onChange` returns an `EventSubscription` from `node:events` and removes the listener on `close()`. `FSWatcher.close()` is idempotent and stops watching; `recursive` is supported only where the platform supports it and otherwise fails at `watch` with the native code (`ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`). `onChange` takes an owned listener and is the typed subscription reused from `node:events`; there is no second subscription class. `accessSync(path)` checks existence (`F_OK`); `accessSync(path, mode)` uses the `constants` bits and fails with `ENOENT` or `EACCES` as the platform says. `chmodSync`, `chmod`, open and write-stream creation pass numeric modes through to Node up to 2147483647. The operating system applies the permission bits. A higher mode fails with `ERR_OUT_OF_RANGE` in `src/fs/from-node.ts` because the Node 26.13.1 native binding can terminate the process on a mode outside the signed 32-bit range. `utimesSync` takes seconds since the Unix epoch as `float64`; `NaN` or infinite values fail with `ERR_INVALID_ARG_VALUE`. `appendFileSync(path, Slice<uint8>)` copies the borrowed slice only for the call and appends bytes; the text overload appends UTF-8.
+`createReadStream` and `createWriteStream` return the shared `node:stream` `Readable` and `Writable` classes, not a platform fs stream class, through the internal stream factory in `src/stream/platform.ts`; the native fs stream never appears in a public signature. `start`/`end` are inclusive byte offsets (`end` at most file size minus one, otherwise the stream ends at EOF); Node validates the supplied open flags, with defaults `"r"` and `"w"`. The shared stream contracts carry bytes and write text as UTF-8, so the encoding option accepts UTF-8 and its aliases. A different encoding would require a stream of text chunks or a different text writer. Use a decoder or encoder on the bytes in that case. Closing a stream closes its file. Close during an unfinished operation
+fails that operation with `ERR_STREAM_PREMATURE_CLOSE`. Further attempts
+to start work fail with `ERR_STREAM_DESTROYED`. An earlier file error
+retains its own code. `watch` starts one native watcher; the owned listener runs for every native event with a `WatchEvent` value copy whose `eventType` is `"rename"` or `"change"` and whose `filename` is the changed path relative to the watched path or `null`; listener errors propagate according to the subscription contract. `onChange` returns an `EventSubscription` from `node:events` and removes the listener on `close()`. `FSWatcher.close()` is idempotent and stops watching; `recursive` is supported only where the platform supports it and otherwise fails at `watch` with the native code (`ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`). `onChange` takes an owned listener and is the typed subscription reused from `node:events`; there is no second subscription class. `accessSync(path)` checks existence (`F_OK`); `accessSync(path, mode)` uses the `constants` bits and fails with `ENOENT` or `EACCES` as the platform says. `chmodSync`, `chmod`, open and write-stream creation pass numeric modes through to Node up to 2147483647. The operating system applies the permission bits. A higher mode fails with `ERR_OUT_OF_RANGE` in `src/fs/from-node.ts` because the Node 26.13.1 native binding can terminate the process on a mode outside the signed 32-bit range. `utimesSync` takes seconds since the Unix epoch as `float64`; `NaN` or infinite values fail with `ERR_INVALID_ARG_VALUE`. `appendFileSync(path, Slice<uint8>)` copies the borrowed slice only for the call and appends bytes; the text overload appends UTF-8.
 
 The text overloads of `readFileSync` and `readFile` pass the requested
 encoding to Node, which performs the read and conversion in one operation.
@@ -207,6 +210,15 @@ described overload has a literal encoding parameter.
 **Native handle representation.** `FileHandle`, `FSWatcher`, and the native objects inside `Readable`/`Writable` are the only native owners. Each holds exactly one private platform object or descriptor; no descriptor number, watcher object, platform stream class or numeric handle token is exported, accepted in a public signature, or stored in a global table. The internal module `src/stream/platform.ts` (listed in `tsonic.json` `internal`) exposes `readableFromNative(native)` and `writableFromNative(native)` to sibling modules only; they are not exported from `node:stream`, and the native types never appear in public signatures. Byte ownership is explicit: sync byte inputs are `Slice<uint8>` borrowed for the call; `write` inputs are `owned<uint8[]>` retained until the write settles; every byte result is an owned `uint8[]`.
 
 **JavaScript implementation.** Directly described functions handle simple file operations. The internal file handle owns its descriptor, pending operations and final close. A pending open has one cancellation guard until the descriptor reaches its owner. The public synchronous functions delegate to the corresponding methods on FileHandle. The private from-node module owns the shared stat, file system and directory-entry conversions, and Node-specific mode, position and length bounds. Options owns text encoding and time validation. A native descriptor operation either throws at the call or invokes its callback once. The handle accounts for that completion once and performs the deferred close after the last completion. A cancelled open closes both a later descriptor and one already delivered to the guard. File streams use the shared Readable and Writable factories. They carry bytes even when utf8 is selected. A caller who disables automatic close owns the explicit close of the stream. No descriptor leaves the private module.
+
+The portable entry `src/fs/streams.ts` checks UTF-8, orders the range
+and supplies default flags. It passes each option separately to
+`src/fs/stream-open.ts`. There, apply JavaScript bounds from
+`src/fs/from-node.ts` and build the options for `stream-open.mjs`.
+The open starts on construction. Deliver its one failure to waiting
+operations. A close before completion closes the late file. If
+`autoClose` is false, the caller closes explicitly, including after
+an I/O failure. The installed streams client checks all three paths.
 
 Watchers use the platform event registration and one removal closure per additional subscription. The initial listener belongs to the lifetime of the watcher. The asynchronous form consumes the platform watch iterator. Closing a pending iteration aborts the watch, and the Tsonic generator converts each result into an owned WatchEvent. No event table or second queue is required.
 
@@ -237,7 +249,8 @@ src/fs/from-node.ts, src/fs/from-node.mjs  (private host conversion)
 src/fs.mjs, src/fs.rules.json
 src/fs/promises.mjs, src/fs/promises.rules.json
 src/fs/watch.ts, src/fs/watch.mjs, src/fs/watch.rules.json
-src/fs/streams.ts, src/fs/streams.mjs, src/fs/streams.rules.json
+src/fs/streams.ts
+src/fs/stream-open.ts, src/fs/stream-open.mjs, src/fs/stream-open.rules.json
 src/fs/handles.ts, src/fs/handles.mjs, src/fs/handles.rules.json
 src/fs/watch-handles.ts, src/fs/watch-handles.rules.json
 ```
@@ -382,6 +395,7 @@ away and rejected operations on a closed handle.
 - `src/fs/options.ts`
 - `src/fs/promises.mjs`, `src/fs/promises.rules.json`, `src/fs/promises.ts`
 - `src/fs/stats.ts`
-- `src/fs/streams.mjs`, `src/fs/streams.rules.json`, `src/fs/streams.ts`
+- `src/fs/stream-open.mjs`, `src/fs/stream-open.rules.json`, `src/fs/stream-open.ts`
+- `src/fs/streams.ts`
 - `src/fs/watch-handles.rules.json`, `src/fs/watch-handles.ts`
 - `src/fs/watch.mjs`, `src/fs/watch.rules.json`, `src/fs/watch.ts`
