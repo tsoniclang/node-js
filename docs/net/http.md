@@ -234,7 +234,7 @@ at arrival, trailers stay live.
 - Every handler task passed to `createServer`, `request`, `get` or `onResponse` is started and observed by the wrapper. A failure is delivered to the owning object's `onError` subscribers, closes the response/request/connection as described below, and is never left unobserved or thrown into the event loop. If no `onError` subscriber is registered, the wrapper still observes the failure and closes the object.
 - `onRequest` handlers are called in registration order, each with the request and response handles. The first handler to write or end owns the response; handlers must not use a response after `close()` or after its `end` task settles. A handler that returns without ending or closing the response leaves it open; `Server.close()` waits for it.
 - `IncomingMessage.read()` returns the next chunk in arrival order; `readText()` uses the stream’s incremental UTF-8 decoder, preserving split characters and flushing once at EOF. `null` means EOF. The whole body is obtained by repeating until `null`. `headers` holds a snapshot and `trailers()` returns a copy; `trailers()` is empty before EOF and complete after `read()` has returned `null`.
-- Response header changes before `writeHead` or the first body write; a change after `headersSent()` fails with `ERR_HTTP_HEADERS_SENT`. `writeHead` sends the status and copied headers. `writeContinue()` sends 100 Continue on a `checkContinue` request. `writeEarlyHints(headers)` sends 103 Early Hints with copied header values. `flushHeaders()` sends the current headers without ending the response. `addTrailers(headers)` appends copied trailers to a chunked response before it ends; on a non-chunked response Node discards them. `finished()` resolves when the response finishes or closes cleanly and rejects with the platform error on premature close or error; `writableEnded()` reports whether `end` was called. Both `write` forms resolve when Node accepts the chunk (backpressure); awaiting the task is the backpressure contract. `end()` flushes and finishes; `end(text)` writes UTF-8 and finishes; `end(bytes)` writes the bytes and finishes. A response ends or closes exactly once; later writes or ends fail in the task.
+- Response header changes before `writeHead` or the first body write; a change after `headersSent()` fails with `ERR_HTTP_HEADERS_SENT`. `writeHead` commits the status and copied headers, setting `headersSent()` even if the first body write carries the bytes. `writeContinue()` sends 100 Continue on a `checkContinue` request. `writeEarlyHints(headers)` sends 103 Early Hints with copied header values. `flushHeaders()` sends the current headers without ending the response. `addTrailers(headers)` appends copied trailers to a chunked response before it ends; on a non-chunked response Node discards them. `finished()` resolves when the response finishes or closes cleanly and rejects with the platform error on premature close or error; `writableEnded()` reports whether `end` was called. Both `write` forms resolve when Node accepts the chunk (backpressure); awaiting the task is the backpressure contract. `end()` flushes and finishes; `end(text)` writes UTF-8 and finishes; `end(bytes)` writes the bytes and finishes. A response ends or closes exactly once; later writes or ends fail in the task.
 - `ClientRequest` headers are set before the first write or end. `flushHeaders()` sends the request headers without ending the request. `addTrailers(headers)` appends copied request trailers to a chunked request. `setNoDelay` and `setSocketKeepAlive` configure the underlying connection; `initialDelay` is milliseconds and values set before the connection exists are applied when it is created. `end` settles after the request body is flushed and the request is handed off; it does not wait for the response body. The response arrives through `onResponse` handlers (`request`/`get` callbacks are registered as handlers in order). The handler owns the response and must read to EOF or `close()` it. A response remains available to `response()` and to handlers even when no handler is registered, until taken or the request closes. A failing response handler closes the response and request and reports to the request's `onError`.
 - `get` is `request` with method `GET` and no body. A request with no callback still retains its response for `response()` until taken or the request closes.
 - With an `onCheckContinue` or `onCheckExpectation` handler, Node emits that event instead of sending 100 Continue automatically; the handler calls `response.writeContinue()` and handles the request, or responds without continuing. A failing handler reports to the server's `onError` and closes the response and request. Without those handlers Node's automatic Expect handling remains.
@@ -243,6 +243,26 @@ at arrival, trailers stay live.
 - `onClientError` receives the error and a `Duplex`; the listener decides whether to close it. `setTimeout` on a request, response or message arms an idle timer; the corresponding `onTimeout` fires once and does not close the object; `0` clears it.
 - `Headers` copies values at the call. Header names are case-insensitive; `names()` returns lower-case names in insertion order. HTTP/2 pseudo-header names beginning with `:` may be stored in `Headers`; `node:http` rejects them on outgoing HTTP/1 messages with `ERR_INVALID_HTTP_TOKEN`. `RequestOptions.headers` is read synchronously during `request` and never retained.
 - `EventSubscription.close()` stops future calls and sets `isClosed()` to true; a call already in progress finishes. Closing during dispatch prevents any call that has yet to start, including calls due later in that dispatch. Async handler parameters are owned handles or owned byte arrays so no value is borrowed across an `await`.
+
+### Server framing and failure
+
+Keep a HEAD, 204 or 304 response bodyless even with Content-Length.
+HTTP/1.0 receives a close-delimited stream if the length is unknown.
+Honor Upgrade only with the matching Connection token and a listener.
+Close an unhandled CONNECT. Reject a missing Host on HTTP/1.1 and
+malformed requests with 400. The default response to an excessive
+head is 431 and a request timeout gives 408. Keep the platform Date
+and connection fields. Preserve a request body for an asynchronous
+consumer until the response ends.
+
+Report an unsuccessful request handler to the server. Before a final
+head, send an empty 500 with Connection close and let the platform
+drain unread input. After a final head, close without a second answer.
+Leave completed responses alone. `finishFailedRequest` in
+`src/http/messages-native.mjs` performs this operation on Node's native
+response on the program thread. It can call a listener. A rejected
+write closes the stream. If a client error listener throws, release
+the socket before propagating the exception.
 
 ## errors
 
@@ -401,6 +421,7 @@ original handle. Both refer to the same pool.
 
 ### Files of http
 
+- `contract/cases/http/wire.out`, `contract/cases/http/wire.ts`
 - `contract/cases/http/late-errors.out`, `contract/cases/http/late-errors.ts`
 - `contract/cases/http/break.out`, `contract/cases/http/break.ts`
 - `contract/cases/http/tail.out`, `contract/cases/http/tail.ts`
