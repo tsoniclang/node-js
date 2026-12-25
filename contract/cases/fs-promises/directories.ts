@@ -1,6 +1,6 @@
 import { MakeDirectoryOptions, mkdirSync, writeFileSync, opendirSync, globSync, GlobOptions,
-    readdirEntriesSync, ReadDirectoryEntriesOptions, linkSync, statfsSync, StatOptions } from "node:fs";
-import { glob, opendir, mkdir, readdirEntries, lstat, statfs } from "node:fs/promises";
+    readdirEntriesSync, ReadDirectoryEntriesOptions, linkSync, statfsSync, StatOptions, statSync, lstatSync } from "node:fs";
+import { glob, opendir, mkdir, readdirEntries, lstat, stat, statfs } from "node:fs/promises";
 import { stdout } from "node:process";
 
 export async function main(): Task<void> {
@@ -39,6 +39,20 @@ export async function main(): Task<void> {
     if (seen !== 3) throw new Error("no async glob");
     let probe = new StatOptions();
     probe.throwIfNoEntry = false;
+    if (statSync("absent", probe) !== null || lstatSync("absent", probe) !== null) throw new Error("absent sync");
+    if (statSync("tree/sub/a.txt/absent", probe) !== null) throw new Error("statSync wrong parent");
+    try {
+        lstatSync("tree/sub/a.txt/absent", probe);
+        throw new Error("lstatSync wrong parent was ignored");
+    } catch (error) {
+        if (!error.message.startsWith("ENOTDIR")) throw move(error);
+    }
+    try {
+        await stat("tree/sub/a.txt/absent");
+        throw new Error("stat wrong parent was ignored");
+    } catch (error) {
+        if (!error.message.startsWith("ENOTDIR")) throw move(error);
+    }
     if (await lstat("absent", probe) !== null) throw new Error("absent");
     try {
         await lstat("tree/sub/a.txt/absent", probe);
