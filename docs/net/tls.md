@@ -236,6 +236,13 @@ Address snapshots reuse the `node:net` adapter. The negotiation case
 uses the local certificate with verification enabled, a named protocol,
 a version range and explicit server and client settings. Check empty
 context creation, parser failures and both ticket-key length checks.
+For a nonempty `ciphers` option, Node 26.13.1 groups colon-separated
+entries beginning with `TLS_` or `!TLS_` as TLS 1.3 suites. Other
+entries configure earlier protocols. A group with no match fails with
+`ERR_SSL_NO_CIPHER_MATCH`. OpenSSL ignores unknown names inside a list
+in which another name fits. A list of only separators fails with
+`ERR_INVALID_ARG_VALUE`. Check both groups and the negotiated suite on
+a connection restricted to one TLS 1.3 suite.
 
 The peer subject and issuer are Node certificate records. Their fields
 are strings or arrays of strings. The common-name check also accepts
