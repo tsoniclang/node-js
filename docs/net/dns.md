@@ -290,7 +290,8 @@ methods when `setServers` runs. A captured named import can keep the
 previous server list.
 
 `src/dns.rules.json` describes the bridge. It passes dense records to
-Tsonic. A mixed answer can contain empty array slots and an untagged
+Tsonic. Node supplies only the record types represented by `AnyRecord`. The
+remaining arm after the other tags is TXT. A mixed answer can contain empty array slots and an untagged
 TLSA record in Node. Skip the empty slots and recognize the TLSA fields
 without changing answer order. Node stores the CAA value under the
 tag name. Read this key even when the tag is application-defined. `anyRecordType` and the typed field readers

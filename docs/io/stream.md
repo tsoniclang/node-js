@@ -202,6 +202,10 @@ reports `ERR_STREAM_WRITE_AFTER_END`.
 Every waiter either observes a stored failure, sees its result or takes
 a ticket while holding the lock. Remove that ticket when waiting ends,
 including when the task closes. Release the lock before waking a caller.
+`WaiterSet` stores the tickets both for ordered turns and for groups
+released together. Only the first turn is active. A successful read or
+write completion is idempotent. The shared completion of a duplex keeps
+its first failure even when the other side later completes successfully.
 The write queue and the end request each have one owner per endpoint.
 A transform delivers buffered bytes before EOF. Completion waits for
 both end and consumption of the last chunk.
@@ -249,7 +253,11 @@ write after end, sequence failure after a chunk and the closed state
 of a transform backed by a duplex. Check concurrent and cancelled writes,
 end during a write, a second end joining it, released first end, close during
 a transform, buffered chunks under backpressure and iterator failure.
-Verify the outcomes of both the pending tasks and completion.
+Verify the outcomes of both the pending tasks and completion. Include a
+duplex whose first side fails, early EOF and failed first-stage operations
+of a composition, queue compaction, and an incomplete UTF-8 final chunk.
+An aggregate larger than one uint32-sized byte array fails at the first
+chunk that would overflow the count and closes the source.
 
 ### Files of stream
 
