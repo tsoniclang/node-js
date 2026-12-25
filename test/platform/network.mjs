@@ -4,13 +4,15 @@ import { once } from "node:events";
 import { createServer as createH2Server, connect as connectH2 } from "node:http2";
 import { createServer, Socket } from "node:net";
 import { TLSSocket } from "node:tls";
-import { waitListening as waitDatagram } from "../../src/dgram.mjs";
+import { waitListening as waitDatagram, disconnectNative, peerFields, boundFields,
+    sendNative, connectNative, closeSocket } from "../../src/dgram.mjs";
 import { onServerSessionError, onServerTimeout, waitConnectSession } from "../../src/http2.mjs";
-import { guardSession, onSessionTimeout, onSessionError } from "../../src/http2/sessions.mjs";
-import { connectSocketPathNode, endSocket, finishedSocket, onSocketDrain, waitConnect, waitListening,
+import { closeSession, guardSession, onSessionTimeout, onSessionError } from "../../src/http2/sessions.mjs";
+import { closeServer, listenServer, connectSocketPathNode, endSocket, finishedSocket, onSocketDrain, waitConnect, waitListening,
     writeSocketString } from "../../src/net.mjs";
 import { onStreamTimeout, onStreamError } from "../../src/http2/streams.mjs";
-import { waitSecureConnect } from "../../src/tls.mjs";
+import { socketAuthorized, socketAlpnProtocol, socketServername, peerCertificate,
+    socketCipherName, socketProtocol, waitSecureConnect } from "../../src/tls.mjs";
 
 const premature = /^Error: ERR_STREAM_PREMATURE_CLOSE:/;
 const failure = Object.assign(new Error("reset"), { code: "ECONNRESET" });
@@ -143,4 +145,48 @@ try {
 } finally {
     open.destroy();
     listener.close();
+}
+
+{
+    const udp = createSocket("udp4");
+    assert.throws(() => boundFields(udp), /^Error: EBADF:/);
+    assert.throws(() => peerFields(udp), /^Error: ERR_SOCKET_DGRAM_NOT_CONNECTED:/);
+    assert.throws(() => disconnectNative(udp), /^Error: ERR_SOCKET_DGRAM_NOT_CONNECTED:/);
+    await assert.rejects(connectNative(udp, 65536, null), /^Error: ERR_SOCKET_BAD_PORT:/);
+    assert.equal(udp.listenerCount("connect"), 0);
+    await assert.rejects(sendNative(udp, Uint8Array.of(1), 65536, null), /^Error: ERR_SOCKET_BAD_PORT:/);
+    await closeSocket(udp);
+    await assert.rejects(closeSocket(udp), /^Error: ERR_SOCKET_DGRAM_NOT_RUNNING:/);
+}
+
+{
+    const early = new TLSSocket();
+    assert.equal(socketAuthorized(early), null);
+    assert.equal(socketAlpnProtocol(early), null);
+    assert.equal(socketServername(early), null);
+    assert.equal(peerCertificate(early), null);
+    early.destroy();
+    assert.equal(socketCipherName(early), null);
+    assert.equal(socketProtocol(early), null);
+}
+
+{
+    const listener = createServer();
+    await listenServer(listener, 0, null);
+    assert(listener.address().port > 0);
+    await Promise.all([closeServer(listener), closeServer(listener)]);
+    assert.equal(listener.address(), null);
+}
+
+{
+    const server = createH2Server();
+    await listenServer(server, 0, "127.0.0.1");
+    const session = connectH2("http://127.0.0.1:" + server.address().port);
+    guardSession(session);
+    await waitConnectSession(session);
+    await Promise.all([closeSession(session), closeSession(session)]);
+    assert(session.destroyed);
+    await closeSession(session);
+    await assert.rejects(waitConnectSession(session), premature);
+    await closeServer(server);
 }

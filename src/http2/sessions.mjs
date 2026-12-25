@@ -17,9 +17,7 @@ export function closeSession(session) {
         const onClose = () => finish();
         session.once("close", onClose);
         session.once("error", finish);
-        try {
-            if (!session.closed) session.close();
-        } catch (error) { finish(error); }
+        if (!session.closed) session.close();
     });
 }
 
@@ -37,12 +35,12 @@ export function sendPing(session, payload) {
 
 function settingsSnapshot(record) {
     return {
-        headerTableSize: record?.headerTableSize ?? null,
-        enablePush: record?.enablePush ?? null,
-        maxConcurrentStreams: record?.maxConcurrentStreams ?? null,
-        initialWindowSize: record?.initialWindowSize ?? null,
-        maxFrameSize: record?.maxFrameSize ?? null,
-        maxHeaderListSize: record?.maxHeaderListSize ?? null
+        headerTableSize: record.headerTableSize ?? null,
+        enablePush: record.enablePush ?? null,
+        maxConcurrentStreams: record.maxConcurrentStreams ?? null,
+        initialWindowSize: record.initialWindowSize ?? null,
+        maxFrameSize: record.maxFrameSize ?? null,
+        maxHeaderListSize: record.maxHeaderListSize ?? null
     };
 }
 

@@ -34,13 +34,7 @@ export class Agent {
         }
     }
 
-    destroy() {
-        try {
-            this.#native.destroy();
-        } catch (error) {
-            throw coded(error);
-        }
-    }
+    destroy() { this.#native.destroy(); }
 
     static nativeOf(agent) {
         return agent.#native;

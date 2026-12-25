@@ -10,11 +10,4 @@ export class ServerHandle {
     }
 }
 
-export function destroySecureSocket(socket) {
-    if (socket !== null && socket !== undefined && socket.destroyed !== true) {
-        try {
-            socket.destroy();
-        } catch {
-        }
-    }
-}
+export { destroySocket as destroySecureSocket } from "../net.mjs";

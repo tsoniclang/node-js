@@ -7,7 +7,9 @@ async function accept(socket: owned<Socket>): Task<void> {
     socket.close();
 }
 
-export async function main(): Task<void> {
+function failEarly(): Task<void> { throw new Error("idle socket"); }
+
+async function run(synchronous: boolean): Task<void> {
     const server = createServer(accept);
     const address = await server.listen(0, "127.0.0.1");
     const client = await connect(address.port, "127.0.0.1");
@@ -27,7 +29,8 @@ export async function main(): Task<void> {
     const unexpected = client.onError(move((error: Error): void => {
         failed.value.emit("error text", error.message);
     }));
-    const timeout = client.onTimeout(async (): Task<void> => { throw new Error("idle socket"); });
+    const timeout = synchronous ? client.onTimeout(failEarly)
+        : client.onTimeout(async (): Task<void> => { throw new Error("idle socket"); });
     const message = once(events.value, "error text");
     const second = once(events.value, "closed");
     client.setTimeout(30);
@@ -37,5 +40,10 @@ export async function main(): Task<void> {
     unexpected.close();
     timeout.close();
     await server.close();
+}
+
+export async function main(): Task<void> {
+    await run(false);
+    await run(true);
     stdout().write("reconnect and timeout\n");
 }

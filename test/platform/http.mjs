@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
-import { guardResponse, guardServer, listenServer } from "../../src/http/messages-native.mjs";
+import { guardResponse, guardServer, listenServer, writeHead } from "../../src/http/messages-native.mjs";
 import { onMessageAborted, onMessageError, onMessageTimeout, onResponseError, onResponseTimeout } from "../../src/http/events-native.mjs";
-import { sendText } from "../../src/http/stream-native.mjs";
+import { sendText, finishedOutgoing, finishedMessage } from "../../src/http/stream-native.mjs";
 
 const failure = Object.assign(new Error("port busy"), { code: "EADDRINUSE" });
 for (const event of ["error", "close"]) {
@@ -37,3 +37,39 @@ for (const event of ["close", "abort"]) {
     await assert.rejects(pending, event === "abort" ? /^Error: ECONNRESET:/ : /^Error: ERR_STREAM_PREMATURE_CLOSE:/);
 }
 socket.destroy();
+
+{
+    const target = createServer();
+    guardServer(target);
+    await assert.rejects(listenServer(target, 65536, null), /^Error: ERR_SOCKET_BAD_PORT:/);
+    await listenServer(target, 0, "127.0.0.1");
+    try {
+        await assert.rejects(listenServer(target, 0, "127.0.0.1"), /^Error: ERR_SERVER_ALREADY_LISTEN:/);
+    } finally {
+        target.close();
+    }
+}
+
+{
+    const idle = new Socket();
+    const request = new IncomingMessage(idle);
+    const out = new ServerResponse(request);
+    guardResponse(out);
+    await assert.rejects(async () => writeHead(out, 22, [], []), /^Error: ERR_HTTP_INVALID_STATUS_CODE:/);
+    out.end("done");
+    await assert.rejects(sendText(out, "late", false), /^Error: ERR_STREAM_WRITE_AFTER_END:/);
+    await assert.rejects(sendText(out, "twice", true), /^Error: ERR_STREAM_ALREADY_FINISHED:/);
+    idle.destroy();
+}
+
+{
+    const failed = new Socket();
+    const closed = finishedOutgoing(failed);
+    failed.destroy(failure);
+    await assert.rejects(closed, /^Error: EADDRINUSE:/);
+    await assert.rejects(sendText(failed, "late", false), /^Error: EADDRINUSE:/);
+    const input = new IncomingMessage(new Socket());
+    const joined = finishedMessage(input);
+    input.destroy(failure);
+    await assert.rejects(joined, /^Error: EADDRINUSE:/);
+}

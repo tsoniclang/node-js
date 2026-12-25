@@ -37,7 +37,7 @@ export function http2Stream(stream) {
 
 export function closeStreamWithCode(stream, code) {
     try {
-        if (stream !== null && stream !== undefined && stream.destroyed !== true && stream.closed !== true) {
+        if (!stream.closed && !stream.destroyed) {
             stream.close(code);
         }
     } catch (error) {
@@ -54,8 +54,7 @@ export function setStreamTimeout(stream, milliseconds) {
 }
 
 export function streamId(stream) {
-    const value = stream.id;
-    return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 4294967295 ? value : 0;
+    return stream.id ?? 0;
 }
 
 export function streamClosed(stream) { return stream.closed === true; }

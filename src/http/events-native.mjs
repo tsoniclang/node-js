@@ -14,12 +14,12 @@ export function onCheckExpectation(server, sink) {
 
 export function onUpgrade(server, sink) {
     return subscribe(server, "upgrade", (request, socket, head) =>
-        sink(request, socket, head ? new Uint8Array(head) : new Uint8Array(0)));
+        sink(request, socket, new Uint8Array(head)));
 }
 
 export function onConnect(server, sink) {
     return subscribe(server, "connect", (request, socket, head) =>
-        sink(request, socket, head ? new Uint8Array(head) : new Uint8Array(0)));
+        sink(request, socket, new Uint8Array(head)));
 }
 
 export function onClientError(server, sink) {
@@ -80,20 +80,14 @@ export function onRequestResponse(request, sink) {
 
 export function onRequestInformation(request, sink) {
     return subscribe(request, "information", (info) => {
-        const record = info && typeof info === "object" && info.headers && typeof info.headers === "object"
-            ? info.headers
-            : {};
-        const arrays = headersToArrays(record);
-        const statusCode = info && typeof info === "object" && typeof info.statusCode === "number"
-            ? info.statusCode
-            : 0;
-        sink(statusCode, arrays.names, arrays.values);
+        const arrays = headersToArrays(info.headers);
+        sink(info.statusCode, arrays.names, arrays.values);
     });
 }
 
 export function onRequestUpgrade(request, sink) {
     return subscribe(request, "upgrade", (response, socket, head) =>
-        sink(response, socket, head ? new Uint8Array(head) : new Uint8Array(0)));
+        sink(response, socket, new Uint8Array(head)));
 }
 
 export function onRequestTimeout(request, sink) {

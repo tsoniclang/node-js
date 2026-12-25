@@ -31,6 +31,8 @@ export async function main(): Task<void> {
     const server = createServer(new ServerOptions(key, cert), respond);
     const address = await server.listen(0, "127.0.0.1");
     let pool = new AgentOptions();
+    pool.servername = "localhost";
+    pool.rejectUnauthorized = true;
     pool.ca = cert;
     pool.keepAlive = true;
     pool.maxSockets = 1;

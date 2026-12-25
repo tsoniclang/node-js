@@ -3,16 +3,12 @@ import { createServer as nodeCreateServer, connect as nodeConnect } from "net";
 import { finished as nodeFinished } from "stream/promises";
 
 export function createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay) {
-    try {
-        const options = {};
-        if (allowHalfOpen !== null) options.allowHalfOpen = allowHalfOpen;
-        if (pauseOnConnect !== null) options.pauseOnConnect = pauseOnConnect;
-        if (keepAlive !== null) options.keepAlive = keepAlive;
-        if (keepAliveInitialDelay !== null) options.keepAliveInitialDelay = keepAliveInitialDelay;
-        return nodeCreateServer(options);
-    } catch (error) {
-        throw coded(error);
-    }
+    const options = {};
+    if (allowHalfOpen !== null) options.allowHalfOpen = allowHalfOpen;
+    if (pauseOnConnect !== null) options.pauseOnConnect = pauseOnConnect;
+    if (keepAlive !== null) options.keepAlive = keepAlive;
+    if (keepAliveInitialDelay !== null) options.keepAliveInitialDelay = keepAliveInitialDelay;
+    return nodeCreateServer(options);
 }
 
 function connectOptions(host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout) {
@@ -149,35 +145,31 @@ export function waitListening(server) {
     });
 }
 
+export function listenServer(server, port, host) {
+    try {
+        if (host === null) server.listen(port);
+        else server.listen(port, host);
+    } catch (error) {
+        return Promise.reject(coded(error));
+    }
+    return waitListening(server);
+}
+
 export function closeServer(server) {
     return new Promise((resolve, reject) => {
-        try {
-            server.close((error) => {
-                if (error && error.code !== "ERR_SERVER_NOT_RUNNING") {
-                    reject(coded(error));
-                } else {
-                    resolve();
-                }
-            });
-        } catch (error) {
-            reject(coded(error));
-        }
+        server.close(error => {
+            if (error && error.code !== "ERR_SERVER_NOT_RUNNING") reject(coded(error));
+            else resolve();
+        });
     });
 }
 
 export function getConnectionsNative(server) {
     return new Promise((resolve, reject) => {
-        try {
-            server.getConnections((error, count) => {
-                if (error) {
-                    reject(coded(error));
-                } else {
-                    resolve(count);
-                }
-            });
-        } catch (error) {
-            reject(coded(error));
-        }
+        server.getConnections((error, count) => {
+            if (error) reject(coded(error));
+            else resolve(count);
+        });
     });
 }
 

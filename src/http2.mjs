@@ -6,23 +6,13 @@ import {
 import { finishOnce, coded, premature, subscribe } from "./events/transport.mjs";
 import { headersToArrays } from "./http/base-native.mjs";
 import { buildServerOptions, buildContextOptions } from "./tls/context.mjs";
-import { waitListening as waitNetListening } from "./net.mjs";
 
 export {
     emitServerError,
     closeServer,
+    listenServer,
     serverAddressFields
 } from "./net.mjs";
-
-export function listenServer(server, port, host) {
-    try {
-        if (host === null) server.listen(port);
-        else server.listen(port, host);
-    } catch (error) {
-        return Promise.reject(coded(error));
-    }
-    return waitNetListening(server);
-}
 
 function configure(options, settings, peerMaxConcurrentStreams) {
     if (settings !== null) {

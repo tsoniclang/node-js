@@ -2,7 +2,7 @@ import { Buffer } from "buffer";
 import { coded } from "../events/transport.mjs";
 
 function copyPfx(pfx) {
-    if (pfx === null || pfx === undefined) return null;
+    if (pfx === null) return null;
     if (typeof pfx === "string") return pfx;
     return Buffer.from(pfx);
 }

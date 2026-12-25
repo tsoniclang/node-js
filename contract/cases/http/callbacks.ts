@@ -24,7 +24,27 @@ async function receive(input: owned<IncomingMessage>): Task<void> {
     throw new Error("response failed");
 }
 
-async function clientError(port: uint32, path: string, expected: string): Task<void> {
+function responseCall(input: owned<IncomingMessage>): Task<void> {
+    throw new Error("response failed");
+}
+
+function requestCall(input: owned<IncomingMessage>, output: owned<ServerResponse>): Task<void> {
+    if ((input.url ?? "") === "/fail") throw new Error("request failed");
+    return respond(move(input), move(output));
+}
+
+function upgradeCall(input: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>): Task<void> {
+    if ((input.url ?? "") === "/reject") throw new Error("upgrade rejected");
+    return upgrade(move(input), move(socket), move(head));
+}
+
+function rejectUpgrade(input: owned<IncomingMessage>, socket: owned<Duplex>, data: owned<uint8[]>): Task<void> {
+    throw new Error("client upgrade failed");
+}
+
+function rejectTimeout(): Task<void> { throw new Error("client timeout"); }
+
+async function clientError(port: uint32, path: string, expected: string, early: boolean): Task<void> {
     let options = new RequestOptions("127.0.0.1", port);
     options.path = path;
     const client = request(options);
@@ -37,11 +57,13 @@ async function clientError(port: uint32, path: string, expected: string): Task<v
     if (path === "/upgrade") {
         client.setHeader("Connection", "Upgrade");
         client.setHeader("Upgrade", "test");
-        client.onUpgrade(async (input: owned<IncomingMessage>, socket: owned<Duplex>, data: owned<uint8[]>): Task<void> => {
+        if (early) client.onUpgrade(rejectUpgrade);
+        else client.onUpgrade(async (input: owned<IncomingMessage>, socket: owned<Duplex>, data: owned<uint8[]>): Task<void> => {
             throw new Error("client upgrade failed");
         });
     } else if (path === "/wait") {
-        client.onTimeout(async (): Task<void> => { throw new Error("client timeout"); });
+        if (early) client.onTimeout(rejectTimeout);
+        else client.onTimeout(async (): Task<void> => { throw new Error("client timeout"); });
         client.setTimeout(30);
         client.setHeader("Content-Length", "1");
     } else {
@@ -49,7 +71,8 @@ async function clientError(port: uint32, path: string, expected: string): Task<v
             throw new Error("removed callback");
         });
         removed.close();
-        client.onResponse(receive);
+        if (early) client.onResponse(responseCall);
+        else client.onResponse(receive);
     }
     if (path === "/wait") client.flushHeaders();
     else await client.end();
@@ -59,14 +82,17 @@ async function clientError(port: uint32, path: string, expected: string): Task<v
     client.close();
 }
 
-export async function main(): Task<void> {
-    const server = createServer(respond);
+async function check(early: boolean): Task<void> {
+    const server = createServer();
+    if (early) server.onRequest(requestCall);
+    else server.onRequest(respond);
     const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
     const failures = copy(events);
     const reported = server.onError(move((error: Error): void => {
         failures.value.emit("failure", error.message);
     }));
-    server.onUpgrade(upgrade);
+    if (early) server.onUpgrade(upgrade);
+    else server.onUpgrade(upgradeCall);
     const address = await server.listen(0, "127.0.0.1");
     const port = address.port;
     const bad = once(events.value, "failure");
@@ -80,9 +106,9 @@ export async function main(): Task<void> {
     await second.write("GET /reject HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\nUpgrade: test\r\n\r\n");
     if ((await move(denied)) !== "upgrade rejected") throw new Error("wrong upgrade failure");
     second.close();
-    await clientError(port, "/reply", "response failed");
-    await clientError(port, "/upgrade", "client upgrade failed");
-    await clientError(port, "/wait", "client timeout");
+    await clientError(port, "/reply", "response failed", early);
+    await clientError(port, "/upgrade", "client upgrade failed", early);
+    await clientError(port, "/wait", "client timeout", early);
 
     const expired = once(events.value, "expired");
     const publish = copy(events);
@@ -95,5 +121,10 @@ export async function main(): Task<void> {
     idle.close();
     reported.close();
     await server.close();
+}
+
+export async function main(): Task<void> {
+    await check(false);
+    await check(true);
     stdout().write("callback failures and timeouts\n");
 }

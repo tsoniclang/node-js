@@ -39,7 +39,7 @@
     "checkServerIdentityNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}] },
     "defaultMinVersion": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "defaultMaxVersion": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
-    "getCiphersNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "getCiphersNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "guardServer": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "guardSecureConnections": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "tlsStream": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },

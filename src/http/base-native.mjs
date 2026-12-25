@@ -24,21 +24,9 @@ export function headerRecord(message, trailers) {
 export function headersToArrays(record) {
     const names = [];
     const values = [];
-    if (record !== null && typeof record === "object") {
-        for (const name of Object.keys(record)) {
-            const raw = record[name];
-            if (Array.isArray(raw)) {
-                const list = [];
-                for (const item of raw) {
-                    list.push(String(item));
-                }
-                names.push(name);
-                values.push(list);
-            } else if (raw !== undefined && raw !== null) {
-                names.push(name);
-                values.push([String(raw)]);
-            }
-        }
+    for (const [name, raw] of Object.entries(record)) {
+        names.push(name);
+        values.push(Array.isArray(raw) ? raw.map(String) : [String(raw)]);
     }
-    return { names: names, values: values };
+    return { names, values };
 }

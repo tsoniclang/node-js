@@ -114,49 +114,25 @@ export function getTicketKeysNode(server) {
     }
 }
 
-function subjectText(value) {
-    if (typeof value === "string") return value;
-    if (value !== null && value !== undefined && typeof value === "object") {
-        try {
-            return JSON.stringify(value);
-        } catch {
-            return null;
-        }
-    }
-    return null;
-}
-
 export function peerCertificate(socket) {
     const cert = socket.getPeerCertificate();
     if (!cert || !Object.keys(cert).length) return null;
     return {
-        subject: subjectText(cert.subject) ?? "",
-        issuer: subjectText(cert.issuer) ?? "",
+        subject: JSON.stringify(cert.subject),
+        issuer: JSON.stringify(cert.issuer),
         subjectAltName: cert.subjectaltname ?? "",
-        validFrom: cert.valid_from ?? "",
-        validTo: cert.valid_to ?? "",
-        fingerprint256: cert.fingerprint256 ?? ""
+        validFrom: cert.valid_from,
+        validTo: cert.valid_to,
+        fingerprint256: cert.fingerprint256
     };
 }
 
 export function socketCipherName(socket) {
-    try {
-        const cipher = socket.getCipher();
-        return cipher !== null && cipher !== undefined && typeof cipher.name === "string"
-            ? cipher.name
-            : null;
-    } catch {
-        return null;
-    }
+    return socket.getCipher()?.name ?? null;
 }
 
 export function socketProtocol(socket) {
-    try {
-        const value = socket.getProtocol();
-        return typeof value === "string" && value !== "unknown" ? value : null;
-    } catch {
-        return null;
-    }
+    return socket.getProtocol();
 }
 
 export function socketAlpnProtocol(socket) {
@@ -173,14 +149,13 @@ export function socketAuthorized(socket) {
 }
 
 function parseSubject(text) {
-    if (typeof text === "string" && text.startsWith("{")) {
+    if (text.startsWith("{")) {
         try {
-            const parsed = JSON.parse(text);
-            if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+            return JSON.parse(text);
         } catch {
         }
     }
-    if (typeof text === "string" && text.startsWith("CN=")) {
+    if (text.startsWith("CN=")) {
         return { CN: text.slice(3).split(/\n|, /)[0] };
     }
     return { CN: text };
@@ -210,11 +185,7 @@ export function defaultMinVersion() { return nodeDefaultMinVersion; }
 export function defaultMaxVersion() { return nodeDefaultMaxVersion; }
 
 export function getCiphersNative() {
-    try {
-        return nodeGetCiphers();
-    } catch (error) {
-        throw coded(error);
-    }
+    return nodeGetCiphers();
 }
 
 export function guardServer(server) {
@@ -236,7 +207,7 @@ export function guardServer(server) {
 export function guardSecureConnections(server) {
     server.on("secureConnection", (socket) => {
         if (server.listenerCount("secureConnection") === 1) {
-            if (socket !== null && socket !== undefined && !socket.destroyed) socket.destroy();
+            socket.destroy();
         }
     });
 }

@@ -1,5 +1,5 @@
 {
-    "createServerNode": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}] },
+    "createServerNode": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}] },
     "connectNode": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}] },
     "connectPathNode": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "connectSocketNode": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}] },
