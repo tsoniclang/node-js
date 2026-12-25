@@ -275,7 +275,20 @@ Required checks for both entry points include the following.
 
 ## JavaScript implementation
 
-Both public modules call the same implementation. Use bare dns/promises for exact described types. `src/dns.mjs` with `src/dns.rules.json` adapts dynamic record forms: `anyRecordType(nativeRecord)` and the typed field readers for each `Any*Record` class extract strings, numbers, string arrays and `ttl` from Node's dynamic record objects without returning a native object. Record copies are built in Tsonic. The target performs Task/Promise conversion at the boundary.
+Both public modules call one implementation. `lookup` and `lookupAll`
+snapshot their option fields and validate them in their tasks. Described
+calls use bare `dns/promises` for exact types. A resolver instance owns
+its server list. For the module-level list, `src/dns.mjs` calls the live
+methods of the default `dns/promises` export. Node replaces resolver-bound
+methods when `setServers` runs. A captured named import can keep the
+previous server list.
+
+`src/dns.rules.json` describes the bridge. It passes dense records to
+Tsonic. A mixed answer can contain empty array slots and an untagged
+TLSA record in Node. Skip the empty slots and recognize the TLSA fields
+without changing answer order. `anyRecordType` and the typed field readers
+extract strings, numbers, string arrays, bytes and address TTLs. Tsonic
+constructs the record copies. The target converts Promises to tasks.
 
 ## ownership and cancellation
 
