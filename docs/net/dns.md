@@ -240,7 +240,7 @@ export function getDefaultResultOrder(): string;
 
 ## behavior
 
-- `lookup` uses the system resolver (`getaddrinfo`); `lookupAll` returns every matching address in resolver order. `LookupOptions.family` is `4` or `6`; `null` accepts either. `LookupOptions.order` is `"verbatim"`, `"ipv4first"` or `"ipv6first"`; `null` uses the current default result order. `LookupOptions.hints` is the host resolver bit mask passed to the system lookup. Other family values, unknown order text and invalid hint values fail with `ERR_INVALID_ARG_VALUE`; `verbatim` selects resolver order versus IPv4-first or IPv6-first.
+- `lookup` uses the system resolver (`getaddrinfo`); `lookupAll` returns every matching address in resolver order. `LookupOptions.family` is `4` or `6`. Both `0` and `null` accept either family. `LookupOptions.order` is `"verbatim"`, `"ipv4first"` or `"ipv6first"`; `null` uses the current default result order. `LookupOptions.hints` is the host resolver bit mask passed to the system lookup. Other family values, unknown order text and invalid hint values fail with `ERR_INVALID_ARG_VALUE`; `verbatim` selects resolver order versus IPv4-first or IPv6-first.
 - `resolve*` queries DNS directly and does not consult the hosts file. `resolveTxt` returns one array of text chunks per TXT record, preserving grouping; a program joins chunks when one string is needed. `resolveAny` returns the closed union `AnyRecord[]`; each record copy has its `type` text and the fields of its record class. Only A and AAAA supply `ttl` seconds. A TLSA answer owns the bytes of its data. `reverse` maps an IP to host names. All results are owned copies; no native address object is returned.
 - `Resolver` starts with the system servers; its no-argument constructor initializes the default resolver fields, and the `ResolverOptions` constructor initializes every field from its two inputs. `ResolverOptions.timeout` is milliseconds and `ResolverOptions.tries` is the try count; Node validates both at construction and its error code is preserved. `setLocalAddress` selects the local IPv4 address and optional local IPv6 address for subsequent queries; an invalid address throws `ERR_INVALID_ARG_VALUE`. `setServers` validates synchronously and throws `ERR_INVALID_IP_ADDRESS` for an invalid entry; `getServers` returns a copy of normalized entries. `cancel()` rejects every outstanding task created by that resolver with `ECANCELLED` and leaves the resolver usable. Module-level `setServers`/`getServers` configure the shared system resolver list.
 - `setDefaultResultOrder` accepts only `"verbatim"`, `"ipv4first"` and `"ipv6first"`; any other text throws `ERR_INVALID_ARG_VALUE`. `getDefaultResultOrder` returns the current value.
@@ -263,7 +263,10 @@ Validation fails through the task for async operations and directly for synchron
 `contract/cases/dns/localhost.ts` checks literal addresses. The record
 client `contract/cases/dns/records.ts` uses an IPv4 loopback server in
 `test/support/dns.mjs` with an ephemeral port. The runner closes the server after
-the client exits, including on failure. No case requires a public DNS server.
+the client exits, including on failure. The same loopback fixture supplies an ordered pair of TLSA records.
+Verify both byte arrays in the order confirmed by Node. The lookup client
+exercises a family of zero, a zero hint mask, all three orders and explicit
+verbatim selection on a numeric address. No case requires a public DNS server.
 
 Required checks for both entry points include the following.
 
@@ -276,7 +279,10 @@ Required checks for both entry points include the following.
 ## JavaScript implementation
 
 Both public modules call one implementation. `lookup` and `lookupAll`
-snapshot their option fields and validate them in their tasks. Described
+snapshot their option fields. In each task the system lookup validates
+the family, order and platform-specific hint bits. The adapter takes
+the code and message of the resulting Node error. Resolver construction
+passes a timeout and a try count together or neither. Described
 calls use bare `dns/promises` for exact types. A resolver instance owns
 its server list. For the module-level list, `src/dns.mjs` calls the live
 methods of the default `dns/promises` export. Node replaces resolver-bound
@@ -307,6 +313,7 @@ through a local DNS fixture. Shared data classes for lookup, records, resolver o
 
 ### Files of dns
 
+- `contract/cases/dns/lookup-options.out`, `contract/cases/dns/lookup-options.ts`
 - `contract/cases/dns/localhost.out`, `contract/cases/dns/localhost.ts`
 - `contract/cases/dns/record-values.out`, `contract/cases/dns/record-values.ts`
 - `contract/cases/dns/records.out`, `contract/cases/dns/records.ts`

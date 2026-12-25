@@ -186,6 +186,35 @@ host endpoints to the interfaces with `src/stream/platform.mjs` and
 stream module or `src/stream.mjs` and `src/stream.rules.json` where absent.
 Host callbacks never implement pipeline policy or program transformations.
 
+## Waiting, termination and platform callbacks
+
+The first end request reserves its turn in the same queue as writes.
+Further end calls wait for the result of that request. A write dropped
+while queued relinquishes only its turn. A dropped active write or first
+end, even an end still in the queue, fails the stream with
+`ERR_STREAM_PREMATURE_CLOSE`. These operations own a partially executed
+write or the sole request to end the stream. Wake the queue, repeated
+end calls, completion waiters and readers on failure. A later call to
+read, write or end after premature close reports `ERR_STREAM_DESTROYED`.
+An end that completed normally may be awaited again. Writing after end
+reports `ERR_STREAM_WRITE_AFTER_END`.
+
+Every waiter either observes a stored failure, sees its result or takes
+a ticket while holding the lock. Remove that ticket when waiting ends,
+including when the task closes. Release the lock before waking a caller.
+The write queue and the end request each have one owner per endpoint.
+A transform delivers buffered bytes before EOF. Completion waits for
+both end and consumption of the last chunk.
+
+The JavaScript bridge adopts Node byte streams. Each read copies a
+Buffer or Uint8Array to an independent byte array. The native writer
+uses one completion path for write and end. Observe errors, close and the
+Node callback until the first result, then remove listeners. A late
+callback cannot change that result. A wrapper releases its error listener
+on close and destroys a stream only when it owns it. The native stream
+checks exercise an errored stream, paused reads, unconsumed bytes,
+late callbacks, normal finish and premature close.
+
 ## Cases
 
 Under contract/cases/stream exercise a file sent to a server response, client
@@ -205,10 +234,18 @@ cleanup when an intermediate stage throws.
 The host adapter borrows individual process readers and writers. A duplex
 owns its native endpoint. The installed clients verify repeated end,
 write after end, sequence failure after a chunk and the closed state
-of a transform backed by a duplex.
+of a transform backed by a duplex. Check concurrent and cancelled writes,
+end during a write, a second end joining it, released first end, close during
+a transform, buffered chunks under backpressure and iterator failure.
+Verify the outcomes of both the pending tasks and completion.
 
 ### Files of stream
 
+- `contract/cases/stream/lifecycle.out`, `contract/cases/stream/lifecycle.ts`
+- `contract/cases/stream/writers.out`, `contract/cases/stream/writers.ts`
+- `contract/cases/stream/waiting.out`, `contract/cases/stream/waiting.ts`
+- `contract/cases/stream/pressure.out`, `contract/cases/stream/pressure.ts`
+- `contract/cases/stream/iteration.out`, `contract/cases/stream/iteration.ts`
 - `contract/cases/stream/aliases.out`, `contract/cases/stream/aliases.ts`
 - `contract/cases/stream/break.out`, `contract/cases/stream/break.ts`
 - `contract/cases/stream/compose/close.out`, `contract/cases/stream/compose/close.ts`
