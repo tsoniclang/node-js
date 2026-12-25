@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
 const installed = JSON.parse(readFileSync(join(provider, "tsonic.json"), "utf8"));
-const mojo = installed.targets.includes("mojo");
+assert.equal(installed.name, "node:");
 
 function fieldOrder(members) {
     const fields = new Map();
@@ -29,14 +29,15 @@ const plain = text => text.trim().replace(/\s+/g, " ").replace(/\( /g, "(").repl
 const modules = new Map();
 const key = (file, start, slot) => `${file}:${start}:${slot}`;
 
-function publicRows(path) {
-    return [...exportsOf(path).values()].flat();
+function publicRows(folder, path) {
+    return [...exportsOf(folder, path).values()].flat();
 }
 
-function exportsOf(path, parents = []) {
-    if (modules.has(path)) return modules.get(path);
+function exportsOf(folder, path, parents = []) {
+    const module = join(folder, path);
+    if (modules.has(module)) return modules.get(module);
     assert(!parents.includes(path), "Cyclic re-export in " + path);
-    const text = readFileSync(join(provider, "src", path + ".ts"), "utf8");
+    const text = readFileSync(join(folder, "src", path + ".ts"), "utf8");
     const found = new Map();
     function add(name, signatures) {
         if (!found.has(name)) found.set(name, []);
@@ -51,7 +52,7 @@ function exportsOf(path, parents = []) {
         const source = text.slice(index + 7).replace(/^declare (?=class )/, "");
         const reexport = source.match(/^(?:type )?\{([^}]+)\}\s+from "([.][^"]+)";/);
         if (reexport) {
-            const origin = exportsOf(posix.join(posix.dirname(path), reexport[2]), [...parents, path]);
+            const origin = exportsOf(folder, posix.join(posix.dirname(path), reexport[2]), [...parents, path]);
             for (const name of reexport[1].split(",").map(item => item.trim()).filter(Boolean)) {
                 const [before, after = before] = name.replace(/^type /, "").split(/\s+as\s+/);
                 assert(origin.has(before), path + " forwards an unknown name " + before);
@@ -90,7 +91,7 @@ function exportsOf(path, parents = []) {
             }
         }
     }
-    modules.set(path, found);
+    modules.set(module, found);
     return found;
 }
 
@@ -120,45 +121,39 @@ for (const [name, entries] of listed) {
     assert(listed.has(forwarded[1]) && name !== forwarded[1], "Unknown forwarding source " + entries[0]);
     listed.set(name, listed.get(forwarded[1]));
 }
-if (mojo) {
-    const enabled = ["path", "path/posix", "path/win32", "fs", "fs/promises", "os", "process", "url", "crypto"];
-    for (const [name, entries] of listed) {
-        if (!enabled.includes(name)) listed.delete(name);
-        else if (name === "crypto") listed.set(name, entries.filter(line => /^function (hash|randomBytes|randomUUID)\(/.test(line)));
-        else if (name === "fs" || name === "fs/promises") {
-            listed.set(name, entries.filter(line => !/^(?:class FSWatcher|FSWatcher:|function (?:watch|createReadStream|createWriteStream)\()/.test(line)));
-        } else if (name === "process") {
-            // The text sink gains its stream interfaces together with node:stream.
-            const selected = entries.filter(line => !/^(class ReadStream|ReadStream:|function (?:on\w+|stdin)\()/.test(line));
-            listed.set(name, selected.filter(line => !line.startsWith("WriteStream:") ||
-                line === "WriteStream: constructor(error: boolean)" || line === "WriteStream: write(text: string): void")
-                .map(line => line === "class WriteStream implements WritableSink, StreamCompletion" ? "class WriteStream" : line));
-        }
-    }
-}
 const files = readdirSync(join(provider, "src"), { recursive: true }).filter(file => file.endsWith(".ts"));
 const names = files.map(file => file.replaceAll("\\", "/"));
 const { internal } = installed;
 assert.deepEqual(names.map(file => file.slice(0, -3)).filter(file => !isBuiltin("node:" + file)).sort(), internal.toSorted(), "Files in src that are no module of Node, and internal in tsonic.json");
-const exported = new Map(names.filter(file => !internal.includes(file.slice(0, -3))).map(file => [file.slice(0, -3), publicRows(file.slice(0, -3)).map(row => row.text)]));
+const exported = new Map(names.filter(file => !internal.includes(file.slice(0, -3))).map(file => [file.slice(0, -3), publicRows(provider, file.slice(0, -3)).map(row => row.text)]));
 
-assert.deepEqual([...listed.keys()].sort(), [...exported.keys()].sort(), "The modules of docs/scope.md and src");
-const differences = [...exported].flatMap(([module, own]) => {
-    const wanted = listed.get(module);
-    assert.deepEqual(fieldOrder(own), fieldOrder(wanted), module + " public field order");
-    assert.equal(new Set(own).size, own.length, module + " duplicate public signature");
-    assert.equal(new Set(wanted).size, wanted.length, module + " duplicate documented signature");
-    return [...own.filter(item => !wanted.includes(item)).map(item => `node:${module}: only in src: ${item}`), ...wanted.filter(item => !own.includes(item)).map(item => `node:${module}: only in docs/scope.md: ${item}`)];
-});
-for (const line of differences) console.error(line);
-console.log(`${[...exported.values()].flat().length} exports and members, ${differences.length} differences`);
-process.exitCode = differences.length === 0 ? 0 : 1;
+// While implementing another target require its exact omissions. A class can still
+// lack its interfaces. Record the full missing heading in that case too.
+const absent = [];
+for (const name of [...listed.keys()].sort()) {
+    const own = exported.get(name) ?? [], wanted = listed.get(name);
+    assert.deepEqual(fieldOrder(own), fieldOrder(wanted.filter(row => own.includes(row))), name + " public field order");
+    assert.equal(new Set(own).size, own.length, name + " duplicate public signature");
+    assert.equal(new Set(wanted).size, wanted.length, name + " duplicate documented signature");
+    for (const row of own) {
+        const incomplete = provider !== root && row.startsWith("class ") && !row.includes(" implements ") &&
+            wanted.some(full => full.startsWith(row + " implements ") && !own.includes(full));
+        assert(wanted.includes(row) || incomplete, "node:" + name + " only in src: " + row);
+    }
+    const missing = wanted.filter(row => !own.includes(row)).sort();
+    if (missing.length) absent.push([name, missing]);
+}
+for (const name of exported.keys()) assert(listed.has(name), "Unexpected module node:" + name);
+const expected = provider === root ? [] : JSON.parse(readFileSync(join(provider, "test/contract/missing.json"), "utf8"));
+assert.deepEqual(absent, expected, "Missing signatures differ from test/contract/missing.json");
+const missingCount = absent.flatMap(row => row[1]).length;
+console.log(`${[...listed.values()].flat().length - missingCount} exports and members, ${missingCount} missing, 0 differences`);
 
 // Multiple names for one declaration share its test and its outstanding entry.
 export function checkUses(rows) {
     const declarations = new Map();
-    for (const path of exported.keys()) {
-        for (const row of publicRows(path)) if (row.id !== null) declarations.set(row.id, row);
+    for (const path of listed.keys()) {
+        for (const row of publicRows(root, path)) if (row.id !== null) declarations.set(row.id, row);
     }
     const used = new Set(rows.filter(row => row.instance === installed.name).map(row => key(row.module, row.start, row.slot)));
     const outstanding = new Map();
@@ -173,6 +168,6 @@ export function checkUses(rows) {
     }
     const missing = [...outstanding.keys()].sort().map(file => [file, outstanding.get(file).sort()]);
     console.log(`${covered} of ${declarations.size} public declarations used, ${declarations.size - covered} outstanding`);
-    const listed = JSON.parse(readFileSync(join(root, "test/contract/uncovered.json"), "utf8"));
-    assert.deepEqual(missing, listed, "Uncovered declarations differ from test/contract/uncovered.json");
+    const uncovered = JSON.parse(readFileSync(join(provider, "test/contract/uncovered.json"), "utf8"));
+    assert.deepEqual(missing, uncovered, "Uncovered declarations differ from test/contract/uncovered.json");
 }

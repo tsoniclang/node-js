@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), cases = join(root, "contract/cases"), parts = process.argv.slice(2);
 const { name: library } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-const command = process.env.TSONIC_JS === undefined ? ["tsonic-js"] : [process.execPath, resolve(process.env.TSONIC_JS)];
+const compiler = process.env.TSONIC_JS === undefined ? ["tsonic-js"] : [process.execPath, resolve(process.env.TSONIC_JS)];
 const inventory = readdirSync(cases, { recursive: true }).filter(name => name.endsWith(".ts")).sort();
 
 const generatedPaths = ["path/many.ts", "path/windows.ts"];
@@ -22,7 +22,7 @@ const names = inventory.filter(name => !parts.length || parts.some(part => name.
 const driver = process.env.TSONIC_DRIVER;
 if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) throw new Error("Specify TSONIC_DRIVER and TSONIC_PROVIDER together");
 const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
-const clients = !driver && !parts.length ? [] : null;
+const clients = !parts.length ? [] : null;
 const pending = new Map();
 if (driver) {
     const list = JSON.parse(readFileSync(join(provider, "test/pending.json"), "utf8"));
@@ -70,26 +70,28 @@ async function runJavaScript(folder) {
     symlinkSync(root, join(folder, "node_modules", library), "dir");
     writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
-    const built = await run([...command, "build"], folder);
+    const built = await run([...compiler, "build"], folder);
     if (!built.ok) return { ...built, code: "build" };
-    const result = await run([process.execPath, "out/js/start.mjs"], folder);
-    if (result.code === 4 && folder.endsWith("/process-status-exit-ts") && process.platform === "linux") {
-        const child = await run(["sh", "-c", 'ulimit -c 0 && exec "$@"', "abort",
-            process.execPath, "out/js/start.mjs", "abort"], folder);
-        if (child.signal !== "SIGABRT") {
-            return { ...child, ok: false, errors: "expected SIGABRT, received " + child.signal + child.errors };
-        }
+    const command = [process.execPath, "out/js/start.mjs"];
+    const result = await run(command, folder);
+    return { ...result, ok: typeof result.code === "number", command };
+}
+
+async function repeat(name, folder, command) {
+    if (process.platform !== "linux") return null;
+    if (name === "process/status-exit.ts") {
+        const child = await run(["sh", "-c", 'ulimit -c 0 && exec "$@"', "abort", ...command, "abort"], folder);
+        if (child.signal !== "SIGABRT") return "expected SIGABRT, received " + child.signal + child.errors;
     }
-    if (result.ok && folder.endsWith("/tty-standard-ts") && process.platform === "linux") {
-        // Use the same client and a fixed window size with and without a terminal.
-        const tty = await run(["script", "-qefc",
-            'stty cols 80 rows 24 -onlcr && exec node out/js/start.mjs', "/dev/null"], folder);
+    if (name === "tty/standard.ts") {
+        const program = command.map(word => "'" + word.replaceAll("'", "'\\''") + "'").join(" ");
+        const tty = await run(["script", "-qefc", "stty cols 80 rows 24 -onlcr && exec " + program, "/dev/null"], folder);
         const cursor = "\x1b[1G\x1b[1;1H\x1b[1C\x1b[2K\x1b[0J";
         if (!tty.ok || tty.output !== cursor.repeat(2) + "\x1b[1;1H\x1b[0Jterminal checks passed\n") {
-            return { ...tty, ok: false, errors: "terminal output " + JSON.stringify(tty.output) + tty.errors };
+            return "terminal output " + JSON.stringify(tty.output) + tty.errors;
         }
     }
-    return { ...result, ok: typeof result.code === "number" };
+    return null;
 }
 
 // The first line that is different.
@@ -119,14 +121,15 @@ async function check(name, folder, endpoint) {
             "-keyout", "loopback.key", "-out", "loopback.crt"], folder);
         if (!identity.ok) return "Cannot create local TLS test identity. " + identity.errors;
     }
-    clients?.push(readFileSync(join(folder, "src/main.ts"), "utf8"));
-    const { ok, code, output, errors } = await runClient(folder, provider);
+    const { ok, code, output, errors, command } = await runClient(folder, provider);
     if (!ok) {
         if (pending.has(name) && code === "build" && unresolved(name, errors + output)) return undefined;
         return output + errors + "exit " + code;
     }
     const wanted = generated?.expected ?? readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
     if (code !== (generated?.code ?? 0)) return output + errors + "exit " + code;
+    const extra = await repeat(name, folder, command);
+    if (extra !== null) return extra;
     if (generated?.error && !errors.includes(generated.error)) return "expected " + generated.error + ", received " + errors;
     if (name === "process/handles.ts" && errors !== "independent diagnostic\n") {
         return "Expected diagnostic after ending a stderr wrapper, received " + JSON.stringify(errors);
@@ -156,10 +159,12 @@ async function worker() {
     while (next < names.length) {
         const name = names[next++];
         try {
-            const reason = await check(name, join(work, name.replace(/[/.]/g, "-")));
+            const folder = join(work, name.replace(/[/.]/g, "-"));
+            const reason = await check(name, folder);
             if (reason === undefined) waiting.push(`PENDING ${name} needs ${pending.get(name).module}`);
             else if (reason !== null) failed.push(`FAIL ${name}\n${reason}`);
             else if (pending.has(name)) failed.push(`FAIL ${name} passes but is listed as pending`);
+            else clients?.push(readFileSync(join(folder, "src/main.ts"), "utf8"));
         } catch (error) {
             failed.push(`FAIL ${name}\n${error.message}`);
         }
