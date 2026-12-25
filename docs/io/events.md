@@ -47,9 +47,12 @@ strong reference to its listener and returns the removable subscription.
 Removal must not create a strong ownership cycle. No lock may be held
 when calling user code. Snapshot the listeners before dispatch. Remove a
 one-shot listener before invoking it so a nested emit cannot call it twice.
-Changes to registrations affect the next emission. This applies to
-explicit subscription removal and to Node emitters whose registrations
-use the native transport adapter. The host emitter owns that snapshot. Dispatch is synchronous
+Changes to registrations affect the next emission of this portable
+emitter. A subscription to a native source has a stricter lifetime.
+Closing it removes the callback immediately. An invocation in progress
+finishes, and no further call starts, even in the same dispatch. The
+source can therefore release an idle callback at close without retaining
+a native resource for a pending notification. Dispatch is synchronous
 in list order. A prepend puts its listener first. A thrown error stops it and propagates. With no
 error listener, `emitError` throws its input. Return false for an ordinary
 event with no listeners.

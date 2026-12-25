@@ -233,7 +233,7 @@ at arrival, trailers stay live.
 - `onUpgrade` and `onConnect` receive a `Duplex` (a `node:stream` wrapper for the connection) and the head bytes. The handler owns the duplex after the call and must close it; the server does not close it on the handler's behalf. A handler failure reports to the server's `onError` and closes the duplex.
 - `onClientError` receives the error and a `Duplex`; the listener decides whether to close it. `setTimeout` on a request, response or message arms an idle timer; the corresponding `onTimeout` fires once and does not close the object; `0` clears it.
 - `Headers` copies values at the call. Header names are case-insensitive; `names()` returns lower-case names in insertion order. HTTP/2 pseudo-header names beginning with `:` may be stored in `Headers`; `node:http` rejects them on outgoing HTTP/1 messages with `ERR_INVALID_HTTP_TOKEN`. `RequestOptions.headers` is read synchronously during `request` and never retained.
-- `EventSubscription.close()` stops future calls and sets `isClosed()` to true; a call already in progress finishes. Closing during dispatch does not cancel an already scheduled call. Async handler parameters are owned handles or owned byte arrays so no value is borrowed across an `await`.
+- `EventSubscription.close()` stops future calls and sets `isClosed()` to true; a call already in progress finishes. Closing during dispatch prevents any call that has yet to start, including calls due later in that dispatch. Async handler parameters are owned handles or owned byte arrays so no value is borrowed across an `await`.
 
 ## errors
 
