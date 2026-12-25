@@ -183,6 +183,9 @@ subpaths. These algorithms are written in Tsonic. `src/events/wake.ts`
 supplies a wait without transporting data. `src/stream/platform.ts` adapts
 host endpoints to the interfaces. It re-exports the two private
 handle types so the factories and their callers stay portable.
+Copy the port explicitly when a reader, writer or pending read
+shares it. A provider may use a task owned by that port to keep a
+regular file result for a later reader after cancellation.
 `src/stream/native.ts` declares the handles and individual platform
 operations. `src/stream/native.mjs` and `src/stream/native.rules.json`
 supply the JavaScript implementations and call contracts.
