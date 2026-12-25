@@ -21,12 +21,29 @@ requirements. A target can omit an operation only as specified by F5.
 | Owner | Modules and detailed interfaces |
 | --- | --- |
 | Host | [path, path/posix, path/win32](host/path.md), [os](host/os.md), [process](host/process.md), [child_process](host/child_process.md), [worker_threads](host/worker_threads.md) |
-| Host | [crypto](host/crypto.md), [url](host/url.md), [querystring](host/querystring.md), [assert, assert/strict](host/assert.md), [util](host/util.md), [util/types](host/util-types.md), [perf_hooks](host/perf_hooks.md), [console](host/console.md) |
-| Input and output | [fs, fs/promises](io/fs.md), [buffer](io/buffer.md), [string_decoder](io/string_decoder.md), [events](io/events.md), [stream and stream/consumers, stream/promises, stream/web](io/stream.md) |
+| Host | [crypto](host/crypto.md), [url](host/url.md), [querystring](host/querystring.md), [assert, assert/strict](host/assert.md), [util](host/util.md), [perf_hooks](host/perf_hooks.md), [console](host/console.md) |
+| Input and output | [fs, fs/promises](io/fs.md), [buffer](io/buffer.md), [string_decoder](io/string_decoder.md), [events](io/events.md), [stream, stream/consumers, stream/promises](io/stream.md) |
 | Input and output | [readline, readline/promises](io/readline.md), [timers, timers/promises](io/timers.md), [tty](io/tty.md), [zlib](io/zlib.md) |
 | Network | [net](net/net.md), [tls](net/tls.md), [http](net/http.md), [https](net/https.md), [http2](net/http2.md), [dns, dns/promises](net/dns.md), [dgram](net/dgram.md) |
 
-[Modules outside the portable library](scope.md#boundary-of-the-portable-library) are listed with their reasons.
+## Excluded Node modules
+
+These decisions apply to the portable library on every target. A missing implementation of a covered operation remains work for that target.
+
+| Node 26.13.1 module | Reason |
+| --- | --- |
+| `sqlite` | The project has no current requirement for the SQLite binding. |
+| `test`, `test/reporters` | Compiled programs do not need the Node test runner or its reporters. |
+| `vm`, `repl`, `module` | These modules load or execute JavaScript source at run time. |
+| `v8`, `inspector`, `inspector/promises`, `trace_events` | These tools inspect or trace the JavaScript engine. |
+| `cluster` | Programs can use `child_process`, `worker_threads` and `net` for processes, workers and sockets. |
+| `async_hooks`, `diagnostics_channel` | Their resource and message values can have arbitrary JavaScript types. |
+| `wasi`, `ffi`, `sea` | WebAssembly hosting, foreign calls and single-executable packaging each require a separate design. |
+| `constants`, `domain`, `punycode`, `sys` | These are legacy names and APIs. |
+| [`util/types`](host/util-types.md) | JavaScript object identity predicates have no use with Tsonic's typed values. |
+| [`stream/web`](io/stream.md#nodestreamweb) | The web streams API belongs to the `js:` library. |
+
+Names beginning with an underscore are private to Node.
 
 ## Evidence
 
