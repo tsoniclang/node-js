@@ -339,8 +339,18 @@ ranges, late header mutation, response waiter cancellation, late and
 removed handlers, early hints, duplicate listen, invalid request and
 server options and failure before and after a task is created.
 
+The installed request-errors client checks the Node 26.13.1 codes for
+inconsistent header and request timeouts, a malformed URL, an HTTPS URL
+and a path containing a space. The native HTTP check verifies header
+arrays, invalid early hints, repeated abort and late stream completion.
+Node aborts a live client request by scheduling the event and destroying
+the stream. The abort operation has no input to validate and does not
+call the abort listener on this stack. Errors raised by user error
+listeners stop at the handler boundary.
+
 ### Files of http
 
+- `contract/cases/http/request-errors.out`, `contract/cases/http/request-errors.ts`
 - `contract/cases/http/fields.out`, `contract/cases/http/fields.ts`
 - `contract/cases/http/delivery.out`, `contract/cases/http/delivery.ts`
 - `contract/cases/http/request-options.out`, `contract/cases/http/request-options.ts`

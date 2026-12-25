@@ -250,6 +250,12 @@ Test refusal on a released loopback port, queued accepts without handlers,
 TCP and local listener errors, and delivery of a synchronous callback
 failure to the error handler.
 
+An accepted socket with no connection listener is destroyed. Exercise
+this on a loopback server. Test a bad local address on both connection
+forms and verify the error at await. In IPv6 formatting every low
+four-bit digit must produce an ASCII character. An invalid result is an
+internal error because omitting the digit would change the address.
+
 ### Files of net
 
 - `contract/cases/net/connection-errors.out`, `contract/cases/net/connection-errors.ts`

@@ -248,8 +248,22 @@ using only local fixtures. A ticket key buffer is checked for length
 before Node receives a copy. The native TLS callback disposes an
 unclaimed socket once.
 
+The subjects client checks the common name as plain text and with a
+`CN=` prefix, a malformed encoded subject, and alternative names that
+override a matching common name. Invalid alternative name syntax gives
+`ERR_TLS_CERT_ALTNAME_FORMAT`. The context-errors client checks the
+platform rejection of malformed PEM, invalid protocol names and
+malformed PFX records in both byte and text form. Also check invalid
+replacement options and that a connection with a malformed context
+fails at await. A connection without a listener is destroyed.
+The two ticket operations have no failure after the public length
+check. The context belongs to the server and Node accepts a buffer of
+exactly 48 bytes. Keep the copy at each ownership boundary.
+
 ### Files of tls
 
+- `contract/cases/tls/subjects.out`, `contract/cases/tls/subjects.ts`
+- `contract/cases/tls/context-errors.out`, `contract/cases/tls/context-errors.ts`
 - `contract/cases/tls/listener.out`, `contract/cases/tls/listener.ts`
 - `contract/cases/tls/negotiation.out`, `contract/cases/tls/negotiation.ts`
 - `contract/cases/tls/failures.out`, `contract/cases/tls/failures.ts`

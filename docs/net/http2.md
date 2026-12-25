@@ -297,6 +297,20 @@ immediately. Test pseudo-header constraints on requests, responses and
 trailers, connection failure, dropping a pending connection, a second
 close, and both forms of handler failure.
 
+A Node HTTP/2 session signals failure with an error event. It has no
+`errored` property. A close without a preceding error before settings
+arrive gives premature close. A plain server only receives validated
+settings and an optional unsigned peer count. Its creation cannot fail
+on these options. Secure creation checks malformed credentials at the
+call. Timeout registration accepts an unsigned millisecond count and
+has no validation error for this type.
+
+Use a local session pair to check the missing stream id before ready,
+settings after teardown, GOAWAY data, repeated replies, late additional
+headers, a ping after a close, and stream disposal without a listener.
+The installed cases check a wrong authority, malformed credentials and
+pseudo-headers in trailers.
+
 ### Files of http2
 
 - `contract/cases/http2/lifecycle.out`, `contract/cases/http2/lifecycle.ts`

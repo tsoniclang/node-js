@@ -226,6 +226,9 @@ and body on loopback. The client trusts only the local test certificate.
 Check credentials and synchronous callback failure separately from a
 failed handler task.
 
+The installed handshake client checks that malformed credentials fail
+before listen or request I/O with the platform error code.
+
 ### Files of https
 
 - `contract/cases/https/configured.out`, `contract/cases/https/configured.ts`
