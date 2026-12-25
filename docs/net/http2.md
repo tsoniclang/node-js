@@ -292,7 +292,6 @@ both sides of the frame size and initial window limits.
 ### Files of http2
 
 - `contract/cases/http2/lifecycle.out`, `contract/cases/http2/lifecycle.ts`
-
 - `contract/cases/http2/cancel.out`, `contract/cases/http2/cancel.ts`
 - `contract/cases/http2/clear.out`, `contract/cases/http2/clear.ts`
 - `contract/cases/http2/failure.out`, `contract/cases/http2/failure.ts`

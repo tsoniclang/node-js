@@ -325,7 +325,6 @@ protocol, path, timeout values, server options and pool limits.
 ### Files of http
 
 - `contract/cases/http/request-options.out`, `contract/cases/http/request-options.ts`
-
 - `contract/cases/http/callbacks.out`, `contract/cases/http/callbacks.ts`
 - `contract/cases/http/client.out`, `contract/cases/http/client.ts`
 - `contract/cases/http/failure.out`, `contract/cases/http/failure.ts`

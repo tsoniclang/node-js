@@ -243,7 +243,6 @@ sockets, pending writes, finish and listener cleanup.
 
 - `contract/cases/net/lifecycle.out`, `contract/cases/net/lifecycle.ts`
 - `contract/cases/net/tcp-options.out`, `contract/cases/net/tcp-options.ts`
-
 - `contract/cases/net/prefixes.out`, `contract/cases/net/prefixes.ts`
 - `contract/cases/net/callbacks.out`, `contract/cases/net/callbacks.ts`
 - `contract/cases/net/addresses.out`, `contract/cases/net/addresses.ts`
