@@ -9,6 +9,10 @@ Product tree:
     docs/host/perf_hooks.md
     contract/cases/perf_hooks/     timeline, observer and histogram clients
 
+The measure adapter borrows the caller’s `MeasureOptions` for one call.
+It creates a fresh platform options object from the selected endpoints
+and detail. No reference to the input object survives that call.
+
 The entries module defines private records for the described Performance and IntervalHistogram handles. Their platform objects cannot appear in public inputs. Use direct calls for their operations except where the reader cannot express an option record, a dynamic entry type, a previous utilization value or the detail of an entry. Node owns observer state, filtering of the timeline, timing and histogram collection. Only the callback list needs to filter a stored snapshot.
 
 ```ts
