@@ -26,6 +26,7 @@
         "fs/streams",
         "fs/watch",
         "fs/watch-handles",
+        "fs/watcher",
         "http/client",
         "http/handles",
         "http/headers",

@@ -329,4 +329,4 @@ async function openTask(
     return new FileHandle(move(handle));
 }
 
-export { watchAsync as watch } from "./watch";
+export { watchAsync as watch } from "./watcher";

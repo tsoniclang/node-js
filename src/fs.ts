@@ -67,7 +67,7 @@ export {
 } from "./fs/options";
 export { Dirent, StatFs, Stats, WatchEvent } from "./fs/stats";
 export { createReadStream, createWriteStream } from "./fs/streams";
-export { FSWatcher, watch } from "./fs/watch";
+export { FSWatcher, watch } from "./fs/watcher";
 
 declare function statNative(path: string, follow: boolean, throwIfNoEntry: boolean): StatRecord | null;
 declare function readdirNamesNative(path: string, recursive: boolean): string[];
