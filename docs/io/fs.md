@@ -179,6 +179,11 @@ up to the requested count and a write reports the actual count. EOF is zero
 bytes. A synchronous read fills only the given view. A pending asynchronous
 read owns its result storage. Never retain a mutable loan across a wait.
 
+`src/fs/options.ts` validates the two symlink choices and supplies
+defaults once for both synchronous and task copies. Pass the resulting
+six named fields as a `CopySettings` record to the native call. Neither
+form mutates the caller's options.
+
 Copy honors the recursion, overwrite, symlink and timestamp options on the
 host. Both overloads of each copy operation use the same native call and
 the existing `coded` conversion. Node's `ERR_FS_CP_EEXIST` and
