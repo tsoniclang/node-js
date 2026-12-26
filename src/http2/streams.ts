@@ -149,21 +149,20 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
 
     constructor(handle: owned<StreamPlatform>) {
         this.handle = move(handle);
-        const native = this.handle;
-        this.core = new Http2StreamCore(native);
+        this.core = new Http2StreamCore(this.handle);
         this.response = new Shared<Mutex<StreamResponseState>>(
             new Mutex<StreamResponseState>(new StreamResponseState())
         );
         const arrived = copy(this.response);
-        subscribeStreamResponse(native, move((nativeHeaders: owned<HeaderSnapshot>): void => {
+        subscribeStreamResponse(this.handle, move((nativeHeaders: owned<HeaderSnapshot>): void => {
             deliverResponse(copy(arrived), move(nativeHeaders));
         }));
         const failed = copy(this.response);
-        subscribeStreamError(native, move((error: Error): void => {
+        subscribeStreamError(this.handle, move((error: Error): void => {
             failResponseHeaders(copy(failed), copy(error.message));
         }));
         const closed = copy(this.response);
-        subscribeStreamClose(native, move((): void => {
+        subscribeStreamClose(this.handle, move((): void => {
             failResponseHeaders(copy(closed), "ERR_STREAM_PREMATURE_CLOSE: Premature close");
         }));
     }
