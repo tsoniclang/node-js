@@ -18,7 +18,7 @@ process.env.TSONIC_TEST_NODE = process.execPath;
 const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
 const cases = platform ? join(provider, "test/platform") : join(root, "contract/cases");
 const { name: library } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-const compiler = process.env.TSONIC_JS === undefined ? ["tsonic-js"] : [process.execPath, resolve(process.env.TSONIC_JS)];
+const compiler = process.env.TSONIC_JS === undefined ? ["tsonic", "build", "js"] : [process.execPath, resolve(process.env.TSONIC_JS), "build"];
 const inventory = readdirSync(cases, { recursive: true }).filter(name => name.endsWith(".ts")).sort();
 
 const generatedPaths = ["path/many.ts", "path/windows.ts"];
@@ -45,7 +45,7 @@ async function runJavaScript(folder) {
     symlinkSync(root, join(folder, "node_modules", library), "dir");
     writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
-    const built = await run([...compiler, "build"], folder);
+    const built = await run(compiler, folder);
     if (!built.ok) return { ...built, code: "build" };
     const command = [process.execPath, "out/js/start.mjs"];
     const result = await run(command, folder);
