@@ -1,5 +1,5 @@
 import type { ReadableSource, WritableSink } from "../stream/contracts";
-import { Editor } from "./platform";
+import { createEditor, EditorOptions } from "./platform";
 import { Reader, Writer } from "./engine";
 import { InterfaceHandle } from "./core";
 
@@ -32,7 +32,8 @@ export function createReadlineHandle(options: owned<ReadLineOptions>): Interface
     if (tabSize !== null && tabSize === 0) {
         throw new Error("ERR_OUT_OF_RANGE: options.tabSize must be at least 1");
     }
-    const editor = new Editor(prompt, terminal, historySize, removeHistoryDuplicates, crlfDelay, tabSize);
+    const settings: EditorOptions = { prompt, terminal, historySize, removeHistoryDuplicates, crlfDelay, tabSize };
+    const editor = createEditor(settings);
     let sink: Shared<Writer> | null = null;
     if (output !== null) sink = new Shared<Writer>(new Writer(move(output)));
     return new InterfaceHandle(new Reader(move(input), move(sink), editor));

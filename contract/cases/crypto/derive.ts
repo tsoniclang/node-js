@@ -50,7 +50,10 @@ export async function main(): Task<void> {
         throw new Error("hkdf parity");
     }
     stdout().write("hkdf passed\n");
+    await invalidDigests();
+}
 
+async function invalidDigests(): Task<void> {
     try {
         const p = Buffer.from("p");
         const s = Buffer.from("s");

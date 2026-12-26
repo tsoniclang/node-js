@@ -1,23 +1,18 @@
-import { ReadLineOptions, createInterface, Interface } from "node:readline";
+import { ReadLineOptions, createInterface } from "node:readline";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";
 
-function abandon(reader: Interface): void {
-    const unused = reader.lines();
+export async function main(): Task<void> {
+    const input = new PassThrough();
+    const feed = copy(input);
+    const reader = createInterface(new ReadLineOptions(move(input)));
+    const first = reader.lines();
     try {
         const overlap = reader.lines();
         throw new Error("second sequence accepted");
     } catch (error) {
         if (!error.message.startsWith("ERR_INVALID_STATE:")) throw move(error);
     }
-}
-
-export async function main(): Task<void> {
-    const input = new PassThrough();
-    const feed = copy(input);
-    const reader = createInterface(new ReadLineOptions(move(input)));
-    abandon(reader);
-    const first = reader.lines();
     reader.pause();
     await feed.write("first\n");
     reader.resume();

@@ -16,7 +16,8 @@ export class Editor {
     #lines = [];
     #editor;
 
-    constructor(prompt, terminal, historySize, removeHistoryDuplicates, crlfDelay, tabSize) {
+    constructor(options) {
+        const { prompt, terminal, historySize, removeHistoryDuplicates, crlfDelay, tabSize } = options;
         this.#editor = createInterface({
             input: this.#input,
             output: this.#output,

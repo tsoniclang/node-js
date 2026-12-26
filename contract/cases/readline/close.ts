@@ -12,28 +12,7 @@ function expectBytes(data: uint8[] | null, text: string): void {
     }
 }
 
-export async function main(): Task<void> {
-    const input = new PassThrough();
-    const writer = copy(input);
-    const output = new PassThrough();
-    const iface = createReadline(move(input), move(output));
-    let lines = iface.lines();
-    iface.question("late", (answer: string): void => { throw new Error("answer after close"); });
-    iface.close();
-    if (!iface.isClosed()) throw new Error("closed state");
-    let cancelled = false;
-    try {
-        for await (const line of move(lines)) {
-            throw new Error("unexpected line " + line);
-        }
-        throw new Error("missing close error");
-    } catch (error) {
-        if (!error.message.startsWith("ERR_USE_AFTER_CLOSE:")) throw move(error);
-        cancelled = true;
-    }
-    if (!cancelled) throw new Error("lines cancellation");
-    writer.close();
-    iface.close();
+async function finishClosedChecks(): Task<void> {
     const eofInput = new PassThrough();
     const finishInput = copy(eofInput);
     const eofOutput = new PassThrough();
@@ -92,4 +71,29 @@ export async function main(): Task<void> {
     queries2.close();
     promised.close();
     stdout().write("question cancelled\n");
+}
+
+export async function main(): Task<void> {
+    const input = new PassThrough();
+    const writer = copy(input);
+    const output = new PassThrough();
+    const iface = createReadline(move(input), move(output));
+    let lines = iface.lines();
+    iface.question("late", (answer: string): void => { throw new Error("answer after close"); });
+    iface.close();
+    if (!iface.isClosed()) throw new Error("closed state");
+    let cancelled = false;
+    try {
+        for await (const line of move(lines)) {
+            throw new Error("unexpected line " + line);
+        }
+        throw new Error("missing close error");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_USE_AFTER_CLOSE:")) throw move(error);
+        cancelled = true;
+    }
+    if (!cancelled) throw new Error("lines cancellation");
+    writer.close();
+    iface.close();
+    await finishClosedChecks();
 }

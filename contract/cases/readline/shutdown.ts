@@ -9,6 +9,50 @@ function expectOptions(options: ReadLineOptions): void {
     if ((options.removeHistoryDuplicates ?? false) !== true) throw new Error("removeHistoryDuplicates");
 }
 
+function shutdownCallback(streamFirst: boolean): void {
+    const input2 = new PassThrough();
+    const feeder2 = copy(input2);
+    const output2 = new PassThrough();
+    const queries2 = copy(output2);
+    const callbackIface = createReadline(move(input2), move(output2));
+    callbackIface.setPrompt("cb> ");
+    if (callbackIface.getPrompt() !== "cb> ") throw new Error("callback prompt");
+    callbackIface.prompt();
+    callbackIface.prompt(true);
+    callbackIface.write("typed");
+    if (callbackIface.isClosed()) throw new Error("callback live");
+    callbackIface.pause();
+    callbackIface.resume();
+    if (callbackIface.isClosed()) throw new Error("callback resumed");
+    if (streamFirst) queries2.close();
+    callbackIface.close();
+    if (!callbackIface.isClosed()) throw new Error("callback close");
+    feeder2.close();
+    if (!streamFirst) queries2.close();
+}
+
+function shutdownPromise(streamFirst: boolean): void {
+    const input3 = new PassThrough();
+    const feeder3 = copy(input3);
+    const output3 = new PassThrough();
+    const queries3 = copy(output3);
+    const promiseIface = createPromised(move(input3), move(output3));
+    promiseIface.setPrompt("pr> ");
+    if (promiseIface.getPrompt() !== "pr> ") throw new Error("promise prompt");
+    promiseIface.prompt();
+    promiseIface.prompt(true);
+    promiseIface.write("sent");
+    if (promiseIface.isClosed()) throw new Error("promise live");
+    promiseIface.pause();
+    promiseIface.resume();
+    if (promiseIface.isClosed()) throw new Error("promise resumed");
+    if (streamFirst) queries3.close();
+    promiseIface.close();
+    if (!promiseIface.isClosed()) throw new Error("promise close");
+    feeder3.close();
+    if (!streamFirst) queries3.close();
+}
+
 async function shutdown(streamFirst: boolean): Task<void> {
     const input1 = new PassThrough();
     const feeder1 = copy(input1);
@@ -37,46 +81,8 @@ async function shutdown(streamFirst: boolean): Task<void> {
     feeder1.close();
     queries1.close();
 
-    const input2 = new PassThrough();
-    const feeder2 = copy(input2);
-    const output2 = new PassThrough();
-    const queries2 = copy(output2);
-    const callbackIface = createReadline(move(input2), move(output2));
-    callbackIface.setPrompt("cb> ");
-    if (callbackIface.getPrompt() !== "cb> ") throw new Error("callback prompt");
-    callbackIface.prompt();
-    callbackIface.prompt(true);
-    callbackIface.write("typed");
-    if (callbackIface.isClosed()) throw new Error("callback live");
-    callbackIface.pause();
-    callbackIface.resume();
-    if (callbackIface.isClosed()) throw new Error("callback resumed");
-    if (streamFirst) queries2.close();
-    callbackIface.close();
-    if (!callbackIface.isClosed()) throw new Error("callback close");
-    feeder2.close();
-    if (!streamFirst) queries2.close();
-
-    const input3 = new PassThrough();
-    const feeder3 = copy(input3);
-    const output3 = new PassThrough();
-    const queries3 = copy(output3);
-    const promiseIface = createPromised(move(input3), move(output3));
-    promiseIface.setPrompt("pr> ");
-    if (promiseIface.getPrompt() !== "pr> ") throw new Error("promise prompt");
-    promiseIface.prompt();
-    promiseIface.prompt(true);
-    promiseIface.write("sent");
-    if (promiseIface.isClosed()) throw new Error("promise live");
-    promiseIface.pause();
-    promiseIface.resume();
-    if (promiseIface.isClosed()) throw new Error("promise resumed");
-    if (streamFirst) queries3.close();
-    promiseIface.close();
-    if (!promiseIface.isClosed()) throw new Error("promise close");
-    feeder3.close();
-    if (!streamFirst) queries3.close();
-
+    shutdownCallback(streamFirst);
+    shutdownPromise(streamFirst);
 }
 
 export async function main(): Task<void> {

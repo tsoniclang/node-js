@@ -3,7 +3,6 @@ import { getCiphers as hostGetCiphers } from "crypto";
 import { getHashes as hostGetHashes } from "crypto";
 import { randomInt as hostRandomInt } from "crypto";
 import { hash as hostHash } from "crypto";
-import { randomBytes as hostRandomBytes } from "crypto";
 import { randomUUID as hostRandomUUID } from "crypto";
 import type {
     HashHandle,
@@ -103,9 +102,7 @@ export function nodeTimingSafeEqual(a: Slice<uint8>, b: Slice<uint8>): boolean {
     return hostTimingSafeEqual(a, b);
 }
 
-export function randomList(count: uint32): uint8[] {
-    return hostRandomBytes(float64(count));
-}
+export declare function randomList(count: uint32): uint8[];
 
 export function nodeRandomInt(min: uint32, max: uint32): uint32 {
     return uint32(hostRandomInt(float64(min), float64(max)));

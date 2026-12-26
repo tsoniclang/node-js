@@ -1,7 +1,7 @@
 {
     "Editor": {"category": "handle", "identity": true},
-    "Editor.constructor": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}]},
-    "Editor.read": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes":"no"}]},
+    "Editor.constructor": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}]},
+    "Editor.read": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "Editor.write": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "Editor.output": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
     "Editor.closed": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},

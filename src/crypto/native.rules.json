@@ -1,4 +1,5 @@
 {
+    "randomList": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "createHashNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "hashUpdateNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] },
     "hashUpdateTextNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}] },

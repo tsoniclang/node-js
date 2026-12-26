@@ -68,7 +68,7 @@ export async function pump(reader: owned<Shared<Reader>>): Task<void> {
         while (!reader.value.ended.value.load() && reader.value.events.listenerCount("line") > 0) {
             const chunk = await reader.value.read();
             if (reader.value.ended.value.load()) return;
-            const lines = reader.value.editor.read(chunk);
+            const lines = reader.value.editor.read(move(chunk));
             reader.value.deliver(lines);
         }
     } catch (error) {

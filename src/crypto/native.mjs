@@ -19,6 +19,7 @@ import {
     hkdfSync as nodeHkdfSync,
     sign as nodeSignData,
     verify as nodeVerifyData,
+    randomBytes as nodeRandomBytes,
     randomFillSync as nodeRandomFillSync,
     randomFill as nodeRandomFill,
 } from "crypto";
@@ -303,6 +304,11 @@ export function hkdfSyncNative(digest, key, salt, info, length) {
 
 export function hkdfNative(digest, key, salt, info, length) {
     return completeBytes(done => nodeHkdf(digest, key, salt, info, length, done));
+}
+
+export function randomList(count) {
+    try { return bytesOf(nodeRandomBytes(count)); }
+    catch (error) { fail(error); }
 }
 
 export function randomFillSyncNative(buffer) {
