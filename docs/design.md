@@ -67,7 +67,7 @@ The test column names installed clients, grouped by module.
 | services | console | Console formatting, groups and output | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
 | services | perf_hooks | Performance records, timing and observers | events | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
 | services | crypto | Hash, signature, cipher and random operations | buffer, events | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
-| services | zlib | Compression and decompression | events, stream | `src` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
+| services | zlib | Compression and decompression | events, stream | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
 | services | url | URL parsing and query parameters | events | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
 | services | querystring | Legacy query parsing and serialization | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
 | network | net | Socket addresses, TCP and local sockets | events, stream | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |

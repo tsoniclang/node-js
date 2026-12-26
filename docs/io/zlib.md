@@ -108,11 +108,16 @@ export function crc32(data: Slice<uint8>, value: uint32): uint32;
 
 **Ownership and handles.** No native zlib stream, handle id or platform type crosses the module boundary; the only returned handle is `Transform` from `node:stream`. Sync results are owned by the caller; async inputs belong to the task even if the caller stops awaiting. Streams do not share a native object with another public handle. Every error is in the returned task for async functions and thrown as `Error` for sync functions and stream creation option validation.
 
+**Shared source.** `src/zlib.ts` checks and converts public options into the
+numeric record in `src/zlib/options.ts`. Each target supplies
+`src/zlib/native.ts` with synchronous calls, tasks, transform creation
+and the checksum. The common files do not name a native stream type.
+
 **JavaScript implementation.** The task validates its options and copies an optional dictionary before
 its first wait. Stream creation does both during the synchronous call.
 Only a synchronous operation may borrow the caller's dictionary. The described
 Node routines take Node-specific option objects and return buffers or streams.
-The adapter in `src/zlib.mjs` builds those objects and exposes independent byte
+The adapter in `src/zlib/native.mjs` builds those objects and exposes independent byte
 arrays. It selects the matching synchronous, callback or stream routine after
 checking the codec name. A callback completes the promise returned by
 `compress`. The shared target converts the promise to a task. The private
@@ -121,15 +126,17 @@ stream factory wraps the result of `createStream` in a `Transform`.
 domain of Node's synchronous operation, which cannot reject either input.
 Compression and decompression use `src/events/transport.mjs` to preserve
 coded errors. Check malformed data at await and invalid stream settings.
-`src/zlib.rules.json` declares retention of the owned byte arrays during
+`src/zlib/native.rules.json` declares retention of the owned byte arrays during
 asynchronous work. All operations run on the program thread. Importing the
 module opens no files and starts no work.
 
 **Product files.**
 ```
 src/zlib.ts
-src/zlib.mjs
-src/zlib.rules.json
+src/zlib/options.ts
+src/zlib/native.ts
+src/zlib/native.mjs
+src/zlib/native.rules.json
 ```
 
 **Omissions.**
@@ -154,4 +161,5 @@ delivery, stream failures in tasks and byte ownership through completion.
 - `contract/cases/zlib/parameters.out`, `contract/cases/zlib/parameters.ts`
 - `contract/cases/zlib/pipeline.out`, `contract/cases/zlib/pipeline.ts`
 - `contract/cases/zlib/tasks.out`, `contract/cases/zlib/tasks.ts`
-- `src/zlib.mjs`, `src/zlib.rules.json`, `src/zlib.ts`
+- `src/zlib.ts`, `src/zlib/options.ts`
+- `src/zlib/native.ts`, `src/zlib/native.mjs`, `src/zlib/native.rules.json`
