@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | `node-js` | JavaScript | Node | this repository, built |
 | `node-cil` | .NET, NativeAOT | `System.IO` and the other libraries of .NET | later |
-| `node-mojo` | Mojo | native modules and the system libraries | partial |
+| `node-mojo` | Mojo | native modules and the system libraries | Linux x86-64 |
 
 The rules of the language for such libraries are in [part 16 of the design of the compiler](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md). A missing installed `node:` library is LINK07 on every target. See the [module inventory](HLD.md).
 
@@ -14,12 +14,10 @@ The rules of the language for such libraries are in [part 16 of the design of th
 
 **Form:** the modules, exports, types and rules that a program can see. It is common to all libraries, subject to F5. **Code:** what stands in the bodies. It is written for each platform.
 
-    // node-js/src/crypto.ts                                // node-cil/src/crypto.ts, later
-    import { randomUUID as nodeRandomUUID } from "crypto";   import { Guid } from "System";
-
-    export function randomUUID(): string {                  export function randomUUID(): string {
-        return nodeRandomUUID();                                return Guid.NewGuid().ToString("D");
-    }                                                       }
+For example, `node:crypto` exports `randomUUID(): string` on both JavaScript
+and Mojo. The shared `src/crypto.ts` calls `uuidText`. On JavaScript
+`src/crypto/native.ts` calls Node's `randomUUID` as `hostRandomUUID`.
+On Mojo that private file declares the operation for the native provider.
 
 Public names, signatures and the purpose of each operation are common.
 Numeric limits, numeric edge cases and text indexing follow the host.
@@ -317,7 +315,9 @@ On Linux the runner uses them to repeat the terminal and abort checks
 for each target. It passes each argument separately. Output and error output
 stay separate. A failed build has `ok: false` and `code: "build"` so it
 cannot pass a case expecting a particular exit code. Every target uses the
-same output, error, exit and cleanup checks.
+same output, error, exit and cleanup checks. On Mojo repeat the installed
+`worker_threads/final.ts` executable for a total of 200 runs. Compare
+the complete output and exit code each time.
 
 Check the generated and on-disk names together. Each client name must be
 unique. Reject unknown names in a focused run. Every selected client must
@@ -432,9 +432,15 @@ one source file for those types. Other platforms can compare that file
 byte for byte. The public module re-exports the type from its private file.
 No host import, native declaration or host-only field belongs there.
 
+A shared binding has a separate role. It specifies an opaque handle
+or a host operation and its rules. For example, `src/events/wake.ts`
+gives both providers the same `NativeSignal` declarations, wait
+ownership and native rules. Each supplies its own implementation of
+`nativeSignal`, `nativeWait` and `nativeWake`.
+
 | Source | Contents |
 | --- | --- |
-| src/events.ts, src/events/wake.ts | Event dispatch, subscriptions and wait ownership |
+| src/events.ts | Event dispatch and subscriptions |
 | src/http/headers.ts, src/http/options.ts, src/https/options.ts | Public header values and request and server settings |
 | src/fs/stats.ts | Stats, StatFs and Dirent |
 | src/fs/options.ts | File, directory, stream and watch options |
