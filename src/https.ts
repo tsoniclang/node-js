@@ -99,7 +99,7 @@ declare function requestNode(
     fields: RequestFields,
     pfx: string | uint8[] | null,
     alpnProtocols: string[] | null,
-    headers: owned<HeaderSnapshot>,
+    headers: HeaderSnapshot,
     agent: NativeAgent
 ): NodeClientRequest;
 declare function requestUrlNode(url: string, method: string | null): NodeClientRequest;
@@ -331,7 +331,7 @@ function buildRequest(options: RequestOptions, forceGet: boolean): ClientRequest
         rejectUnauthorized: options.rejectUnauthorized,
         minVersion: options.minVersion,
         maxVersion: options.maxVersion
-    }, options.pfx, options.alpnProtocols, move(headers), slot.value);
+    }, options.pfx, options.alpnProtocols, headers, slot.value);
     return new ClientRequest(new ClientRequestHandle(native));
 }
 

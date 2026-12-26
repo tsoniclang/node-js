@@ -8,6 +8,6 @@
     "getConnectionsNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "guardServer": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "onSecureConnection": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
-    "requestNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}, {"keeps": true}, {}]},
+    "requestNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}, {"escapes": "no"}, {}]},
     "requestUrlNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
 }
