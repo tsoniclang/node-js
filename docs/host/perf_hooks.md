@@ -137,6 +137,10 @@ reset and percentile limits. Import must have no side effects.
 
 ### Construction boundary
 
+The record types and checks on paired endpoints in `src/perf_hooks/records.ts`
+are shared between providers. The JavaScript boundary borrows MeasureOptions
+for one call and builds the Node options without retaining the input.
+
 The handle inputs of factory-created classes belong to the private module
 `src/perf_hooks/entries.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
