@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 const root = resolve(import.meta.dirname, "../../..");
 
 export function library(group, target) {
-    if (group === "json") return join(root, "libs/json");
+    if (["json", "memory", "pointers"].includes(group)) return join(root, "libs", group);
     return join(root, (group === "web" ? "globals-" : "node-") + target);
 }
 
@@ -61,6 +61,7 @@ def main() raises:
 `;
 
 const links = {
+    memory: [], pointers: [],
     node: ["crypto.so.3", "z.so.1", "curl.so.4"],
     web: ["icui18n.so.78"], json: ["json-c.so.5"], http: ["event_extra-2.1.so.7", "event_core-2.1.so.7"],
 };
@@ -91,6 +92,7 @@ export async function prepare(folder, group, target) {
     if (group !== "http") writeFileSync(join(folder, "src/main.ts"), client);
     copyFileSync(ts, join(folder, "src", group === "http" ? "main.ts" : "subject.ts"));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: [target] }));
+    if (group === "pointers") copyFileSync(join(dirname(ts), "../arena.ts"), join(folder, "src/arena.ts"));
     if (target === "js") javascript(folder, names);
     else {
         handwritten(folder, group);

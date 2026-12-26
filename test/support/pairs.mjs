@@ -12,6 +12,8 @@ const groups = {
     node: ["whole", "stream", "walk", "buffer", "url", "path", "hash", "hmac", "gzip", "events"],
     http: ["small", "large"],
     web: ["encode", "decode", "intl"],
+    memory: ["unfilled", "fixed"],
+    pointers: ["arena"],
     json: ["parseClass", "writeClass", "parseList", "writeList"],
 };
 
@@ -89,11 +91,12 @@ async function measure(pair, name) {
 
 async function run(mode, target, root, selection) {
     assert(["build", "measure"].includes(mode) && ["js", "mojo"].includes(target));
-    const all = selection.length ? selection : Object.keys(groups);
+    const supported = Object.keys(groups).filter(key => target === "mojo" || key !== "pointers");
+    const all = selection.length ? selection : supported;
     console.log(JSON.stringify({ mode, target, node: process.version, cpu: cpus()[0].model, rounds: 7, units: "ms" }));
     for (const text of all) {
         const [group, only] = text.split(":");
-        assert(Object.hasOwn(groups, group) && (!only || groups[group].includes(only)), text);
+        assert(supported.includes(group) && (!only || groups[group].includes(only)), text);
         const folder = resolve(root, group);
         if (mode === "build") await prepare(folder, group, target);
         else for (const name of only ? [only] : groups[group]) await measure({ target, group, folder }, name);
