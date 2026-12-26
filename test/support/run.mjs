@@ -13,6 +13,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), parts = process.argv.slice(2);
 const platform = parts[0] === "--platform";
 if (platform) parts.shift();
+// Both runners launch Node fixtures with this executable, including a native program as their parent.
+process.env.TSONIC_TEST_NODE = process.execPath;
 const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
 const cases = platform ? join(provider, "test/platform") : join(root, "contract/cases");
 const { name: library } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));

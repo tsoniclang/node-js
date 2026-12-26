@@ -5,8 +5,10 @@
     ],
     "internal": [
         "buffer/encoding",
+        "child_process/bindings",
         "child_process/native",
         "child_process/options",
+        "child_process/platform",
         "console/format",
         "console/state",
         "crypto/native",

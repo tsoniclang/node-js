@@ -1,18 +1,14 @@
 import type { EnvironmentEntry } from "../process/environment";
-import type { ChildProcess as NodeChildProcess } from "child_process";
-import type { NativeStream } from "../stream/platform";
 
-export declare class ChildCompletion implements ImplicitlyCopyable {
+export class ChildExit {
+    readonly exitCode: int32 | null;
+    readonly signal: string | null;
+
+    constructor(exitCode: int32 | null, signal: string | null) {
+        this.exitCode = exitCode;
+        this.signal = signal;
+    }
 }
-
-export type ChildProcessHandle = {
-    child: NodeChildProcess,
-    completion: ChildCompletion,
-    stdin: NativeStream | null,
-    stdout: NativeStream | null,
-    stderr: NativeStream | null,
-    pid: int32 | null
-};
 
 export type NativeOptions = {
     cwd: string | null,

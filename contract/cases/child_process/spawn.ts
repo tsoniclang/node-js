@@ -1,5 +1,5 @@
 import { spawn, execFile, ExecFileOptions } from "node:child_process";
-import { execPath, stdout } from "node:process";
+import { env, stdout } from "node:process";
 import { bytes as readBytes } from "node:stream/consumers";
 
 function expectBytes(actual: Slice<uint8>, expected: Slice<uint8>, label: string): void {
@@ -25,7 +25,7 @@ async function invalidLaunchAndTimeout(): Task<void> {
     }
     let options = new ExecFileOptions();
     options.timeout = 200;
-    const stopped = await execFile(execPath(), ["-e", "setTimeout(() => {}, 30000)"], options);
+    const stopped = await execFile((env("TSONIC_TEST_NODE") ?? ""), ["-e", "setTimeout(() => {}, 30000)"], options);
     if (stopped.exitCode !== null || (stopped.signal ?? "") !== "SIGTERM") throw new Error("timeout signal");
 }
 
@@ -35,7 +35,7 @@ export async function main(): Task<void> {
     const badBytes: uint8[] = [111, 117, 116, 58, 98, 97, 100];
     const errBytes: uint8[] = [101, 114, 114];
     {
-        const child = spawn(execPath(), ["./echo.mjs", "hello"]);
+        const child = spawn((env("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "hello"]);
         const pid = child.pid;
         if (pid === null || pid <= 0) throw new Error("ok pid");
         const input = copy(child.stdin);
@@ -43,8 +43,10 @@ export async function main(): Task<void> {
         const errors = copy(child.stderr);
         if (input === null || output === null || errors === null) throw new Error("ok pipes");
         input.close();
-        const data = await readBytes(copy(output));
-        const errorData = await readBytes(copy(errors));
+        const bytes = readBytes(copy(output));
+        const errorBytes = readBytes(copy(errors));
+        const data = await move(bytes);
+        const errorData = await move(errorBytes);
         output.close();
         errors.close();
         expectBytes(data, helloBytes, "ok stdout");
@@ -57,7 +59,7 @@ export async function main(): Task<void> {
         stdout().write("spawn ok\n");
     }
     {
-        const child = spawn(execPath(), ["./echo.mjs", "bad"]);
+        const child = spawn((env("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "bad"]);
         const pid = child.pid;
         if (pid === null || pid <= 0) throw new Error("bad pid");
         const input = copy(child.stdin);
@@ -65,8 +67,10 @@ export async function main(): Task<void> {
         const errors = copy(child.stderr);
         if (input === null || output === null || errors === null) throw new Error("bad pipes");
         input.close();
-        const data = await readBytes(copy(output));
-        const errorData = await readBytes(copy(errors));
+        const bytes = readBytes(copy(output));
+        const errorBytes = readBytes(copy(errors));
+        const data = await move(bytes);
+        const errorData = await move(errorBytes);
         output.close();
         errors.close();
         expectBytes(data, badBytes, "bad stdout");
@@ -79,7 +83,7 @@ export async function main(): Task<void> {
         stdout().write("spawn bad\n");
     }
     {
-        const child = spawn(execPath(), ["-e", "setInterval(() => {}, 1000)"]);
+        const child = spawn((env("TSONIC_TEST_NODE") ?? ""), ["-e", "setInterval(() => {}, 1000)"]);
         if (child.exitCode() !== null) throw new Error("early exit code");
         if (!child.kill("sigterm") || !child.killed()) throw new Error("failed to stop child");
         const result = await child.wait();

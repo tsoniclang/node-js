@@ -1,22 +1,22 @@
 import { execFileSync, execFileSyncBytes, ExecFileSyncOptions, spawn, SpawnOptions } from "node:child_process";
-import { execPath, stdout } from "node:process";
+import { env, stdout } from "node:process";
 
 export async function main(): Task<void> {
     let options = new ExecFileSyncOptions();
     let environment = new Map<string, string>();
     environment.set("TSONIC_CHILD_TEST", "named");
     options.env = move(environment);
-    const child = execFileSync(execPath(), ["./echo.mjs", "env"], options);
+    const child = execFileSync((env("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "env"], options);
     if (child.stdout !== "named" || child.stderr !== "err" || (child.exitCode ?? -1) !== 0) throw new Error("named");
     options.env = new Map<string, string>();
-    if (execFileSync(execPath(), ["./echo.mjs", "env"], options).stdout !== "empty") throw new Error("empty");
-    const bad = execFileSyncBytes(execPath(), ["./echo.mjs", "bad"]);
+    if (execFileSync((env("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "env"], options).stdout !== "empty") throw new Error("empty");
+    const bad = execFileSyncBytes((env("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "bad"]);
     if (bad.stdout.count !== 7 || bad.stdout[6] !== 100 || (bad.exitCode ?? -1) !== 7) throw new Error("exit");
     let quiet = new SpawnOptions();
     quiet.stdin = "ignore";
     quiet.stdout = "ignore";
     quiet.stderr = "ignore";
-    const running = spawn(execPath(), ["./echo.mjs", "hello"], quiet);
+    const running = spawn((env("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "hello"], quiet);
     if (running.stdin !== null || running.stdout !== null || running.stderr !== null) throw new Error("ignore");
     const remove = running.onExit((code: int32 | null, signal: string | null): void => {
         throw new Error("called removed exit subscription");

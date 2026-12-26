@@ -1,4 +1,5 @@
 {
+    "ChildCompletion": { "category": "handle", "identity": true },
     "spawnProcess": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}]},
     "execFileNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true}, {"escapes": "no"}]},
     "spawnSyncProcess": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}, {"escapes": "no"}]},

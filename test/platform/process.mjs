@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { isMainThread, parentPort } from "node:worker_threads";
 import { onBeforeExitNative, onUncaughtNative, onOutputResize, onUnhandledNative, onWarningNative } from "../../src/process.mjs";
 import { killProcess, onInputError, onOutputDrain, onOutputError, setUserId, writeUmask } from "../../src/process/native.mjs";
-import { spawnProcess } from "../../src/child_process.mjs";
+import { spawnProcess } from "../../src/child_process/bindings.mjs";
 import { createBroadcastChannel, channelClose, createMessageChannel, createWorker,
     onChannelMessage, onPortMessage, onWorkerMessage, parentPortHandle, portPostMessage, workerDataPayload,
     onChannelMessageError, onPortMessageError, onWorkerMessageError, portClose } from "../../src/worker_threads.mjs";
