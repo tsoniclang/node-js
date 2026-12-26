@@ -36,7 +36,7 @@ export function createInterface(options: owned<ReadLineOptions>): Interface;
 
 Both factories consume the source and optional sink, including when they arrive
 inside options. Copy a copyable stream first to keep using it elsewhere. Closing
-the interface cancels the read and leaves the underlying streams open.
+the interface stops further reads and leaves the underlying streams open.
 
 Node readline owns UTF-8 decoding, split CRLF, EOF, history, tab expansion,
 terminal editing and cursor preservation. Set terminal explicitly for a
@@ -62,6 +62,14 @@ waiters with ERR_USE_AFTER_CLOSE and cancels pending callbacks. A read failure
 fails waiting tasks and iteration. A callback receives the next line once
 on the program thread. Uncaught callback failures follow Node error delivery.
 A question stays pending until an answer, an error or explicit close.
+
+The source owner in `src/readline/input.ts` starts a single pump.
+A pause prevents another read. A JavaScript promise already running
+may complete. Hold that answer until resume, or discard it on close.
+Resume wakes the same pump if it is active. Otherwise it starts a new
+one. Observe the promise through the existing event transport. Never
+discard a task handle to cancel a promise. The pump and the delivery
+queue are shared with Mojo.
 
 ## Bounded line input
 
@@ -166,6 +174,7 @@ the first answer. The iterator stays active for the next line.
 - `src/readline/core.ts`
 - `src/readline/engine.ts`
 - `src/readline/handles.ts`
+- `src/readline/input.ts`
 - `src/readline/platform.mjs`, `src/readline/platform.rules.json`, `src/readline/platform.ts`
 - `src/readline/promises.ts`
 - `src/readline/state.ts`
