@@ -90,12 +90,15 @@ queue of waiting requests. Check nested and awaited questions, then
 iteration, with and without a final LF. Check a slow consumer stopping
 at ten lines and a full drain through repeated stops.
 
-Counting lines alone on Linux x64 with Node 26.13.1, the best of five
+With the generator reading batches on Linux x64 and Node 26.13.1, the best of five
 runs on a million 80-byte lines took 0.275 seconds with this library
 and 0.140 seconds in Node, or 0.230 and 0.185 seconds on 100,000 lines
 with a wait for each. Keep the native async generator because a custom
 iterator would have to order concurrent requests and manage early close
 to save about 0.13 microseconds per line in the empty loop.
+
+With direct reads from the queue, the same million lines took 0.236
+seconds here and 0.139 seconds in Node.
 
 ## Ownership and platform operations
 
@@ -167,6 +170,7 @@ the first answer. The iterator stays active for the next line.
 
 - `contract/cases/readline/shared.out`, `contract/cases/readline/shared.ts`
 - `contract/cases/readline/output-failure.out`, `contract/cases/readline/output-failure.ts`
+- `contract/cases/readline/answers.out`, `contract/cases/readline/answers.ts`
 - `contract/cases/readline/cancel.out`, `contract/cases/readline/cancel.ts`
 - `contract/cases/readline/close.out`, `contract/cases/readline/close.ts`
 - `contract/cases/readline/history.out`, `contract/cases/readline/history.ts`
