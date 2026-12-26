@@ -131,47 +131,26 @@ const { internal } = installed;
 assert.deepEqual(names.map(file => file.slice(0, -3)).filter(file => !isBuiltin("node:" + file)).sort(), internal.toSorted(), "Files in src that are no module of Node, and internal in tsonic.json");
 const exported = new Map(names.filter(file => !internal.includes(file.slice(0, -3))).map(file => [file.slice(0, -3), publicRows(provider, file.slice(0, -3)).map(row => row.text)]));
 
-// While implementing another target require its exact omissions. A class can still
-// lack its interfaces. Record the full missing heading in that case too.
-const absent = [];
 for (const name of [...listed.keys()].sort()) {
     const own = exported.get(name) ?? [], wanted = listed.get(name);
-    assert.deepEqual(fieldOrder(own), fieldOrder(wanted.filter(row => own.includes(row))), name + " public field order");
+    assert.deepEqual(fieldOrder(own), fieldOrder(wanted), name + " public field order");
     assert.equal(new Set(own).size, own.length, name + " duplicate public signature");
     assert.equal(new Set(wanted).size, wanted.length, name + " duplicate documented signature");
-    for (const row of own) {
-        const incomplete = provider !== root && row.startsWith("class ") && !row.includes(" implements ") &&
-            wanted.some(full => full.startsWith(row + " implements ") && !own.includes(full));
-        assert(wanted.includes(row) || incomplete, "node:" + name + " only in src: " + row);
-    }
-    const missing = wanted.filter(row => !own.includes(row)).sort();
-    if (missing.length) absent.push([name, missing]);
+    for (const row of own) assert(wanted.includes(row), "node:" + name + " only in src: " + row);
+    for (const row of wanted) assert(own.includes(row), "node:" + name + " missing signature: " + row);
 }
 for (const name of exported.keys()) assert(listed.has(name), "Unexpected module node:" + name);
-const expected = provider === root ? [] : JSON.parse(readFileSync(join(provider, "test/contract/missing.json"), "utf8"));
-assert.deepEqual(absent, expected, "Missing signatures differ from test/contract/missing.json");
-const missingCount = absent.flatMap(row => row[1]).length;
-console.log(`${[...listed.values()].flat().length - missingCount} exports and members, ${missingCount} missing, 0 differences`);
+console.log(`${[...listed.values()].flat().length} exports and members, 0 differences`);
 
-// Multiple names for one declaration share its test and its outstanding entry.
+// Multiple names for one declaration share a use.
 export function checkUses(rows) {
     const declarations = new Map();
     for (const path of listed.keys()) {
         for (const row of publicRows(root, path)) if (row.id !== null) declarations.set(row.id, row);
     }
     const used = new Set(rows.filter(row => row.instance === installed.name).map(row => key(row.module, row.start, row.slot)));
-    const outstanding = new Map();
-    let covered = 0;
-    for (const { id, file, signature } of declarations.values()) {
-        if (used.has(id)) {
-            covered++;
-            continue;
-        }
-        if (!outstanding.has(file)) outstanding.set(file, []);
-        outstanding.get(file).push(signature);
-    }
-    const missing = [...outstanding.keys()].sort().map(file => [file, outstanding.get(file).sort()]);
-    console.log(`${covered} of ${declarations.size} public declarations used, ${declarations.size - covered} outstanding`);
-    const uncovered = JSON.parse(readFileSync(join(provider, "test/contract/uncovered.json"), "utf8"));
-    assert.deepEqual(missing, uncovered, "Uncovered declarations differ from test/contract/uncovered.json");
+    const missing = [...declarations.values()].filter(row => !used.has(row.id));
+    console.log(`${declarations.size - missing.length} of ${declarations.size} public declarations used`);
+    for (const row of missing) console.error(row.file + " unused declaration: " + row.signature);
+    assert.equal(missing.length, 0, "Uncovered public declarations");
 }
