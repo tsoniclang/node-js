@@ -8,6 +8,14 @@ export function main(): void {
     rejection.close();
     if (!uncaught.isClosed() || !rejection.isClosed()) throw new Error("unsubscribe");
     const notice = onWarning((warning: Error, kind: string, code: string | null, detail: string | null): void => {
+        if (warning.message === "warning one") {
+            onWarning((later: Error, name: string, key: string | null, info: string | null): void => {
+                new WriteStream(false).write("later " + later.message + "\n");
+            });
+        }
+        if (warning.message === "warning six") {
+            if (kind !== "Error" || code !== null || detail !== null) throw new Error("Error options");
+        }
         if (kind === "GammaWarning") {
             if (warning.message !== "warning four" || (code ?? "") !== "GAMMA_CODE" || (detail ?? "") !== "Gamma detail") {
                 throw new Error("warning details");
