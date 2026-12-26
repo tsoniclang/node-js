@@ -225,7 +225,10 @@ No additional read is required. A close in that state is normal even
 when the reader waiting for EOF has yet to resume.
 
 ReadableCore alone rejects concurrent reads, caches EOF and marks the
-handle disturbed. The sequence source supplies one item per request.
+handle disturbed. Its read state admits a read under one lock before
+the endpoint is called. A successful transform turn leaves its ticket
+and gathers reader, writer and completion notifications under the
+transform lock. Wake them after releasing the lock. The sequence source supplies one item per request.
 An unconsumed or pending request stays with the source if its reader task
 closes. The next read takes that item. Closing the endpoint releases its
 pump task and any unconsumed item. Writer and transform operations each
