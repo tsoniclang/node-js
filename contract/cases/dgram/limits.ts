@@ -6,7 +6,8 @@ import { stdout } from "node:process";
 async function roundTrip(sender: Socket, events: EventEmitter<uint32>, size: uint32): Task<void> {
     const arrived = once(events, "packet");
     const sent = await sender.send(Buffer.alloc(size, 89));
-    if (sent !== size || await move(arrived) !== size) throw new Error("datagram changed");
+    const received = await move(arrived);
+    if (sent !== size || received !== size) throw new Error("datagram changed");
 }
 
 async function check(family: string, host: string, limit: uint32): Task<void> {

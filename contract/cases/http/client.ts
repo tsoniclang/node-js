@@ -74,8 +74,7 @@ async function abort(port: uint32): Task<void> {
         await move(response);
         throw new Error("aborted request produced response");
     } catch (error) {
-        // Node closes before emitting abort when there is no socket yet.
-        if (!error.message.startsWith("ERR_STREAM_PREMATURE_CLOSE:")) throw move(error);
+        if (error.message !== "ECONNRESET: The request was aborted") throw move(error);
     }
     if (await move(done) !== "ok") throw new Error("missing close");
     if (await move(aborted) !== "ok") throw new Error("missing abort");
