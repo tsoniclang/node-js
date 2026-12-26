@@ -226,12 +226,17 @@ Invalid settings and malformed header names throw at the call. The codes include
 
 ## Files and tests
 
-`src/http2.ts` owns the server and connection lifecycle. The modules in
-`src/http2/` own session methods, stream operations, headers, options and
-response state. The constructor inputs in `src/http2/handles.ts`
-are private to the package. Both server types share the net server handle.
-Only secure server options carry a retained callback. The server takes those
-options and moves the SNI callback into the platform registration.
+The two providers use one copy of `src/http2.ts` and of `headers.ts`,
+`options.ts`, `sessions.ts`, `state.ts` and `streams.ts` in `src/http2/`.
+These own the public overloads, settings and header snapshots, request
+options, response waits and notification order. The constructor inputs
+are private to the package. `handles.ts` owns the platform references.
+`server.ts` binds both server types to the net server handle and guards
+sessions before delivering them. `session.ts` binds session operations.
+`channel.ts` adapts a single Node stream to the common stream methods.
+The corresponding JavaScript files register and remove native listeners.
+Only secure server options carry a retained callback. The server takes
+those options and moves the SNI callback into the platform registration.
 
 The installed cases under `contract/cases/http2/` exercise the following paths.
 
@@ -366,10 +371,13 @@ through construction failure or the last server wrapper release.
 - `contract/cases/http2/secure.out`, `contract/cases/http2/secure.ts`
 - `contract/cases/http2/settings.out`, `contract/cases/http2/settings.ts`
 - `contract/cases/http2/trailers.out`, `contract/cases/http2/trailers.ts`
-- `src/http2.mjs`, `src/http2.rules.json`, `src/http2.ts`
+- `src/http2.ts`
+- `src/http2/server.mjs`, `src/http2/server.rules.json`, `src/http2/server.ts`
 - `src/http2/handles.mjs`, `src/http2/handles.rules.json`, `src/http2/handles.ts`
 - `src/http2/headers.ts`
 - `src/http2/options.ts`
-- `src/http2/sessions.mjs`, `src/http2/sessions.rules.json`, `src/http2/sessions.ts`
+- `src/http2/sessions.ts`
+- `src/http2/session.mjs`, `src/http2/session.rules.json`, `src/http2/session.ts`
 - `src/http2/state.ts`
-- `src/http2/streams.mjs`, `src/http2/streams.rules.json`, `src/http2/streams.ts`
+- `src/http2/streams.ts`
+- `src/http2/channel.mjs`, `src/http2/channel.rules.json`, `src/http2/channel.ts`
