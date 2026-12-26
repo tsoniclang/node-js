@@ -186,7 +186,7 @@ An unused exception fails the check.
 | an invalid text choice without a more specific platform code | `ERR_INVALID_ARG_VALUE` |
 | a number outside of its range | `ERR_OUT_OF_RANGE` |
 
-Every other text is that of the platform, for example for `rm` of a directory without `recursive`. A library finds the code from the structured error of its platform and never from the end of a message. Pass a leading code through unchanged. Otherwise put the platform code first, as in `src/dns.mjs`.
+Every other text is that of the platform, for example for `rm` of a directory without `recursive`. A library finds the code from the structured error of its platform and never from the end of a message. Pass a leading code through unchanged. Otherwise put the platform code first, as in `src/dns/platform.mjs`.
 
 **When an error arrives.** A function that returns a `Task` never throws at the call. Every error is in the task, also for an input that is not allowed.
 
