@@ -4,10 +4,12 @@ import { Wake } from "../events/wake";
 
 export class ResponseHandlerEntry {
     readonly id: uint64;
+    readonly closed: Atomic<boolean>;
     readonly handler: (response: owned<IncomingMessage>) => Task<void>;
 
     constructor(id: uint64, handler: owned<(response: owned<IncomingMessage>) => Task<void>>) {
         this.id = id;
+        this.closed = new Atomic<boolean>(false);
         this.handler = move(handler);
     }
 }
@@ -25,7 +27,7 @@ export class ResponseWait {
 export class RequestState {
     response: IncomingMessageHandle | null;
     failure: string | null;
-    closed: boolean;
+    delivered: uint32;
     waiters: ResponseWait[];
     handlers: Shared<ResponseHandlerEntry>[];
     nextId: uint64;
@@ -35,17 +37,23 @@ export class RequestState {
         let handlers: Shared<ResponseHandlerEntry>[] = [];
         this.response = null;
         this.failure = null;
-        this.closed = false;
+        this.delivered = 0;
         this.waiters = move(waiters);
         this.handlers = move(handlers);
         this.nextId = 0;
     }
 }
 
-export function removeResponseHandler(state: Shared<Mutex<RequestState>>, id: uint64): void {
+export function removeResponseHandler(state: Weak<Mutex<RequestState>>, target: Weak<ResponseHandlerEntry>): void {
+    const entry = target.upgrade();
+    if (entry === null) return;
+    entry.value.closed.store(true);
+    const live = state.upgrade();
+    if (live === null) return;
+    const id = entry.value.id;
     let removed: Shared<ResponseHandlerEntry> | null = null;
     {
-        using guard = state.value.lock();
+        using guard = live.value.lock();
         for (let i: uint32 = 0; i < guard.value.handlers.count; i += 1) {
             if (guard.value.handlers[i].value.id === id) {
                 removed = guard.value.handlers.remove(i);
