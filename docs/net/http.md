@@ -223,13 +223,16 @@ module are milliseconds. Test a reused connection, explicit destroy, a
 queued request at the socket limit and mutation of the returned status map
 and method array.
 
-An open request accepts `response()` and `onResponse` before or after
-the headers arrive. A response already delivered to a pending wait
-survives request close, even when the caller resumes later. After close,
-a new `onResponse` call starts no handler. A new `response()` call
-reports the earlier failure or `ERR_STREAM_PREMATURE_CLOSE`. Listeners
-and waiters share one response handle and one body cursor. Observe
-errors even without a listener. Headers are a snapshot. Trailers stay live.
+A request accepts `response()` and `onResponse` before or after the
+headers arrive. The response stays available even if the exchange or
+connection ends on its own. A program gives up the saved response by
+calling `close()` or `abort()` on the request. After either operation
+a new handler stays silent and a new `response()` reports the failure
+or `ERR_STREAM_PREMATURE_CLOSE`. A failure before the reply arrives
+also prevents delivery. A wait already given a reply keeps it, even
+if its caller resumes later. All readers share one body cursor.
+Observe errors even without a listener. Each message gets a snapshot
+of the headers. Trailers stay live.
 
 
 - `createServer` returns a server that is not listening until `listen`. `listen` resolves with the bound address once the `listening` event fires. A bind failure rejects the returned task with the platform error and also delivers it to `onError`. A background failure remains a rejected promise.
@@ -356,8 +359,9 @@ Never hold the request lock through a callback.
 
 The callback client checks deregistration before response delivery.
 In `delivery.ts`, have one response handler close the next subscription.
-Verify that the second handler never starts. Register a handler and call
-`response()` after the request close event. Check both outcomes above.
+Verify that the second handler never starts. Wait for natural close
+on a 204 response before calling `response()` or adding a handler.
+Repeat both checks after explicit `close()` and after `abort()`.
 Failures in request, response, upgrade and timeout tasks reach their
 respective error listeners and close the affected transport. An idle
 connection checks the server timeout listener.
@@ -379,8 +383,8 @@ status assignment use the typed properties of Node. Outgoing header
 operations check token, value and send state before native access.
 On request close store the error if there is no response or earlier
 failure. A response waiter sees that failure or the saved response.
-Only the first response is delivered. Late registrations on a closed
-request do not start. A call of a handler may throw before producing its
+Only the first response is delivered. A natural close with a saved
+response leaves it available. A call of a handler may throw before producing its
 task. Report both that failure and a failed task through the owner.
 
 Test empty, invalid and repeated fields, the tab and Latin-1 value
