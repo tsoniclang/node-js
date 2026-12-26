@@ -12,8 +12,6 @@ export declare class ServerHandle implements ImplicitlyCopyable {
     holdListeners(): ListenerGroup;
     constructor(server: ServerPlatform);
     native(): ServerPlatform;
-    markListening(): void;
-    wasListened(): boolean;
-    markClosed(): void;
+    isOpen(): boolean;
     wasClosed(): boolean;
 }

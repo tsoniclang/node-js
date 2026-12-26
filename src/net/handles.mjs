@@ -4,11 +4,12 @@ import { StringDecoder } from "string_decoder";
 
 export class ServerHandle {
     #server;
-    #listened = false;
-    #closed = false;
+    #state = "unused";
 
     constructor(server) {
         this.#server = server;
+        server.on("listening", () => { this.#state = "open"; });
+        server.on("close", () => { this.#state = "closed"; });
     }
 
     holdListeners() {
@@ -19,21 +20,12 @@ export class ServerHandle {
         return this.#server;
     }
 
-    markListening() {
-        this.#listened = true;
-        this.#closed = false;
-    }
-
-    wasListened() {
-        return this.#listened;
-    }
-
-    markClosed() {
-        this.#closed = true;
+    isOpen() {
+        return this.#state === "open";
     }
 
     wasClosed() {
-        return this.#closed;
+        return this.#state === "closed";
     }
 }
 

@@ -1,5 +1,7 @@
-import { createServer } from "node:net";
-import { createServer as httpServer } from "node:http";
+import { createServer, connect, Socket } from "node:net";
+import { EventEmitter, once } from "node:events";
+import { text } from "node:stream/consumers";
+import { createServer as httpServer, IncomingMessage, ServerResponse, RequestOptions, get } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
 import { stdout } from "node:process";
 
@@ -8,7 +10,57 @@ async function observe(task: owned<Task<void>>, done: owned<Shared<Atomic<boolea
     done.value.store(true);
 }
 
+async function drainTcp(): Task<void> {
+    const server = createServer();
+    server.onConnection(async (socket: owned<Socket>): Task<void> => {
+        await socket.write("a");
+        if ((await socket.read()) === null) throw new Error("missing request");
+        await socket.end("b");
+    });
+    const address = await server.listen(0, "127.0.0.1");
+    const client = await connect(address.port, "127.0.0.1");
+    if (((await client.readText()) ?? "") !== "a") throw new Error("first byte");
+    {
+        const closing = server.close();
+    }
+    const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const waiting = observe(server.closed(), copy(done));
+    await wait(5);
+    const early = done.value.load();
+    await client.write("resume");
+    if (((await client.readText()) ?? "") !== "b") throw new Error("last byte");
+    await client.end();
+    await move(waiting);
+    if (early) throw new Error("TCP close before drain");
+}
+
+async function drainHttp(): Task<void> {
+    const gate = new Shared<EventEmitter<string>>(new EventEmitter<string>());
+    const resume = copy(gate);
+    const server = httpServer(move(async (input: owned<IncomingMessage>, output: owned<ServerResponse>): Task<void> => {
+        const paused = once(resume.value, "resume");
+        await output.write("first");
+        await move(paused);
+        await output.end("last");
+    }));
+    const address = await server.listen(0, "127.0.0.1");
+    const client = get(new RequestOptions("127.0.0.1", address.port));
+    const response = await client.response();
+    const closing = server.close();
+    const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const waiting = observe(server.closed(), copy(done));
+    await wait(5);
+    const early = done.value.load();
+    gate.value.emit("resume", "finish");
+    if ((await text(move(response))) !== "firstlast") throw new Error("incomplete reply");
+    await move(waiting);
+    await move(closing);
+    if (early) throw new Error("HTTP close before drain");
+}
+
 export async function main(): Task<void> {
+    await drainTcp();
+    await drainHttp();
     const server = createServer();
     await server.closed();
     await server.listen(0, "127.0.0.1");

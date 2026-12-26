@@ -5,9 +5,7 @@ export declare class ServerHandle implements ImplicitlyCopyable {
     holdListeners(): ListenerGroup;
     constructor(server: NodeServer);
     native(): NodeServer;
-    markListening(): void;
-    wasListened(): boolean;
-    markClosed(): void;
+    isOpen(): boolean;
     wasClosed(): boolean;
 }
 

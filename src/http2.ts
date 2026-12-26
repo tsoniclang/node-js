@@ -193,7 +193,7 @@ export class Server {
 
     address(): AddressInfo | null { return addressInfo(serverAddressFields(this.handle.native())); }
     async closed(): Task<void> {
-        if (this.address() === null) return;
+        if (!this.handle.isOpen()) return;
         const wait = new CloseWait();
         const signal = copy(wait.ready);
         await wait.wait(this.onClose(move((): void => { signal.wake(); })));
@@ -253,11 +253,10 @@ export class Server {
     private async listenTask(port: uint32, host: string | null): Task<AddressInfo> {
         checkPort(port);
         const handle = this.handle;
-        if (handle.wasListened() && !handle.wasClosed()) {
+        if (handle.isOpen()) {
             throw new Error("ERR_SERVER_ALREADY_LISTEN: Listen method has been called more than once without closing");
         }
         const info = await startListening(handle.native(), port, host);
-        handle.markListening();
         return move(info);
     }
 
@@ -266,11 +265,10 @@ export class Server {
         if (handle.wasClosed()) {
             return;
         }
-        if (!handle.wasListened()) {
+        if (!handle.isOpen()) {
             throw new Error("ERR_SERVER_NOT_RUNNING: Server is not running");
         }
         await closeServer(handle.native());
-        handle.markClosed();
     }
 }
 
