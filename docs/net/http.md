@@ -223,14 +223,13 @@ module are milliseconds. Test a reused connection, explicit destroy, a
 queued request at the socket limit and mutation of the returned status map
 and method array.
 
-The client may await response() or register a response handler before or
-after headers arrive. A received response remains available through
-response() and the response handlers even when no listener is registered yet,
-until it is taken or the request closes. There is no requirement to attach a
-listener before end. One response handle and one body cursor are seen by the
-listeners and the task. Failure or abort before headers fails the task.
-Observe errors even when no listener is registered. Headers are captured once
-at arrival, trailers stay live.
+An open request accepts `response()` and `onResponse` before or after
+the headers arrive. A response already delivered to a pending wait
+survives request close, even when the caller resumes later. After close,
+a new `onResponse` call starts no handler. A new `response()` call
+reports the earlier failure or `ERR_STREAM_PREMATURE_CLOSE`. Listeners
+and waiters share one response handle and one body cursor. Observe
+errors even without a listener. Headers are a snapshot. Trailers stay live.
 
 
 - `createServer` returns a server that is not listening until `listen`. `listen` resolves with the bound address once the `listening` event fires. A bind failure rejects the returned task with the platform error and also delivers it to `onError`. A background failure remains a rejected promise.
@@ -238,8 +237,8 @@ at arrival, trailers stay live.
 - `onRequest` handlers are called in registration order, each with the request and response handles. The first handler to write or end owns the response; handlers must not use a response after `close()` or after its `end` task settles. A handler that returns without ending or closing the response leaves it open; `Server.close()` waits for it.
 - `IncomingMessage.read()` returns the next chunk in arrival order; `readText()` uses the stream’s incremental UTF-8 decoder, preserving split characters and flushing once at EOF. `null` means EOF. The whole body is obtained by repeating until `null`. `headers` holds a snapshot and `trailers()` returns a copy; `trailers()` is empty before EOF and complete after `read()` has returned `null`.
 - Response header changes before `writeHead` or the first body write; a change after `headersSent()` fails with `ERR_HTTP_HEADERS_SENT`. `writeHead` commits the status and copied headers, setting `headersSent()` even if the first body write carries the bytes. `writeContinue()` sends 100 Continue on a `checkContinue` request. `writeEarlyHints(headers)` sends 103 Early Hints with copied header values. `flushHeaders()` sends the current headers without ending the response. `addTrailers(headers)` appends copied trailers to a chunked response before it ends; on a non-chunked response Node discards them. `finished()` resolves when the response finishes or closes cleanly and rejects with the platform error on premature close or error; `writableEnded()` reports whether `end` was called. Both `write` forms resolve when Node accepts the chunk (backpressure); awaiting the task is the backpressure contract. `end()` flushes and finishes; `end(text)` writes UTF-8 and finishes; `end(bytes)` writes the bytes and finishes. A response ends or closes exactly once; later writes or ends fail in the task.
-- `ClientRequest` headers are set before the first write or end. `flushHeaders()` sends the request headers without ending the request. `addTrailers(headers)` appends copied request trailers to a chunked request. `setNoDelay` and `setSocketKeepAlive` configure the underlying connection; `initialDelay` is milliseconds and values set before the connection exists are applied when it is created. `end` settles after the request body is flushed and the request is handed off; it does not wait for the response body. The response arrives through `onResponse` handlers (`request`/`get` callbacks are registered as handlers in order). The handler owns the response and must read to EOF or `close()` it. A response remains available to `response()` and to handlers even when no handler is registered, until taken or the request closes. A failing response handler closes the response and request and reports to the request's `onError`.
-- `get` is `request` with method `GET` and no body. A request with no callback still retains its response for `response()` until taken or the request closes.
+- `ClientRequest` headers are set before the first write or end. `flushHeaders()` sends the request headers without ending the request. `addTrailers(headers)` appends copied request trailers to a chunked request. `setNoDelay` and `setSocketKeepAlive` configure the underlying connection; `initialDelay` is milliseconds and values set before the connection exists are applied when it is created. `end` settles after the request body is flushed and the request is handed off; it does not wait for the response body. The response arrives through `onResponse` handlers (`request`/`get` callbacks are registered as handlers in order). The handler owns the response and must read to EOF or `close()` it. A failing response handler closes the response and request and reports to the request's `onError`.
+- `get` is `request` with method `GET` and no body.
 - With an `onCheckContinue` or `onCheckExpectation` handler, Node emits that event instead of sending 100 Continue automatically; the handler calls `response.writeContinue()` and handles the request, or responds without continuing. A failing handler reports to the server's `onError` and closes the response and request. Without those handlers Node's automatic Expect handling remains.
 - `abort()` stops an in-flight request, rejects pending write/end tasks with the abort error, rejects pending `response()` waits with `ECONNRESET: The request was aborted`, prevents response delivery, and fires `onAbort` and `onClose`. `close()` destroys the socket immediately and fails every pending task; `close()` after `abort()` or `end` is safe and idempotent. `Server.close()` stops accepting, waits for open responses and sockets, then resolves; `closeAllConnections()` destroys active connections and fails their pending tasks. `Server.close()` on a server that never listened rejects with the Node error code `ERR_SERVER_NOT_RUNNING`.
 - `onUpgrade` and `onConnect` receive a `Duplex` (a `node:stream` wrapper for the connection) and the head bytes. The handler owns the duplex after the call and must close it; the server does not close it on the handler's behalf. A handler failure reports to the server's `onError` and closes the duplex.
@@ -350,7 +349,15 @@ The handle inputs of factory-created classes belong to the private module
 `src/http/handles.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
+A response registration in `src/http/state.ts` carries its own removal
+mark. Its subscription can set that mark after `src/http/client.ts`
+has taken the handlers for delivery. Read the mark before each call.
+Never hold the request lock through a callback.
+
 The callback client checks deregistration before response delivery.
+In `delivery.ts`, have one response handler close the next subscription.
+Verify that the second handler never starts. Register a handler and call
+`response()` after the request close event. Check both outcomes above.
 Failures in request, response, upgrade and timeout tasks reach their
 respective error listeners and close the affected transport. An idle
 connection checks the server timeout listener.
