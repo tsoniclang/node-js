@@ -230,9 +230,17 @@ the endpoint is called. A successful transform turn leaves its ticket
 and gathers reader, writer and completion notifications under the
 transform lock. Wake them after releasing the lock. The sequence source supplies one item per request.
 An unconsumed or pending request stays with the source if its reader task
-closes. The next read takes that item. Closing the endpoint releases its
-pump task and any unconsumed item. Writer and transform operations each
-share one submission path for data and end. A null payload means end.
+closes. The next read takes that item.
+
+In `src/stream/sequence-source.ts`, closing the endpoint records premature
+close under the lock and discards any unconsumed item. Outside the lock,
+release the pump task and wake both the demand and the reader. Releasing
+a JavaScript promise leaves it running. The pump checks the stored failure
+before each pull and before accepting the item. It exits the loop on close,
+so the iterator runs its cleanup without another pull. If a call to `next()`
+is already pending, its result is discarded when it settles.
+
+Writer and transform operations each share one submission path for data and end. A null payload means end.
 A zero length array is a data item.
 
 The high-water mark setter takes a nonnegative integer by type. All
@@ -263,6 +271,9 @@ UTF-8 character, empty data, EOF, a previously ended stream, close during a
 pending read, simultaneous failures, early break and explicit close. Repeat
 pipeline and finished via the promises subpath. Verify zero lost wake-ups and
 that no subscription or native handle remains when a case ends.
+`stream/break.ts` checks that breaking after one item closes the source
+without another pull and that a close during a pending `next()` discards
+the item and runs the generator's `finally` block.
 
 
 The installed cases `stream/compose/pipeline.ts`, `stream/compose/close.ts` and
