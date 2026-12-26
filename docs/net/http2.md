@@ -244,6 +244,10 @@ The installed cases under `contract/cases/http2/` exercise the following paths.
 - `secure.ts` tests a failed trust check, a trusted connection, peer
   settings, a ping payload, informational headers, byte output, a closed
   subscription and a ping after graceful close.
+- `tail.ts` starts a new request in the close listener of a refused
+  stream. It checks that a response of 200,000 bytes left unread does
+  not block a second response on the same connection. Reading the first
+  to the end then returns every byte.
 - `failure.ts` checks synchronous server settings errors and task failures at `await` for client settings and listen ports. It also tests handler failure, stream closure,
   successful reuse of the session and connection refusal.
 - `trailers.ts` checks premature trailers, ordered writes across the
