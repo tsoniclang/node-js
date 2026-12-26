@@ -1,6 +1,43 @@
 import { MessageChannel, MessagePort } from "node:worker_threads";
-import { EventEmitter, once } from "node:events";
+import { EventEmitter, EventSubscription, once } from "node:events";
 import { stdout } from "node:process";
+
+async function transfer(
+    control: owned<MessageChannel>, carrier: owned<MessageChannel>,
+    signal: owned<Shared<EventEmitter<string>>>, handoff: owned<EventSubscription>
+): Task<void> {
+    const readyTask = once(signal.value, "step");
+    if (carrier.port1.isClosed()) throw new Error("carrier sender closed before transfer");
+    control.port1.postMessage("handoff", carrier.port1);
+    if (!carrier.port1.isClosed()) throw new Error("transferred sender still open");
+    try {
+        carrier.port1.postMessage("late");
+        throw new Error("closed sender post succeeded");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_CLOSED_MESSAGE_PORT")) throw move(error);
+        stdout().write("sender closed\n");
+    }
+    const ready = await move(readyTask);
+    if (ready !== "ready") throw new Error("handoff not received");
+    handoff.close();
+    if (!handoff.isClosed()) throw new Error("handoff listener still open");
+
+    const doneTask = once(signal.value, "step");
+    carrier.port2.postMessage("through");
+    const done = await move(doneTask);
+    if (done !== "done") throw new Error("transferred port unused");
+
+    carrier.port2.close();
+    carrier.port2.close();
+    control.port1.close();
+    control.port1.close();
+    control.port2.close();
+    control.port2.close();
+    if (!carrier.port2.isClosed() || !control.port1.isClosed() || !control.port2.isClosed()) {
+        throw new Error("port still open");
+    }
+    stdout().write("closed\n");
+}
 
 export async function main(): Task<void> {
     const control = new MessageChannel();
@@ -47,35 +84,5 @@ export async function main(): Task<void> {
         live.value.emit("step", "ready");
     }));
 
-    const readyTask = once(signal.value, "step");
-    if (carrier.port1.isClosed()) throw new Error("carrier sender closed before transfer");
-    control.port1.postMessage("handoff", carrier.port1);
-    if (!carrier.port1.isClosed()) throw new Error("transferred sender still open");
-    try {
-        carrier.port1.postMessage("late");
-        throw new Error("closed sender post succeeded");
-    } catch (error) {
-        if (!error.message.startsWith("ERR_CLOSED_MESSAGE_PORT")) throw move(error);
-        stdout().write("sender closed\n");
-    }
-    const ready = await move(readyTask);
-    if (ready !== "ready") throw new Error("handoff not received");
-    handoff.close();
-    if (!handoff.isClosed()) throw new Error("handoff listener still open");
-
-    const doneTask = once(signal.value, "step");
-    carrier.port2.postMessage("through");
-    const done = await move(doneTask);
-    if (done !== "done") throw new Error("transferred port unused");
-
-    carrier.port2.close();
-    carrier.port2.close();
-    control.port1.close();
-    control.port1.close();
-    control.port2.close();
-    control.port2.close();
-    if (!carrier.port2.isClosed() || !control.port1.isClosed() || !control.port2.isClosed()) {
-        throw new Error("port still open");
-    }
-    stdout().write("closed\n");
+    await transfer(move(control), move(carrier), move(signal), move(handoff));
 }

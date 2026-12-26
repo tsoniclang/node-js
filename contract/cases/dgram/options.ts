@@ -11,42 +11,12 @@ async function waitFor(counter: owned<Shared<Atomic<uint32>>>, target: uint32): 
     if (counter.value.load() < target) throw new Error("timeout");
 }
 
-export async function main(): Task<void> {
-    let options = new SocketOptions("udp6");
-    options.family = "udp4";
-    if (options.family !== "udp4") throw new Error("options family");
-    if (options.reuseAddr !== null || options.ipv6Only !== null) throw new Error("options flags");
-    if (options.recvBufferSize !== null || options.sendBufferSize !== null) throw new Error("options sizes");
-    options.reuseAddr = true;
-    options.ipv6Only = false;
-    options.recvBufferSize = 65536;
-    options.sendBufferSize = 65536;
-    if ((options.reuseAddr ?? false) !== true) throw new Error("reuseAddr");
-    if ((options.ipv6Only ?? true) !== false) throw new Error("ipv6Only");
-    if ((options.recvBufferSize ?? 0) !== 65536 || (options.sendBufferSize ?? 0) !== 65536) throw new Error("option buffers");
-
+function remoteInfo(): void {
     const remote = new RemoteInfo("127.0.0.1", "udp4", 41234, 7);
     if (remote.address !== "127.0.0.1" || remote.family !== "udp4" || remote.port !== 41234 || remote.size !== 7) throw new Error("remote");
+}
 
-    const received = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const receivedDone = copy(received);
-    const listener = move(async (data: owned<uint8[]>, info: owned<RemoteInfo>): Task<void> => {
-        if (info.address !== "127.0.0.1" || info.family !== "IPv4" || info.port === 0 || info.size !== 2) throw new Error("info");
-        if (data.count !== 2 || data[0] !== 111 || data[1] !== 107) throw new Error("payload");
-        receivedDone.value.store(receivedDone.value.load() + 1);
-    });
-    const receiver = createSocket(options, move(listener));
-    const listening = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const listeningHit = copy(listening);
-    const listenerToken = receiver.onListening(move((): void => {
-        listeningHit.value.store(listeningHit.value.load() + 1);
-    }));
-    await receiver.bind(0, "127.0.0.1");
-    await waitFor(copy(listening), 1);
-    if (listening.value.load() !== 1) throw new Error("listening");
-    const receiverPort = receiver.address().port;
-
-    const sender = createSocket(options);
+async function membership(): Task<void> {
     const member = createSocket("udp4");
     try { member.address(); throw new Error("early address"); }
     catch (error) { if (!error.message.startsWith("EBADF:")) throw move(error); }
@@ -68,6 +38,44 @@ export async function main(): Task<void> {
     member.dropMembership("239.255.0.1", "127.0.0.1");
     if (member.address().port !== membershipPort) throw new Error("implicit port changed");
     await member.close();
+}
+
+export async function main(): Task<void> {
+    let options = new SocketOptions("udp6");
+    options.family = "udp4";
+    if (options.family !== "udp4") throw new Error("options family");
+    if (options.reuseAddr !== null || options.ipv6Only !== null) throw new Error("options flags");
+    if (options.recvBufferSize !== null || options.sendBufferSize !== null) throw new Error("options sizes");
+    options.reuseAddr = true;
+    options.ipv6Only = false;
+    options.recvBufferSize = 65536;
+    options.sendBufferSize = 65536;
+    if ((options.reuseAddr ?? false) !== true) throw new Error("reuseAddr");
+    if ((options.ipv6Only ?? true) !== false) throw new Error("ipv6Only");
+    if ((options.recvBufferSize ?? 0) !== 65536 || (options.sendBufferSize ?? 0) !== 65536) throw new Error("option buffers");
+
+    remoteInfo();
+
+    const received = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const receivedDone = copy(received);
+    const listener = move(async (data: owned<uint8[]>, info: owned<RemoteInfo>): Task<void> => {
+        if (info.address !== "127.0.0.1" || info.family !== "IPv4" || info.port === 0 || info.size !== 2) throw new Error("info");
+        if (data.count !== 2 || data[0] !== 111 || data[1] !== 107) throw new Error("payload");
+        receivedDone.value.store(receivedDone.value.load() + 1);
+    });
+    const receiver = createSocket(options, move(listener));
+    const listening = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const listeningHit = copy(listening);
+    const listenerToken = receiver.onListening(move((): void => {
+        listeningHit.value.store(listeningHit.value.load() + 1);
+    }));
+    await receiver.bind(0, "127.0.0.1");
+    await waitFor(copy(listening), 1);
+    if (listening.value.load() !== 1) throw new Error("listening");
+    const receiverPort = receiver.address().port;
+
+    const sender = createSocket(options);
+    await membership();
     await sender.bind(0, "127.0.0.1");
     if (sender.address().port === 0) throw new Error("sender port");
     sender.setBroadcast(true);

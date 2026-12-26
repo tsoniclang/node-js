@@ -1,7 +1,7 @@
 import { CpuInfo, NetworkAddress, NetworkInterface, OsConstants, UserInfo, getPriority } from "node:os";
 import { stdout } from "node:process";
 
-export function main(): void {
+function cpuFields(): void {
     const cpu = new CpuInfo("Test CPU 9000", 2400, 10.5, 1.25, 3.5, 42.0, 0.75);
     if (cpu.model !== "Test CPU 9000") throw new Error("CpuInfo.model mismatch");
     if (cpu.speedMhz !== 2400) throw new Error("CpuInfo.speedMhz mismatch");
@@ -10,6 +10,10 @@ export function main(): void {
     if (cpu.timesSysMs !== 3.5) throw new Error("CpuInfo.timesSysMs mismatch");
     if (cpu.timesIdleMs !== 42.0) throw new Error("CpuInfo.timesIdleMs mismatch");
     if (cpu.timesIrqMs !== 0.75) throw new Error("CpuInfo.timesIrqMs mismatch");
+}
+
+export function main(): void {
+    cpuFields();
 
     const first = new NetworkAddress("192.0.2.10", "255.255.255.0", "IPv4", "02:00:00:00:00:01", false, null);
     if (first.address !== "192.0.2.10") throw new Error("NetworkAddress.address mismatch");

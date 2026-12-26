@@ -14,6 +14,27 @@ import {
 } from "node:fs";
 import { stdout } from "node:process";
 
+function fileContents(path: string): void {
+    const bytes = readFileSync(path);
+    if (bytes.count !== 3 || bytes[0] !== 0x5A || bytes[1] !== 0x42 || bytes[2] !== 0x78) throw new Error("file bytes");
+    const text = readFileSync(path, "utf8");
+    if (text !== "ZBx") throw new Error("file text");
+    stdout().write("bytes " + text + "\n");
+
+    let suffix: uint8[] = [0x21, 0x3F];
+    appendFileSync(path, suffix);
+    const appended = readFileSync(path, "utf8");
+    if (appended !== "ZBx!?") throw new Error("append text");
+    stdout().write("append " + appended + "\n");
+
+    try { readFileSync(path, "bogus"); throw new Error("bad encoding accepted"); }
+    catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error); stdout().write("bad encoding\n"); }
+    writeFileSync(path, "hello");
+    const replaced = readFileSync(path, "utf8");
+    if (replaced !== "hello") throw new Error("writeFile text");
+    stdout().write("writeFile " + replaced + "\n");
+}
+
 export function main(): void {
     const path = "test-handle-4.txt";
     try {
@@ -62,24 +83,7 @@ export function main(): void {
         handle.closeSync();
         closeSync(handle);
         if (!handle.isClosed()) throw new Error("closed state");
-        const bytes = readFileSync(path);
-        if (bytes.count !== 3 || bytes[0] !== 0x5A || bytes[1] !== 0x42 || bytes[2] !== 0x78) throw new Error("file bytes");
-        const text = readFileSync(path, "utf8");
-        if (text !== "ZBx") throw new Error("file text");
-        stdout().write("bytes " + text + "\n");
-
-        let suffix: uint8[] = [0x21, 0x3F];
-        appendFileSync(path, suffix);
-        const appended = readFileSync(path, "utf8");
-        if (appended !== "ZBx!?") throw new Error("append text");
-        stdout().write("append " + appended + "\n");
-
-        try { readFileSync(path, "bogus"); throw new Error("bad encoding accepted"); }
-        catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error); stdout().write("bad encoding\n"); }
-        writeFileSync(path, "hello");
-        const replaced = readFileSync(path, "utf8");
-        if (replaced !== "hello") throw new Error("writeFile text");
-        stdout().write("writeFile " + replaced + "\n");
+        fileContents(path);
     } finally {
         if (existsSync(path)) unlinkSync(path);
     }

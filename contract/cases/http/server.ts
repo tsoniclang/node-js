@@ -1,4 +1,4 @@
-import { createServer, Headers, IncomingMessage, request, RequestOptions, ServerOptions, ServerResponse } from "node:http";
+import { createServer, Headers, IncomingMessage, request, Server, RequestOptions, ServerOptions, ServerResponse } from "node:http";
 import { text } from "node:stream/consumers";
 import { connect } from "node:net";
 import type { Duplex } from "node:stream";
@@ -37,18 +37,7 @@ async function bytesRoute(input: owned<IncomingMessage>, output: owned<ServerRes
     if (size !== 3) throw new Error("read size");
     if (!input.complete()) throw new Error("complete");
     await input.finished();
-    output.setStatusCode(201);
-    if (output.statusCode() !== 201) throw new Error("code");
-    output.setHeader("x-one", "yes");
-    if ((output.getHeader("x-one") ?? "") !== "yes") throw new Error("header");
-    output.setHeaderValues("x-list", ["a", "b"]);
-    if (output.getHeaderValues("x-list").count !== 2) throw new Error("values");
-    output.appendHeader("x-list", "c");
-    if (output.getHeaderValues("x-list").count !== 3) throw new Error("append");
-    output.removeHeader("x-one");
-    if (output.getHeader("x-one") !== null) throw new Error("remove");
-    output.setTimeout(30000);
-    if (output.headersSent() || output.writableEnded()) throw new Error("initial");
+    responseHeaders(output);
     const writeFailure = output.onError((e: Error): void => { throw new Error(e.message); });
     const writeTimer = output.onTimeout((): void => { throw new Error("unexpected write timeout"); });
     const finished = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
@@ -165,6 +154,47 @@ async function raw(port: uint32, wire: string): Task<string> {
     return await text(move(socket));
 }
 
+function responseHeaders(output: ServerResponse): void {
+    output.setStatusCode(201);
+    if (output.statusCode() !== 201) throw new Error("code");
+    output.setHeader("x-one", "yes");
+    if ((output.getHeader("x-one") ?? "") !== "yes") throw new Error("header");
+    output.setHeaderValues("x-list", ["a", "b"]);
+    if (output.getHeaderValues("x-list").count !== 2) throw new Error("values");
+    output.appendHeader("x-list", "c");
+    if (output.getHeaderValues("x-list").count !== 3) throw new Error("append");
+    output.removeHeader("x-one");
+    if (output.getHeader("x-one") !== null) throw new Error("remove");
+    output.setTimeout(30000);
+    if (output.headersSent() || output.writableEnded()) throw new Error("initial");
+}
+
+function timeoutsAndLimits(server: Server): void {
+    server.setKeepAliveTimeout(5000);
+    if (server.keepAliveTimeout() !== 5000) throw new Error("keep alive");
+    server.setHeadersTimeout(30000);
+    if (server.headersTimeout() !== 30000) throw new Error("headers timeout");
+    server.setRequestTimeout(30000);
+    if (server.requestTimeout() !== 30000) throw new Error("request timeout");
+    server.setTimeout(10000);
+    if (server.timeout() !== 10000) throw new Error("timeout");
+    server.setMaxHeadersCount(100);
+    if (server.maxHeadersCount() !== 100) throw new Error("max headers");
+    server.setMaxRequestsPerSocket(10);
+    if (server.maxRequestsPerSocket() !== 10) throw new Error("max requests");
+}
+
+async function requests(port: uint32): Task<void> {
+    const bytes = await exchange(port, "/bytes", "POST", "abc", 201);
+    if (bytes !== "hi!") throw new Error("bytes");
+    const headBody = await exchange(port, "/head", "GET", "", 203);
+    if (headBody !== "done") throw new Error("head body");
+    const flushBody = await exchange(port, "/flush", "GET", "", 200);
+    if (flushBody !== "ok") throw new Error("flush body");
+    const valuesBody = await exchange(port, "/values", "POST", "xyz", 200);
+    if (valuesBody !== "v") throw new Error("values body");
+}
+
 export async function main(): Task<void> {
     const server = createServer(new ServerOptions(), handle);
     const started = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
@@ -184,30 +214,12 @@ export async function main(): Task<void> {
     const checkExp = server.onCheckExpectation(checkExpectation);
     const upgradeSub = server.onUpgrade(upgrade);
     const connectSub = server.onConnect(connectRoute);
-    server.setKeepAliveTimeout(5000);
-    if (server.keepAliveTimeout() !== 5000) throw new Error("keep alive");
-    server.setHeadersTimeout(30000);
-    if (server.headersTimeout() !== 30000) throw new Error("headers timeout");
-    server.setRequestTimeout(30000);
-    if (server.requestTimeout() !== 30000) throw new Error("request timeout");
-    server.setTimeout(10000);
-    if (server.timeout() !== 10000) throw new Error("timeout");
-    server.setMaxHeadersCount(100);
-    if (server.maxHeadersCount() !== 100) throw new Error("max headers");
-    server.setMaxRequestsPerSocket(10);
-    if (server.maxRequestsPerSocket() !== 10) throw new Error("max requests");
+    timeoutsAndLimits(server);
     const address = await server.listen(0, "127.0.0.1");
     if (address.port === 0) throw new Error("port");
     if (!started.value.load() || server.address() === null) throw new Error("address");
     listening.close();
-    const bytes = await exchange(address.port, "/bytes", "POST", "abc", 201);
-    if (bytes !== "hi!") throw new Error("bytes");
-    const headBody = await exchange(address.port, "/head", "GET", "", 203);
-    if (headBody !== "done") throw new Error("head body");
-    const flushBody = await exchange(address.port, "/flush", "GET", "", 200);
-    if (flushBody !== "ok") throw new Error("flush body");
-    const valuesBody = await exchange(address.port, "/values", "POST", "xyz", 200);
-    if (valuesBody !== "v") throw new Error("values body");
+    await requests(address.port);
     const cont = await raw(address.port, "POST /continue HTTP/1.1\r\nHost: 127.0.0.1\r\nExpect: 100-continue\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi");
     if (!cont.startsWith("HTTP/1.1 100 Continue")) throw new Error("continue");
     const exp = await raw(address.port, "POST /expect HTTP/1.1\r\nHost: 127.0.0.1\r\nExpect: 200-ok\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");

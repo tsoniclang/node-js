@@ -2,6 +2,44 @@ import { MessageChannel, MessagePort } from "node:worker_threads";
 import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
 
+async function binaryMessages(channel: owned<MessageChannel>, signal: owned<Shared<EventEmitter<string>>>): Task<MessageChannel> {
+    const bytesTask = once(signal.value, "step");
+    let payload: uint8[] = [0, 127, 255];
+    channel.port1.postMessage(move(payload));
+    const bytes = await move(bytesTask);
+    if (bytes !== "bytes") throw new Error("bytes delivery");
+
+    const emptyTask = once(signal.value, "step");
+    let empty: uint8[] = [];
+    channel.port1.postMessage(move(empty));
+    const zero = await move(emptyTask);
+    if (zero !== "empty") throw new Error("empty bytes delivery");
+    return move(channel);
+}
+
+function closeChannel(channel: MessageChannel): void {
+    channel.port1.close();
+    channel.port1.close();
+    channel.port2.close();
+    channel.port2.close();
+    if (!channel.port1.isClosed() || !channel.port2.isClosed()) throw new Error("port still open");
+    stdout().write("closed\n");
+    try {
+        channel.port1.postMessage("late");
+        throw new Error("closed post succeeded");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_CLOSED_MESSAGE_PORT")) throw move(error);
+        stdout().write("post closed\n");
+    }
+    try {
+        channel.port2.postMessage("late");
+        throw new Error("closed post succeeded");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_CLOSED_MESSAGE_PORT")) throw move(error);
+        stdout().write("post closed 2\n");
+    }
+}
+
 export async function main(): Task<void> {
     const channel = new MessageChannel();
     if (channel.port1.isClosed() || channel.port2.isClosed()) throw new Error("new channel is closed");
@@ -49,39 +87,10 @@ export async function main(): Task<void> {
     removable.close();
     if (!removable.isClosed()) throw new Error("listener still open");
 
-    const bytesTask = once(signal.value, "step");
-    let payload: uint8[] = [0, 127, 255];
-    channel.port1.postMessage(move(payload));
-    const bytes = await move(bytesTask);
-    if (bytes !== "bytes") throw new Error("bytes delivery");
-
-    const emptyTask = once(signal.value, "step");
-    let empty: uint8[] = [];
-    channel.port1.postMessage(move(empty));
-    const zero = await move(emptyTask);
-    if (zero !== "empty") throw new Error("empty bytes delivery");
+    const delivered = await binaryMessages(move(channel), move(signal));
 
     active.close();
     active.close();
     if (!active.isClosed()) throw new Error("active listener still open");
-    channel.port1.close();
-    channel.port1.close();
-    channel.port2.close();
-    channel.port2.close();
-    if (!channel.port1.isClosed() || !channel.port2.isClosed()) throw new Error("port still open");
-    stdout().write("closed\n");
-    try {
-        channel.port1.postMessage("late");
-        throw new Error("closed post succeeded");
-    } catch (error) {
-        if (!error.message.startsWith("ERR_CLOSED_MESSAGE_PORT")) throw move(error);
-        stdout().write("post closed\n");
-    }
-    try {
-        channel.port2.postMessage("late");
-        throw new Error("closed post succeeded");
-    } catch (error) {
-        if (!error.message.startsWith("ERR_CLOSED_MESSAGE_PORT")) throw move(error);
-        stdout().write("post closed 2\n");
-    }
+    closeChannel(delivered);
 }

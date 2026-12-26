@@ -1,4 +1,4 @@
-import { createServer, connect, ServerHttp2Session, ServerHttp2Stream, ServerOptions, ClientSessionOptions, ClientSessionRequestOptions, Settings } from "node:http2";
+import { createServer, connect, Server, ClientHttp2Session, ServerHttp2Session, ServerHttp2Stream, ServerOptions, ClientSessionOptions, ClientSessionRequestOptions, Settings } from "node:http2";
 import { Headers } from "node:http";
 import { stdout } from "node:process";
 
@@ -24,17 +24,7 @@ async function succeed(stream: owned<ServerHttp2Stream>, headers: owned<Headers>
     stream.respond(response, true);
 }
 
-export async function main(): Task<void> {
-    let settings = new Settings();
-    settings.maxFrameSize = 12;
-    let config = new ServerOptions();
-    config.settings = move(settings);
-    try {
-        const bad = createServer(config);
-    } catch (error) {
-        if (error.message.startsWith("ERR_HTTP2_INVALID_SETTING_VALUE")) stdout().write("settings\n");
-    }
-    const server = createServer();
+async function invalidSettings(server: Server): Task<void> {
     let clientSettings = new Settings();
     clientSettings.maxFrameSize = 12;
     let clientOptions = new ClientSessionOptions();
@@ -47,17 +37,9 @@ export async function main(): Task<void> {
     try { await move(open); }
     catch (error) { if (error.message.startsWith("ERR_HTTP2_INVALID_SETTING_VALUE:")) rejected += 1; else throw move(error); }
     if (rejected !== 2) throw new Error("expected validation at await");
-    const errors = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const target = copy(errors);
-    const monitor = server.onError(move((error: Error): void => {
-        if (error.message === "handler failed") target.value.store(target.value.load() + 1);
-    }));
-    const listener = server.onStream(fail);
-    const address = await server.listen(0, "127.0.0.1");
-    const authority = `http://127.0.0.1:${address.port}`;
-    const session = await connect(authority);
-    let headers = new Headers();
-    headers.set(":method", "GET");
+}
+
+async function invalidHeaders(session: ClientHttp2Session): Task<void> {
     let invalid = new Headers();
     invalid.set(":other", "x");
     try { session.request(invalid); throw new Error("accepted unknown pseudo-header"); }
@@ -72,14 +54,12 @@ export async function main(): Task<void> {
     const incorrect = session.request(wrong);
     try { await incorrect.responseHeaders(); throw new Error("accepted request status"); }
     catch (error) { if (!error.message.startsWith("ERR_HTTP2_STREAM_ERROR:")) throw move(error); }
-    const first = session.request(headers);
-    if (first.destroyed()) throw new Error("new stream destroyed");
-    try {
-        const result = await first.responseHeaders();
-    } catch {
-        stdout().write("closed\n");
-    }
-    listener.close();
+}
+
+async function streamRecovery(
+    server: owned<Server>, session: owned<ClientHttp2Session>,
+    headers: owned<Headers>, errors: owned<Shared<Atomic<uint32>>>
+): Task<Server> {
     const early = server.onStream(rejectCall);
     const second = session.request(headers);
     let failed = false;
@@ -113,6 +93,12 @@ export async function main(): Task<void> {
     if (end !== null) throw new Error("nonempty");
     await session.close();
     good.close();
+    return move(server);
+}
+
+async function sessionFailures(
+    server: owned<Server>, authority: string, errors: owned<Shared<Atomic<uint32>>>
+): Task<Server> {
     const failure = server.onSession(async (session: owned<ServerHttp2Session>): Task<void> => {
         throw new Error("handler failed");
     });
@@ -133,8 +119,45 @@ export async function main(): Task<void> {
     }
     if (errors.value.load() !== 4) throw new Error("session callback failure not delivered");
     synchronous.close();
+    return move(server);
+}
+
+export async function main(): Task<void> {
+    let settings = new Settings();
+    settings.maxFrameSize = 12;
+    let config = new ServerOptions();
+    config.settings = move(settings);
+    try {
+        const bad = createServer(config);
+    } catch (error) {
+        if (error.message.startsWith("ERR_HTTP2_INVALID_SETTING_VALUE")) stdout().write("settings\n");
+    }
+    const server = createServer();
+    await invalidSettings(server);
+    const errors = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const target = copy(errors);
+    const monitor = server.onError(move((error: Error): void => {
+        if (error.message === "handler failed") target.value.store(target.value.load() + 1);
+    }));
+    const listener = server.onStream(fail);
+    const address = await server.listen(0, "127.0.0.1");
+    const authority = `http://127.0.0.1:${address.port}`;
+    const session = await connect(authority);
+    let headers = new Headers();
+    headers.set(":method", "GET");
+    await invalidHeaders(session);
+    const first = session.request(headers);
+    if (first.destroyed()) throw new Error("new stream destroyed");
+    try {
+        const result = await first.responseHeaders();
+    } catch {
+        stdout().write("closed\n");
+    }
+    listener.close();
+    const recovered = await streamRecovery(move(server), move(session), move(headers), copy(errors));
+    const checked = await sessionFailures(move(recovered), authority, move(errors));
     monitor.close();
-    await server.close();
+    await checked.close();
     try {
         const refused = await connect(authority);
         refused.destroy();

@@ -16,25 +16,29 @@ function abandonClose(handle: FileHandle): void {
     const unused = handle.close();
 }
 
+function closeSyncHandle(path: string): void {
+    const syncHandle = openSync(path, new OpenOptions("r+"));
+    if (syncHandle.isClosed()) throw new Error("sync open closed");
+    let buffer: uint8[] = [0, 0, 0, 0];
+    if (readSync(syncHandle, buffer, 0) !== 4) throw new Error("sync read");
+    closeSync(syncHandle);
+    if (!syncHandle.isClosed()) throw new Error("sync closed state");
+    closeSync(syncHandle);
+    if (!syncHandle.isClosed()) throw new Error("sync close idempotent");
+
+    try { readSync(syncHandle, buffer, 0); throw new Error("closed read accepted"); }
+    catch (error) { if (!error.message.startsWith("EBADF")) throw move(error); stdout().write("sync read closed\n"); }
+    try { writeSync(syncHandle, "x", 0); throw new Error("closed write accepted"); }
+    catch (error) { if (!error.message.startsWith("EBADF")) throw move(error); stdout().write("sync write closed\n"); }
+    closeSync(syncHandle);
+    if (!syncHandle.isClosed()) throw new Error("sync close again");
+}
+
 export async function main(): Task<void> {
     const path = "test-handle-2.txt";
     try {
         writeFileSync(path, "abcd");
-        const syncHandle = openSync(path, new OpenOptions("r+"));
-        if (syncHandle.isClosed()) throw new Error("sync open closed");
-        let buffer: uint8[] = [0, 0, 0, 0];
-        if (readSync(syncHandle, buffer, 0) !== 4) throw new Error("sync read");
-        closeSync(syncHandle);
-        if (!syncHandle.isClosed()) throw new Error("sync closed state");
-        closeSync(syncHandle);
-        if (!syncHandle.isClosed()) throw new Error("sync close idempotent");
-
-        try { readSync(syncHandle, buffer, 0); throw new Error("closed read accepted"); }
-        catch (error) { if (!error.message.startsWith("EBADF")) throw move(error); stdout().write("sync read closed\n"); }
-        try { writeSync(syncHandle, "x", 0); throw new Error("closed write accepted"); }
-        catch (error) { if (!error.message.startsWith("EBADF")) throw move(error); stdout().write("sync write closed\n"); }
-        closeSync(syncHandle);
-        if (!syncHandle.isClosed()) throw new Error("sync close again");
+        closeSyncHandle(path);
 
         const asyncHandle = await open(path, new OpenOptions("r+"));
         const firstClose = asyncHandle.close();

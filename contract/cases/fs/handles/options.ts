@@ -11,34 +11,38 @@ import {
 import { open } from "node:fs/promises";
 import { stdout } from "node:process";
 
+async function validateOpening(path: string, missing: string): Task<void> {
+    const defaults = new OpenOptions("w");
+    if (defaults.flags !== "w" || defaults.mode !== null) throw new Error("defaults");
+    stdout().write("options default\n");
+
+    writeFileSync(path, "LONG");
+    const badFlags = new OpenOptions("not-a-flag");
+    try { openSync(path, badFlags); throw new Error("bad flags sync accepted"); }
+    catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error); stdout().write("invalid flags sync\n"); }
+    const badFlagsTask = open(path, badFlags);
+    try { await move(badFlagsTask); throw new Error("bad flags task accepted"); }
+    catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error); stdout().write("invalid flags task\n"); }
+
+    const existing = new OpenOptions("wx");
+    try { openSync(path, existing); throw new Error("wx sync accepted"); }
+    catch (error) { if (!error.message.startsWith("EEXIST")) throw move(error); stdout().write("exists sync\n"); }
+    const existingTask = open(path, existing);
+    try { await move(existingTask); throw new Error("wx task accepted"); }
+    catch (error) { if (!error.message.startsWith("EEXIST")) throw move(error); stdout().write("exists task\n"); }
+
+    try { openSync(missing); throw new Error("missing sync accepted"); }
+    catch (error) { if (!error.message.startsWith("ENOENT")) throw move(error); stdout().write("missing sync\n"); }
+    const missingTask = open(missing);
+    try { await move(missingTask); throw new Error("missing task accepted"); }
+    catch (error) { if (!error.message.startsWith("ENOENT")) throw move(error); stdout().write("missing task\n"); }
+}
+
 export async function main(): Task<void> {
     const path = "test-handle-3.txt";
     const missing = "test-handle-missing.txt";
     try {
-        const defaults = new OpenOptions("w");
-        if (defaults.flags !== "w" || defaults.mode !== null) throw new Error("defaults");
-        stdout().write("options default\n");
-
-        writeFileSync(path, "LONG");
-        const badFlags = new OpenOptions("not-a-flag");
-        try { openSync(path, badFlags); throw new Error("bad flags sync accepted"); }
-        catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error); stdout().write("invalid flags sync\n"); }
-        const badFlagsTask = open(path, badFlags);
-        try { await move(badFlagsTask); throw new Error("bad flags task accepted"); }
-        catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error); stdout().write("invalid flags task\n"); }
-
-        const existing = new OpenOptions("wx");
-        try { openSync(path, existing); throw new Error("wx sync accepted"); }
-        catch (error) { if (!error.message.startsWith("EEXIST")) throw move(error); stdout().write("exists sync\n"); }
-        const existingTask = open(path, existing);
-        try { await move(existingTask); throw new Error("wx task accepted"); }
-        catch (error) { if (!error.message.startsWith("EEXIST")) throw move(error); stdout().write("exists task\n"); }
-
-        try { openSync(missing); throw new Error("missing sync accepted"); }
-        catch (error) { if (!error.message.startsWith("ENOENT")) throw move(error); stdout().write("missing sync\n"); }
-        const missingTask = open(missing);
-        try { await move(missingTask); throw new Error("missing task accepted"); }
-        catch (error) { if (!error.message.startsWith("ENOENT")) throw move(error); stdout().write("missing task\n"); }
+        await validateOpening(path, missing);
 
         const rw = await open(path, new OpenOptions("r+"));
         const wrote = await rw.write("Z", 1);

@@ -6,28 +6,7 @@ import {
 import { open } from "node:fs/promises";
 import { stdout } from "node:process";
 
-export async function main(): Task<void> {
-    const path = "empty-io.txt";
-    writeFileSync(path, "ABC");
-
-    let options = new OpenOptions("r+");
-    options.mode = 384;
-    const file = await open(path, options);
-    try {
-        let empty: uint8[] = [];
-        if (file.readSync(empty, null) !== 0) throw new Error("empty readSync");
-        if (file.writeSync(empty, null) !== 0) throw new Error("empty bytes writeSync");
-        if (file.writeSync("", null) !== 0) throw new Error("empty string writeSync");
-        if (await file.write("", null) !== 0) throw new Error("empty async string");
-        if (await file.write(move(empty), null) !== 0) throw new Error("empty async bytes");
-        const none = await file.read(null, 0);
-        if (none.count !== 0) throw new Error("zero async read");
-        const first = await file.read(null, 1);
-        if (first.count !== 1 || first[0] !== 65) throw new Error("cursor changed");
-    } finally {
-        file.closeSync();
-    }
-
+async function readOnlyWrites(path: string): Task<void> {
     const readOnly = await open(path, new OpenOptions("r"));
     try {
         const badText = readOnly.write("x", null);
@@ -52,6 +31,31 @@ export async function main(): Task<void> {
     } finally {
         readOnly.closeSync();
     }
+}
+
+export async function main(): Task<void> {
+    const path = "empty-io.txt";
+    writeFileSync(path, "ABC");
+
+    let options = new OpenOptions("r+");
+    options.mode = 384;
+    const file = await open(path, options);
+    try {
+        let empty: uint8[] = [];
+        if (file.readSync(empty, null) !== 0) throw new Error("empty readSync");
+        if (file.writeSync(empty, null) !== 0) throw new Error("empty bytes writeSync");
+        if (file.writeSync("", null) !== 0) throw new Error("empty string writeSync");
+        if (await file.write("", null) !== 0) throw new Error("empty async string");
+        if (await file.write(move(empty), null) !== 0) throw new Error("empty async bytes");
+        const none = await file.read(null, 0);
+        if (none.count !== 0) throw new Error("zero async read");
+        const first = await file.read(null, 1);
+        if (first.count !== 1 || first[0] !== 65) throw new Error("cursor changed");
+    } finally {
+        file.closeSync();
+    }
+
+    await readOnlyWrites(path);
 
     const writeOnly = await open(path, new OpenOptions("a"));
     try {

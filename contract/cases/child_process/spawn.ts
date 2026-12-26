@@ -9,7 +9,7 @@ function expectBytes(actual: Slice<uint8>, expected: Slice<uint8>, label: string
     }
 }
 
-export async function main(): Task<void> {
+async function invalidLaunchAndTimeout(): Task<void> {
     try {
         spawn("bad\x00file");
         throw new Error("spawn accepted NUL");
@@ -27,6 +27,10 @@ export async function main(): Task<void> {
     options.timeout = 200;
     const stopped = await execFile(execPath(), ["-e", "setTimeout(() => {}, 30000)"], options);
     if (stopped.exitCode !== null || (stopped.signal ?? "") !== "SIGTERM") throw new Error("timeout signal");
+}
+
+export async function main(): Task<void> {
+    await invalidLaunchAndTimeout();
     const helloBytes: uint8[] = [111, 117, 116, 58, 104, 101, 108, 108, 111];
     const badBytes: uint8[] = [111, 117, 116, 58, 98, 97, 100];
     const errBytes: uint8[] = [101, 114, 114];

@@ -46,7 +46,7 @@ async function openFailure(): Task<void> {
     if (!bad.isClosed()) throw new Error("failed read close");
 }
 
-export async function main(): Task<void> {
+async function encodingsAndDefaults(): Task<void> {
     writeFileSync("data.txt", "abcdef");
     if (readFileSync("data.txt", "ASCII") !== "abcdef") throw new Error("ascii");
     if (readFileSync("data.txt", "utf16le") !== "扡摣晥") throw new Error("utf16le");
@@ -59,6 +59,10 @@ export async function main(): Task<void> {
     await fresh.end();
     fresh.close();
     if (readFileSync("fresh.txt", "utf8") !== "created") throw new Error("default file");
+}
+
+export async function main(): Task<void> {
+    await encodingsAndDefaults();
     let input = new StreamOptions();
     const found = globSync("*.txt", new GlobOptions());
     if (found.count !== 2) throw new Error("glob count");

@@ -1,7 +1,7 @@
 import { URL, urlToHttpOptions } from "node:url";
 import { stdout } from "node:process";
 
-export function main(): void {
+function partsAndSetters(): void {
     const full = new URL("https://user:pass@example.test:8443/a/b?x=1&x=2#frag", null);
     if (full.href() !== "https://user:pass@example.test:8443/a/b?x=1&x=2#frag") throw new Error("href");
     if (full.origin() !== "https://example.test:8443" || full.protocol() !== "https:") throw new Error("origin");
@@ -44,6 +44,10 @@ export function main(): void {
     if (mutable.search() !== "?q=a+b" || mutable.hash() !== "#frag") throw new Error("set search hash");
     if (mutable.href() !== "https://alice:secret@example.test/a%20b?q=a+b#frag") throw new Error("set full href");
     stdout().write("setters\n");
+}
+
+export function main(): void {
+    partsAndSetters();
     const authority = new URL("http://example.test/old", null);
     authority.setPort("8080");
     if (authority.port() !== "8080" || authority.host() !== "example.test:8080") throw new Error("port");

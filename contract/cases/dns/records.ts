@@ -97,39 +97,7 @@ async function resolverQueries(resolver: owned<Resolver>): Task<Resolver> {
     return move(resolver);
 }
 
-export async function main(): Task<void> {
-    const server = "127.0.0.1:0";
-    setServers([server]);
-    await domainQueries();
-    check(getServers()[0] === server, "shared servers");
-    const caa = await resolveCaa("record.test");
-    check(caa.count === 1 && caa[0].tag === "issue" && caa[0].critical === 128 && caa[0].value === "ca.test", "CAA query");
-    const custom = await resolveCaa("custom.test");
-    check(custom[0].tag === "validation" && custom[0].value === "example", "custom CAA tag");
-    const naptr = await resolveNaptr("record.test");
-    check(naptr[0].service === "SIP+D2U" && naptr[0].replacement === "sip.test", "NAPTR query");
-    const soa = await resolveSoa("record.test");
-    check(soa.serial === 1 && soa.minttl === 5, "SOA query");
-    const txt = await resolveTxt("record.test");
-    check(txt.count === 1 && txt[0].count === 2 && txt[0][1] === "two", "TXT grouping");
-    const tlsa = await resolveTlsa("record.test");
-    check(tlsa[0].data[2] === 255, "TLSA query");
-    const alias = await resolveAny("alias.test");
-    const first: borrow<AnyRecord> = alias[0];
-    check(is<AnyCnameRecord>(first) && first.value === "target.test" && first.type === "CNAME", "alias");
-    mixed(await resolveAny("record.test"));
-
-    const configured = new Resolver(new ResolverOptions(1000, 1));
-    configured.setServers([server]);
-    check(configured.getServers()[0] === server, "resolver servers");
-    configured.setLocalAddress("127.0.0.1");
-    const resolver = await resolverQueries(move(configured));
-    for (const order of ["verbatim", "ipv4first", "ipv6first"]) {
-        setDefaultResultOrder(order);
-        check(getDefaultResultOrder() === order, "lookup order");
-    }
-    const service = await lookupService("127.0.0.1", 80);
-    check(!service.hostname.isEmpty && !service.service.isEmpty, "lookup service");
+async function resolverErrors(resolver: owned<Resolver>): Task<void> {
     let rejected = 0;
     try { setDefaultResultOrder("unknown"); }
     catch (error) { if (error.message.startsWith("ERR_INVALID_ARG_VALUE:")) rejected += 1; }
@@ -165,5 +133,41 @@ export async function main(): Task<void> {
     try { await lookup("127.0.0.1", options); }
     catch (error) { if (error.message.startsWith("ERR_INVALID_ARG_VALUE:")) rejected += 1; }
     check(rejected === 11, "resolver errors");
+}
+
+export async function main(): Task<void> {
+    const server = "127.0.0.1:0";
+    setServers([server]);
+    await domainQueries();
+    check(getServers()[0] === server, "shared servers");
+    const caa = await resolveCaa("record.test");
+    check(caa.count === 1 && caa[0].tag === "issue" && caa[0].critical === 128 && caa[0].value === "ca.test", "CAA query");
+    const custom = await resolveCaa("custom.test");
+    check(custom[0].tag === "validation" && custom[0].value === "example", "custom CAA tag");
+    const naptr = await resolveNaptr("record.test");
+    check(naptr[0].service === "SIP+D2U" && naptr[0].replacement === "sip.test", "NAPTR query");
+    const soa = await resolveSoa("record.test");
+    check(soa.serial === 1 && soa.minttl === 5, "SOA query");
+    const txt = await resolveTxt("record.test");
+    check(txt.count === 1 && txt[0].count === 2 && txt[0][1] === "two", "TXT grouping");
+    const tlsa = await resolveTlsa("record.test");
+    check(tlsa[0].data[2] === 255, "TLSA query");
+    const alias = await resolveAny("alias.test");
+    const first: borrow<AnyRecord> = alias[0];
+    check(is<AnyCnameRecord>(first) && first.value === "target.test" && first.type === "CNAME", "alias");
+    mixed(await resolveAny("record.test"));
+
+    const configured = new Resolver(new ResolverOptions(1000, 1));
+    configured.setServers([server]);
+    check(configured.getServers()[0] === server, "resolver servers");
+    configured.setLocalAddress("127.0.0.1");
+    const resolver = await resolverQueries(move(configured));
+    for (const order of ["verbatim", "ipv4first", "ipv6first"]) {
+        setDefaultResultOrder(order);
+        check(getDefaultResultOrder() === order, "lookup order");
+    }
+    const service = await lookupService("127.0.0.1", 80);
+    check(!service.hostname.isEmpty && !service.service.isEmpty, "lookup service");
+    await resolverErrors(move(resolver));
     stdout().write("records ok\n");
 }

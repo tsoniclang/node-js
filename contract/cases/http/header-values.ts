@@ -25,7 +25,7 @@ async function respond(input: owned<IncomingMessage>, output: owned<ServerRespon
     await output.end("done");
 }
 
-export async function main(): Task<void> {
+function copiedHeaderValues(): void {
     let headers = new Headers();
     let dup: string[] = [];
     dup.add("d");
@@ -40,6 +40,10 @@ export async function main(): Task<void> {
     expectList(leakedHeaders, dupExpected);
     leakedHeaders.add("bad");
     expectList(headers.getValues("x-dup"), dupExpected);
+}
+
+export async function main(): Task<void> {
+    copiedHeaderValues();
 
     const server = createServer(respond);
     const address = await server.listen(0, "127.0.0.1");

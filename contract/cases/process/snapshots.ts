@@ -3,6 +3,22 @@ import { CpuUsage, threadCpuUsage, stdout, versions, resourceUsage, cpuUsage, me
 import { EventEmitter, once } from "node:events";
 import { setImmediate } from "node:timers/promises";
 
+function invalidUsage(): void {
+    const invalid = new CpuUsage(-1, 0);
+    try {
+        cpuUsage(invalid);
+        throw new Error("negative process usage");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
+    }
+    try {
+        threadCpuUsage(invalid);
+        throw new Error("negative thread usage");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
+    }
+}
+
 export async function main(): Task<void> {
     const cancelled = onExit((code: int32): void => { stdout().write("unexpected"); });
     cancelled.close();
@@ -40,19 +56,7 @@ export async function main(): Task<void> {
         }
         if (!rejected) throw new Error("expected invalid listener");
     }
-    const invalid = new CpuUsage(-1, 0);
-    try {
-        cpuUsage(invalid);
-        throw new Error("negative process usage");
-    } catch (error) {
-        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
-    }
-    try {
-        threadCpuUsage(invalid);
-        throw new Error("negative thread usage");
-    } catch (error) {
-        if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
-    }
+    invalidUsage();
     const start = hrtime();
     const usage = cpuUsage();
     const memory = memoryUsage();

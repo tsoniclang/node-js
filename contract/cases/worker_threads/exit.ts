@@ -61,21 +61,7 @@ async function workerInput(): Task<void> {
     if (!view.isClosed() || !input.destroyed() || !input.isClosed()) throw new Error("open after close");
 }
 
-export async function main(): Task<void> {
-    if (!isMainThread()) {
-        workerBoundary();
-        await workerInput();
-        const data = workerData();
-        if (!is<string>(data)) throw new Error("missing data");
-        const first = parentPort();
-        const second = parentPort();
-        if (first === null || second === null) throw new Error("missing parent");
-        first.close();
-        if (!second.isClosed()) throw new Error("aliases disagree");
-        second.close();
-        stdout().write(data);
-        return;
-    }
+async function parent(): Task<void> {
     const signal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
     const exitLink = signal.weak();
     let options = new WorkerOptions();
@@ -132,4 +118,22 @@ export async function main(): Task<void> {
     }
     fail.close();
     stdout().write("missing entry\n");
+}
+
+export async function main(): Task<void> {
+    if (!isMainThread()) {
+        workerBoundary();
+        await workerInput();
+        const data = workerData();
+        if (!is<string>(data)) throw new Error("missing data");
+        const first = parentPort();
+        const second = parentPort();
+        if (first === null || second === null) throw new Error("missing parent");
+        first.close();
+        if (!second.isClosed()) throw new Error("aliases disagree");
+        second.close();
+        stdout().write(data);
+        return;
+    }
+    await parent();
 }

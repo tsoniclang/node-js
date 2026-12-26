@@ -2,32 +2,36 @@ import { OpenOptions, existsSync, readFileSync, unlinkSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { stdout } from "node:process";
 
+async function writeAndTruncate(path: string): Task<void> {
+    const writer = await open(path, new OpenOptions("w+"));
+    let written = await writer.write("1234", null);
+    if (written !== 4) throw new Error("write cursor");
+    let patch: uint8[] = [0x41, 0x42];
+    written = await writer.write(move(patch), 1);
+    if (written !== 2) throw new Error("write position");
+    written = await writer.write("Z", null);
+    if (written !== 1) throw new Error("write after position");
+    written = await writer.write("C", 2);
+    if (written !== 1) throw new Error("write overwrite");
+    let empty: uint8[] = [];
+    written = await writer.write(move(empty), 0);
+    if (written !== 0) throw new Error("write empty");
+    const five = await writer.stat();
+    if (five.size !== 5 || !five.isFile() || five.isDirectory() || five.isSymbolicLink()) {
+        throw new Error("stat five");
+    }
+    await writer.truncate(3);
+    const three = await writer.stat();
+    if (three.size !== 3 || !three.isFile()) throw new Error("stat three");
+    await writer.sync();
+    await writer.close();
+    if (!writer.isClosed()) throw new Error("writer closed");
+}
+
 export async function main(): Task<void> {
     const path = "test-handle-1.txt";
     try {
-        const writer = await open(path, new OpenOptions("w+"));
-        let written = await writer.write("1234", null);
-        if (written !== 4) throw new Error("write cursor");
-        let patch: uint8[] = [0x41, 0x42];
-        written = await writer.write(move(patch), 1);
-        if (written !== 2) throw new Error("write position");
-        written = await writer.write("Z", null);
-        if (written !== 1) throw new Error("write after position");
-        written = await writer.write("C", 2);
-        if (written !== 1) throw new Error("write overwrite");
-        let empty: uint8[] = [];
-        written = await writer.write(move(empty), 0);
-        if (written !== 0) throw new Error("write empty");
-        const five = await writer.stat();
-        if (five.size !== 5 || !five.isFile() || five.isDirectory() || five.isSymbolicLink()) {
-            throw new Error("stat five");
-        }
-        await writer.truncate(3);
-        const three = await writer.stat();
-        if (three.size !== 3 || !three.isFile()) throw new Error("stat three");
-        await writer.sync();
-        await writer.close();
-        if (!writer.isClosed()) throw new Error("writer closed");
+        await writeAndTruncate(path);
 
         const reader = await open(path, new OpenOptions("r+"));
         const head = await reader.read(null, 2);

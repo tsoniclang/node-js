@@ -5,47 +5,7 @@ import { access, appendFile, chmod, chown, cp, glob, lchown, link, lstat, lutime
     rm, rmdir, stat, symlink, truncate, utimes } from "node:fs/promises";
 import { stdout } from "node:process";
 
-export async function main(): Task<void> {
-    mkdirSync("original");
-    mkdirSync("original/sub");
-    const path = "original/sub/a.txt";
-    writeFileSync(path, "ABC");
-    accessSync(path);
-    accessSync(path, constants.F_OK);
-    await access(path);
-    await access(path, constants.R_OK | constants.W_OK);
-    chmodSync(path, 448);
-    accessSync(path, constants.X_OK);
-    chmodSync(path, 4096);
-    try { accessSync(path, constants.X_OK); throw new Error("unexpected execute bit"); }
-    catch (error) { if (!error.message.startsWith("EACCES")) throw move(error); }
-    await chmod(path, 65535);
-    await access(path, constants.X_OK);
-    await chmod(path, 384);
-    chownSync(path, -1, -1);
-    await chown(path, -1, -1);
-    await appendFile(path, "D");
-    let data: uint8[] = [69, 70];
-    await appendFile(path, move(data));
-    if (readFileSync(path, "utf8") !== "ABCDEF") throw new Error("append");
-    await truncate(path, 4);
-    if (readFileSync(path, "utf8") !== "ABCD") throw new Error("truncate");
-    await link(path, "original/hard");
-    symlinkSync("sub/a.txt", "original/link", "file");
-    if (readlinkSync("original/link") !== "sub/a.txt") throw new Error("link");
-    await symlink("sub/a.txt", "original/one");
-    await symlink("sub", "original/two", "dir");
-    if ((await readlink("original/two")) !== "sub") throw new Error("readlink");
-    lchownSync("original/link", -1, -1);
-    await lchown("original/link", -1, -1);
-    lutimesSync("original/link", 123.0, 456.0);
-    if ((await lstat("original/link")).mtimeMs !== 456000.0) throw new Error("lutimesSync");
-    await lutimes("original/link", 123.0, 789.0);
-    if ((await lstat("original/link")).mtimeMs !== 789000.0) throw new Error("lutimes");
-    utimesSync(path, -1.0, -1.0);
-    if (statSync(path).mtimeMs < 1000000000000.0) throw new Error("negative time");
-    await utimes(path, 123.0, 456.0);
-    if ((await stat(path)).mtimeMs !== 456000.0) throw new Error("utimes");
+async function copyAndRemove(path: string): Task<void> {
     cpSync(path, "direct");
     await cp(path, "nested/file");
     if (readFileSync("nested/file", "utf8") !== "ABCD") throw new Error("cp");
@@ -101,5 +61,49 @@ export async function main(): Task<void> {
     rmdirSync("empty");
     mkdirSync("empty");
     await rmdir("empty");
+}
+
+export async function main(): Task<void> {
+    mkdirSync("original");
+    mkdirSync("original/sub");
+    const path = "original/sub/a.txt";
+    writeFileSync(path, "ABC");
+    accessSync(path);
+    accessSync(path, constants.F_OK);
+    await access(path);
+    await access(path, constants.R_OK | constants.W_OK);
+    chmodSync(path, 448);
+    accessSync(path, constants.X_OK);
+    chmodSync(path, 4096);
+    try { accessSync(path, constants.X_OK); throw new Error("unexpected execute bit"); }
+    catch (error) { if (!error.message.startsWith("EACCES")) throw move(error); }
+    await chmod(path, 65535);
+    await access(path, constants.X_OK);
+    await chmod(path, 384);
+    chownSync(path, -1, -1);
+    await chown(path, -1, -1);
+    await appendFile(path, "D");
+    let data: uint8[] = [69, 70];
+    await appendFile(path, move(data));
+    if (readFileSync(path, "utf8") !== "ABCDEF") throw new Error("append");
+    await truncate(path, 4);
+    if (readFileSync(path, "utf8") !== "ABCD") throw new Error("truncate");
+    await link(path, "original/hard");
+    symlinkSync("sub/a.txt", "original/link", "file");
+    if (readlinkSync("original/link") !== "sub/a.txt") throw new Error("link");
+    await symlink("sub/a.txt", "original/one");
+    await symlink("sub", "original/two", "dir");
+    if ((await readlink("original/two")) !== "sub") throw new Error("readlink");
+    lchownSync("original/link", -1, -1);
+    await lchown("original/link", -1, -1);
+    lutimesSync("original/link", 123.0, 456.0);
+    if ((await lstat("original/link")).mtimeMs !== 456000.0) throw new Error("lutimesSync");
+    await lutimes("original/link", 123.0, 789.0);
+    if ((await lstat("original/link")).mtimeMs !== 789000.0) throw new Error("lutimes");
+    utimesSync(path, -1.0, -1.0);
+    if (statSync(path).mtimeMs < 1000000000000.0) throw new Error("negative time");
+    await utimes(path, 123.0, 456.0);
+    if ((await stat(path)).mtimeMs !== 456000.0) throw new Error("utimes");
+    await copyAndRemove(path);
     stdout().write("operations\n");
 }
