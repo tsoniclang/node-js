@@ -6,9 +6,10 @@ Product tree:
     src/child_process/options.ts     internal: option value conversion and signal validation
     src/process/environment.ts      nullable environment snapshot shared with worker_threads
     src/child_process/native.ts       option, result and exit records
-    src/child_process/platform.ts     ChildProcess and private launch declarations
-    src/child_process/platform.mjs    process and event bindings
-    src/child_process/platform.rules.json  handle identity, failure and callback rules
+    src/child_process/platform.ts     ChildProcess and stream adoption
+    src/child_process/bindings.ts     private launch declarations
+    src/child_process/bindings.mjs    process and event bindings
+    src/child_process/bindings.rules.json  handle identity, failure and callback rules
     contract/cases/child_process/            installed programs
     test/support/echo.mjs                    local child fixture copied by test/support/run.mjs
 
@@ -155,7 +156,7 @@ export function spawnSync(file: string, args: Slice<string>, options: SpawnSyncO
 ### JavaScript implementation
 
 The public overloads, argument conversion, result records and decoding
-are shared by both providers. The platform module supplies `ChildProcess`,
+are shared by both providers. The platform module supplies `ChildProcess`. The private bindings own
 `spawnProcess`, `spawnSyncProcess` and `execFileNative`. The root only
 re-exports the public class. The four option forms build the same private `NativeOptions` snapshot.
 The environment is copied after validating the requested signal. Keep
@@ -196,7 +197,7 @@ Use a single typed synchronous spawn result for all sync forms. Preserve stdout 
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/child_process/platform.ts`. Only this package can name them. The constructor
+`src/child_process/bindings.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
 A client stops only a child that it starts, verifies the exit signal,
@@ -229,4 +230,5 @@ limits. Wait explicitly for each expected listener before main returns.
 - `src/child_process.ts`
 - `src/child_process/native.ts`
 - `src/child_process/options.ts`
-- `src/child_process/platform.mjs`, `src/child_process/platform.rules.json`, `src/child_process/platform.ts`
+- `src/child_process/bindings.mjs`, `src/child_process/bindings.rules.json`, `src/child_process/bindings.ts`
+- `src/child_process/platform.ts`
