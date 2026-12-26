@@ -234,7 +234,7 @@ the error.
   supports terminal dimensions, color depth and cursor control. The stream
   views are for byte I/O. They do not expose terminal state.
   Closing a wrapper leaves the descriptor and raw mode owned by the process.
-- `WarningOptions` fields default to `null`: `type` null uses Node's default warning type, `code` and `detail` null mean absent. `emitWarning` delivers each warning to registered `onWarning` listeners on the program thread as an `Error` message plus the resolved type, code or `null`, and detail or `null`; without a listener Node's default warning output remains. Wrong option types fail with `ERR_INVALID_ARG_TYPE`, invalid text fails with `ERR_INVALID_ARG_VALUE`, and a listener failure is observed without becoming an unobserved rejection.
+- `WarningOptions` fields default to `null`: `type` null uses Node's default warning type, `code` and `detail` null mean absent. `emitWarning` delivers each warning to registered `onWarning` listeners on the program thread as an `Error` message plus the resolved type, code or `null`, and detail or `null`. Node's built-in warning reporter runs before user listeners even if a listener is present. A listener installed during delivery first sees the next warning. An Error argument supplies its own name, code and detail, ignoring the supplied options. Wrong option types fail with `ERR_INVALID_ARG_TYPE`, invalid text fails with `ERR_INVALID_ARG_VALUE`, and a listener failure is observed without becoming an unobserved rejection.
 - `resourceUsage()` returns a copied snapshot whose CPU times are microseconds, `maxRSS` is kilobytes and size fields are bytes; fault, I/O, IPC, signal and context-switch fields are counts. `availableMemory()` and `constrainedMemory()` return bytes as `int64`; `constrainedMemory()` returns `0` when the platform reports no memory constraint. `threadCpuUsage()` returns the current thread's microsecond user/system snapshot and `threadCpuUsage(previous)` subtracts the previous snapshot in the same way as `cpuUsage`. Values beyond the checked `int64` range fail with `ERR_OUT_OF_RANGE`.
 - `getuid`, `geteuid`, `getgid`, `getegid` return current `uint32` ids and `getgroups` returns a copied `uint32[]`. `setuid`, `seteuid`, `setgid`, `setegid` accept a `uint32` id or a user/group name, `setgroups` accepts ids or names, and `initgroups` accepts a user id or name plus a group id or name. Each changes the process credentials or throws Node's or the platform's `Error` with its code at the start; no wrapper-invented `ENOSYS` is promised.
 - `abort()` follows the `exit` thread rule: outside the first thread it fails with `ERR_WORKER_UNSUPPORTED_OPERATION`; on the first thread it terminates the program with the platform abort signal and never returns.
@@ -279,7 +279,8 @@ following checks.
   constrained memory, CPU snapshots and differences, thread CPU time
   and user and group lookup failures.
 - Exercise signal rejection and ignored signals, exit notification,
-  uncaught exceptions, unhandled rejections, warning options and
+  uncaught exceptions, unhandled rejections, warning options, registration
+  during the first warning with delivery on the next five warnings, and
   subscription removal. Compare the POSIX mask round trip and the
   Windows result with Node.
 
