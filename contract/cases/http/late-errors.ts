@@ -43,11 +43,11 @@ async function run(watch: boolean): Task<void> {
     const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
     await start(copy(events), watch);
     for (const label of ["first", "second"]) {
-        const observed = once(events.value, "observed");
+        const observed = watch ? once(events.value, "observed") : null;
         const finished = once(events.value, "finished");
         if (!events.value.emit(label, "fail")) throw new Error("handler missing");
         if ((await move(finished)) !== label) throw new Error("handler order");
-        if (watch && (await move(observed)) !== label) throw new Error("missing failure");
+        if (observed !== null && (await move(observed)) !== label) throw new Error("missing failure");
         await turn();
     }
 }
