@@ -73,19 +73,29 @@ queue are shared with Mojo.
 
 ## Bounded line input
 
-Send one nonempty list of complete lines per editor operation through
-the existing event channel. The sequence and questions share an
-immutable batch. A pending question takes its first line. The sequence
-yields every line in order. An empty batch marks the end or an error.
+The reader owns one queue of completed lines. Append the lines from
+each editor operation in order. Give each line to exactly one consumer.
+Waiting questions take one line each in order of arrival, ahead of the
+single sequence. Keep extra lines between questions, including awaited
+questions for which Node can lose a second line from the same chunk.
+Stopping the sequence leaves unconsumed lines for the next consumer.
+On EOF, error or explicit close, deliver earlier lines before waking
+all remaining waiters with the end or error.
 
-Count lines waiting for the single sequence. At 1,024 or more, stop
-requesting input until taking a batch brings the count below 1,024.
-The reader can hold one batch being consumed and the result of the
-last read beyond this threshold. Direct calls to `write` remain
-synchronous. Use the existing single-waiter signal to resume the pump.
-Releasing the sequence clears the count and pauses the pump.
-Check that a slow reader stopping at ten lines leaves unread input,
-then drain another source through repeated stops to EOF.
+At 1,024 queued lines, stop requesting input until the queue falls
+below that mark. The last read can supply more than the remaining space.
+Direct calls to `write` stay synchronous. Use separate single-waiter
+signals for the pump and the sequence. Cancelled questions leave the
+queue of waiting requests. Check nested and awaited questions, then
+iteration, with and without a final LF. Check a slow consumer stopping
+at ten lines and a full drain through repeated stops.
+
+Counting lines alone on Linux x64 with Node 26.13.1, the best of five
+runs on a million 80-byte lines took 0.275 seconds with this library
+and 0.140 seconds in Node, or 0.230 and 0.185 seconds on 100,000 lines
+with a wait for each. Keep the native async generator because a custom
+iterator would have to order concurrent requests and manage early close
+to save about 0.13 microseconds per line in the empty loop.
 
 ## Ownership and platform operations
 
@@ -96,8 +106,8 @@ adapter routes output tasks through the event delivery owner.
 The editor factory takes one record of settings. Its JavaScript constructor
 borrows the record for the call.
 It retains no program source, sink or task. Tsonic owns the read task,
-output queue and the registered listeners through node:events. The generator
-and the callback and task wrappers share one implementation. Explicit close stops the reader without ending a shared stream.
+output queue and the waiting questions. The generator and both
+forms of question use the same queue. Explicit close stops the reader without ending a shared stream.
 
 The deferred answer in `invokeLater` keeps one callback. End it in
 the same microtask after invocation, even if the callback throws.
