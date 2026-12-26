@@ -36,7 +36,7 @@ export function setMaxListeners<T extends Copyable>(emitter: EventEmitter<T>, co
 export function defaultMaxListeners(): uint32;
 ```
 
-`T` is the payload of one event name and is bounded by `Copyable`. Payloads are copied explicitly with `copy(value)` for each listener, so listeners never share an owner; handles and other owners are not payloads (they are passed by the same handle only through the owner's own typed subscription method, such as `FSWatcher.onEvent`). Events with no payload use `EventEmitter<null>`. Heterogeneous payloads on one emitter are an omission below.
+`T` is the payload of one event name and is bounded by `Copyable`. Each listener receives a copy made by `copy(value)`. A `Copyable` handle keeps the identity of its resource. A move-only handle requires a typed subscription from its owner. Events with no payload use `EventEmitter<null>`. Heterogeneous payloads on one emitter are an omission below.
 
 ### Ownership and dispatch
 
@@ -66,6 +66,11 @@ The module-level setter with no emitter is excluded for that reason.
 The asynchronous helpers subscribe once per waiter or sequence, use a
 single pending task per consumer, and unsubscribe on failure, return or
 early close. A private Wake supplies the pending wait. No timer polling is needed.
+For a named event other than `error`, Node's `events.once` also installs
+an error listener and rejects its promise if the emitter reports an error.
+Tsonic separates `onError` and `emitError` from payload listeners.
+`once(emitter, name)` registers only for `name`. An error reported through
+`emitError` follows that separate channel and leaves the waiter pending.
 
 ### Omissions
 - `off`, `removeListener`: listener identity comparison is not available for owned function values and would require sharing a function handle; use the returned `EventSubscription.close()`.
@@ -74,10 +79,10 @@ early close. A private Wake supplies the pending wait. No timer polling is neede
 - `EventEmitter` target as a base class and custom event maps: no subclassing; heterogeneous event payloads on one emitter would need a typed event-map language feature (compiler request: generic classes over a map of event names to payload types).
 - `addAbortListener`, `setMaxListeners` options with `AbortSignal`: no abort-signal type in the form; cancellation is `EventSubscription.close()`.
 - Error payload as a generic `T`: `Error` is not `Copyable`; the dedicated `onError`/`emitError` channel keeps Node's throwing semantics without a shared or borrowed error value.
-- `on` and `once` over `EventEmitter` payloads that are handles: not expressible through `Copyable`; owners provide their own concrete subscription methods.
+- Move-only payloads cannot supply each listener with a copy. Their owners provide concrete subscription methods.
 
 **Installed clients.** `contract/cases/events/` contains `dispatch.ts`, `errors.ts`,
-`nested.ts`, `once-task.ts`, `order.ts`, `release.ts`, `remove-during.ts`
+`life.ts`, `nested.ts`, `once-task.ts`, `order.ts`, `register.ts`, `release.ts`, `remove-during.ts`
 and `sequence.ts`.
 
 **Required checks**
@@ -90,7 +95,9 @@ and `sequence.ts`.
 - set/get max, zero unlimited, default value and warning count. The error
   event checks both the installed warning listener and the platform warning type.
 - `emitError` with no listener throws the same error; with listener returns true.
-- `await once(emitter, "ready")`; dropping an awaited task removes the temporary listener.
+- Each `once(emitter, "ready")` waiter removes its registration on delivery.
+  On JavaScript, releasing a pending Promise leaves the registration
+  active. On Mojo, dropping a named pending task removes that registration.
 - `for await` over payloads, early break removes listener, queued payloads keep their order.
 
 ### Waking a task

@@ -78,4 +78,4 @@ Names beginning with an underscore are private to Node.
 `test/contract/scope.mjs` compares declarations and exports in both directions.
 `test/support/run.mjs` builds clients from `contract/cases` against the installed
 library and compares their output. Section 6 of the common design specifies
-the phase A comparisons between targets and with Node.
+the comparisons between targets and with Node.
