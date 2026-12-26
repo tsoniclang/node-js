@@ -63,6 +63,22 @@ fails waiting tasks and iteration. A callback receives the next line once
 on the program thread. Uncaught callback failures follow Node error delivery.
 A question stays pending until an answer, an error or explicit close.
 
+## Bounded line input
+
+Send one nonempty list of complete lines per editor operation through
+the existing event channel. The sequence and questions share an
+immutable batch. A pending question takes its first line. The sequence
+yields every line in order. An empty batch marks the end or an error.
+
+Count lines waiting for the single sequence. At 1,024 or more, stop
+requesting input until taking a batch brings the count below 1,024.
+The reader can hold one batch being consumed and the result of the
+last read beyond this threshold. Direct calls to `write` remain
+synchronous. Use the existing single-waiter signal to resume the pump.
+Releasing the sequence clears the count and pauses the pump.
+Check that a slow reader stopping at ten lines leaves unread input,
+then drain another source through repeated stops to EOF.
+
 ## Ownership and platform operations
 
 The private editor in src/readline/platform.mjs accepts bytes or text
@@ -139,6 +155,7 @@ the first answer. The iterator stays active for the next line.
 - `contract/cases/readline/inputerror.out`, `contract/cases/readline/inputerror.ts`
 - `contract/cases/readline/lines.out`, `contract/cases/readline/lines.ts`
 - `contract/cases/readline/options.out`, `contract/cases/readline/options.ts`
+- `contract/cases/readline/pressure.out`, `contract/cases/readline/pressure.ts`
 - `contract/cases/readline/prompts.out`, `contract/cases/readline/prompts.ts`
 - `contract/cases/readline/question.out`, `contract/cases/readline/question.ts`
 - `contract/cases/readline/restart.out`, `contract/cases/readline/restart.ts`
