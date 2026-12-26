@@ -100,10 +100,6 @@ export function waitConnect(socket) {
 
 export function waitListening(server) {
     return new Promise((resolve, reject) => {
-        if (server.listening) {
-            resolve();
-            return;
-        }
         const finish = finishOnce(resolve, reject, cleanup);
         function cleanup() {
             server.removeListener("listening", onListening);

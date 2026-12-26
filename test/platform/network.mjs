@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
+import { createServer as createHttpServer } from "node:http";
 import { createServer as createH2Server, connect as connectH2 } from "node:http2";
 import { createServer, Socket } from "node:net";
 import { TLSSocket, connect as connectTls, createServer as createTlsServer } from "node:tls";
 import { guardServer as guardTls, guardSecureConnections, getTicketKeysNode, setTicketKeysNode } from "../../src/tls.mjs";
 import { buildServerOptions } from "../../src/tls/context.mjs";
+import { ServerHandle } from "../../src/net/handles.mjs";
 import { guardConnections } from "../../src/net.mjs";
 import { guardServer as guardH2, guardSecureServer } from "../../src/http2/server.mjs";
 import { remoteSettings, onSessionGoaway, sendPing } from "../../src/http2/session.mjs";
@@ -78,12 +80,6 @@ for (const event of ["error", "close"]) {
     await assert.rejects(listening, event === "error" ? expected : /^Error: ERR_SOCKET_DGRAM_NOT_RUNNING:/);
     assert.equal(datagram.listenerCount("listening"), 0);
     datagram.close();
-
-    const server = createServer();
-    const ready = waitListening(server);
-    server.emit(event, failure);
-    await assert.rejects(ready, expected);
-    assert.equal(server.listenerCount("listening"), 0);
 
     const socket = new Socket();
     connectSocketPathNode(socket, "./absent-test-listener.sock");
@@ -242,12 +238,39 @@ try {
     assert.equal(socketProtocol(early), null);
 }
 
-{
-    const listener = createServer();
-    await listenServer(listener, 0, null);
-    assert(listener.address().port > 0);
-    await Promise.all([closeServer(listener), closeServer(listener)]);
-    assert.equal(listener.address(), null);
+function listenCounts(server) {
+    return ["listening", "error", "close"].map(name => server.listenerCount(name));
+}
+
+for (const create of [createServer, createTlsServer, createHttpServer, createH2Server]) {
+    for (const event of ["error", "close"]) {
+        const server = create();
+        const counts = listenCounts(server);
+        const ready = waitListening(server);
+        server.emit(event, failure);
+        assert.deepEqual(listenCounts(server), counts);
+        server.emit("listening");
+        await assert.rejects(ready, event === "error" ? /^Error: ECONNRESET:/ : premature);
+    }
+
+    const server = create();
+    const handle = new ServerHandle(server);
+    for (const host of [null, null, "127.0.0.1"]) {
+        // With no host, Node sets server.listening before the event on the next tick.
+        await Promise.resolve();
+        const counts = listenCounts(server);
+        await listenServer(server, 0, host);
+        try {
+            assert(handle.isOpen());
+            assert(!handle.wasClosed());
+            assert(server.address().port > 0);
+            assert.deepEqual(listenCounts(server), counts);
+        } finally {
+            await Promise.all([closeServer(server), closeServer(server)]);
+        }
+        assert(handle.wasClosed());
+        assert.equal(server.address(), null);
+    }
 }
 
 {
