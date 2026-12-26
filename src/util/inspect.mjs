@@ -28,6 +28,8 @@ export function inspectNumber(value, numericSeparator) {
     return inspect(value, { numericSeparator });
 }
 
-export function decimal(text) { return Number(text); }
-export function integerPrefix(text) { return Number.parseInt(text); }
-export function floatingPrefix(text) { return Number.parseFloat(text); }
+export function numericField(text, spec) {
+    if (spec === 105) return Number.parseInt(text);
+    if (spec === 102) return Number.parseFloat(text);
+    return Number(text);
+}
