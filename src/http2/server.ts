@@ -82,27 +82,6 @@ declare function onServerTimeout(server: ServerPlatform, sink: owned<() => void>
 declare function onServerListening(server: ServerPlatform, sink: owned<() => void>): origins<() => void, sink>;
 declare function onServerClose(server: ServerPlatform, sink: owned<() => void>): origins<() => void, sink>;
 
-class ConnectSessionGuard {
-    private readonly session: SessionPlatform;
-    private armed: boolean;
-
-    constructor(session: SessionPlatform) {
-        this.session = session;
-        this.armed = true;
-    }
-
-    disarm(this: mut<ConnectSessionGuard>): void {
-        this.armed = false;
-    }
-
-    @drop
-    release(this: mut<ConnectSessionGuard>): void {
-        if (this.armed) {
-            destroySession(this.session);
-        }
-    }
-}
-
 async function startListening(
     server: ServerPlatform,
     port: uint32,
@@ -301,15 +280,12 @@ export async function connectTask(authority: string, options: ClientSessionOptio
         minVersion: options.minVersion,
         maxVersion: options.maxVersion
     }, snapshot(options.settings), options.peerMaxConcurrentStreams);
-    let guard = new ConnectSessionGuard(native);
     try {
         await waitConnectSession(native);
     } catch (error) {
-        guard.disarm();
         destroySession(native);
         throw move(error);
     }
-    guard.disarm();
     guardSession(native);
     return new ClientHttp2Session(native);
 }

@@ -1,4 +1,4 @@
-import { createServer, connect, ClientHttp2Stream, ServerHttp2Stream } from "node:http2";
+import { createServer, connect, ServerHttp2Stream } from "node:http2";
 import { Headers } from "node:http";
 import { stdout } from "node:process";
 
@@ -13,10 +13,6 @@ async function reply(stream: owned<ServerHttp2Stream>, headers: owned<Headers>):
         response.set(":status", "204");
         stream.respond(response, true);
     }
-}
-
-function abandon(stream: ClientHttp2Stream): void {
-    const unused = stream.responseHeaders();
 }
 
 async function failed(wait: owned<Task<Headers>>): Task<string> {
@@ -40,7 +36,6 @@ export async function main(): Task<void> {
         headers.set(":method", "GET");
         headers.set(":path", "/cancel");
         const first = session.request(headers);
-        abandon(first);
         const a = first.responseHeaders();
         const b = first.responseHeaders();
         const reason = await failed(move(a));

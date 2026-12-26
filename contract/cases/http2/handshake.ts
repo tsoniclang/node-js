@@ -1,45 +1,27 @@
 import { createServer, Socket } from "node:net";
 import { connect } from "node:http2";
-import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
 
-async function abandon(port: uint32, first: owned<Task<string>>): Task<void> {
-    const pending = connect(`http://127.0.0.1:${port}`);
-    const started = await move(first);
-    if (started !== "started") throw new Error("started");
-}
-
 export async function main(): Task<void> {
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const notify = copy(events);
+    const received = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const seen = copy(received);
     const server = createServer();
     const listener = server.onConnection(move(async (socket: owned<Socket>): Task<void> => {
-        const signal = copy(notify);
-        let started = false;
-        try {
-            while (true) {
-                const chunk = await socket.read();
-                if (chunk === null) break;
-                if (chunk.count > 0 && !started) {
-                    started = true;
-                    signal.value.emit("ready", "started");
-                }
-            }
-        } catch (error) {
-            if (!error.message.startsWith("ECONNRESET:")) {
-                throw move(error);
-            }
-        }
-        signal.value.emit("ended", "closed");
+        const signal = copy(seen);
+        const chunk = await socket.read();
+        if (chunk !== null && chunk.count > 0) signal.value.store(true);
         socket.close();
     }));
-
     const address = await server.listen(0, "127.0.0.1");
-    const ready = once(events.value, "ready");
-    const ended = once(events.value, "ended");
-    await abandon(address.port, move(ready));
-    const endedText = await move(ended);
-    if (endedText !== "closed") throw new Error("ended");
+    try {
+        const session = await connect(`http://127.0.0.1:${address.port}`);
+        session.destroy();
+        throw new Error("connected without peer settings");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_STREAM_PREMATURE_CLOSE:") &&
+            !error.message.startsWith("ECONNRESET:")) throw move(error);
+    }
+    if (!received.value.load()) throw new Error("no handshake");
     listener.close();
     await server.close();
     stdout().write("http2-handshake ok\n");

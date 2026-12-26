@@ -7,7 +7,6 @@ export async function main(): Task<void> {
     await server.listen(0, "127.0.0.1");
     const first = server.closed();
     const second = server.closed();
-    { const abandoned = server.closed(); }
     await server.close();
     await move(first);
     await move(second);
