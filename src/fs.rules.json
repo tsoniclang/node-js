@@ -7,6 +7,6 @@
     "globOptionsNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {"escapes": "no"}]},
     "chmodNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
     "utimesNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
-    "cpNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}]},
+    "cpNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
     "mkdirNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
 }

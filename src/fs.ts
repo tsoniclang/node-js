@@ -1,5 +1,5 @@
 import { toDirents, validateLength, validateMode, validatePosition } from "./fs/from-node";
-import { validateTextEncoding, validateTime } from "./fs/options";
+import { CopySettings, copySettings, validateTextEncoding, validateTime } from "./fs/options";
 import {
     accessSync as nodeAccessSync,
     appendFileSync as nodeAppendFileSync,
@@ -77,16 +77,7 @@ declare function globOptionsNative(pattern: string, cwd: string | null, exclude:
 declare function readTextNative(path: string, encoding: string): string;
 declare function chmodNative(path: string, mode: uint32): void;
 declare function utimesNative(path: string, follow: boolean, atimeSeconds: float64, mtimeSeconds: float64): void;
-declare function cpNative(
-    from: string,
-    to: string,
-    recursive: boolean,
-    dereference: boolean,
-    force: boolean,
-    errorOnExist: boolean,
-    preserveTimestamps: boolean,
-    verbatimSymlinks: boolean
-): void;
+declare function cpNative(from: string, to: string, settings: CopySettings): void;
 declare function mkdirNative(path: string, recursive: boolean): string | null;
 
 export class constants {
@@ -194,25 +185,7 @@ export function copyFileSync(from: string, to: string): void { nodeCopyFileSync(
 export function cpSync(from: string, to: string): void { cpSync(from, to, new CopyOptions()); }
 
 export function cpSync(from: string, to: string, options: CopyOptions): void {
-    const recursive = options.recursive ?? false;
-    const dereference = options.dereference ?? false;
-    const force = options.force ?? true;
-    const errorOnExist = options.errorOnExist ?? false;
-    const preserveTimestamps = options.preserveTimestamps ?? false;
-    const verbatimSymlinks = options.verbatimSymlinks ?? false;
-    if (dereference && verbatimSymlinks) {
-        throw new Error("ERR_INVALID_ARG_VALUE: dereference and verbatimSymlinks cannot both be true");
-    }
-    cpNative(
-        from,
-        to,
-        recursive,
-        dereference,
-        force,
-        errorOnExist,
-        preserveTimestamps,
-        verbatimSymlinks
-    );
+    cpNative(from, to, copySettings(options));
 }
 
 export function existsSync(path: string): boolean { return nodeExistsSync(path); }

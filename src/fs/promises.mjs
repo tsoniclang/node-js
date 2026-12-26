@@ -81,18 +81,9 @@ export async function utimesNative(path, follow, atimeSeconds, mtimeSeconds) {
     }
 }
 
-export async function cpNative(
-    from,
-    to,
-    recursive,
-    dereference,
-    force,
-    errorOnExist,
-    preserveTimestamps,
-    verbatimSymlinks
-) {
+export async function cpNative(from, to, settings) {
     try {
-        await nodeCp(from, to, { recursive, dereference, force, errorOnExist, preserveTimestamps, verbatimSymlinks });
+        await nodeCp(from, to, settings);
     } catch (error) {
         throw coded(error);
     }

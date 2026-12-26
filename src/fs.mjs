@@ -66,18 +66,9 @@ export function utimesNative(path, follow, atimeSeconds, mtimeSeconds) {
     }
 }
 
-export function cpNative(
-    from,
-    to,
-    recursive,
-    dereference,
-    force,
-    errorOnExist,
-    preserveTimestamps,
-    verbatimSymlinks
-) {
+export function cpNative(from, to, settings) {
     try {
-        cpSync(from, to, { recursive, dereference, force, errorOnExist, preserveTimestamps, verbatimSymlinks });
+        cpSync(from, to, settings);
     } catch (error) {
         throw coded(error);
     }

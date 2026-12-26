@@ -1,5 +1,5 @@
 import { toDirents, validateLength, validateMode } from "./from-node";
-import { validateTextEncoding, validateTime } from "./options";
+import { CopySettings, copySettings, validateTextEncoding, validateTime } from "./options";
 import { RmOptions as NodeRmOptions } from "fs";
 import {
     access as nodeAccess,
@@ -61,16 +61,7 @@ declare function utimesNative(
     atimeSeconds: float64,
     mtimeSeconds: float64
 ): Task<void>;
-declare function cpNative(
-    from: string,
-    to: string,
-    recursive: boolean,
-    dereference: boolean,
-    force: boolean,
-    errorOnExist: boolean,
-    preserveTimestamps: boolean,
-    verbatimSymlinks: boolean
-): Task<void>;
+declare function cpNative(from: string, to: string, settings: CopySettings): Task<void>;
 declare function directoryEntries(path: string): AsyncSequence<EntryRecord>;
 declare function globEntries(pattern: string, cwd: string | null, exclude: owned<string[] | null>): AsyncSequence<string>;
 
@@ -129,25 +120,7 @@ export async function cp(from: string, to: string): Task<void> {
 }
 
 export async function cp(from: string, to: string, options: CopyOptions): Task<void> {
-    const recursive = options.recursive ?? false;
-    const dereference = options.dereference ?? false;
-    const force = options.force ?? true;
-    const errorOnExist = options.errorOnExist ?? false;
-    const preserveTimestamps = options.preserveTimestamps ?? false;
-    const verbatimSymlinks = options.verbatimSymlinks ?? false;
-    if (dereference && verbatimSymlinks) {
-        throw new Error("ERR_INVALID_ARG_VALUE: dereference and verbatimSymlinks cannot both be true");
-    }
-    await cpNative(
-        from,
-        to,
-        recursive,
-        dereference,
-        force,
-        errorOnExist,
-        preserveTimestamps,
-        verbatimSymlinks
-    );
+    await cpNative(from, to, copySettings(options));
 }
 
 export function glob(pattern: string): AsyncSequence<string> {
