@@ -8,18 +8,18 @@ import { TLSSocket, connect as connectTls, createServer as createTlsServer } fro
 import { guardServer as guardTls, guardSecureConnections, getTicketKeysNode, setTicketKeysNode } from "../../src/tls.mjs";
 import { buildServerOptions } from "../../src/tls/context.mjs";
 import { guardConnections } from "../../src/net.mjs";
-import { guardServer as guardH2, guardSecureServer } from "../../src/http2.mjs";
-import { remoteSettings, onSessionGoaway, sendPing } from "../../src/http2/sessions.mjs";
+import { guardServer as guardH2, guardSecureServer } from "../../src/http2/server.mjs";
+import { remoteSettings, onSessionGoaway, sendPing } from "../../src/http2/session.mjs";
 import {
     additionalHeaders, closeStreamWithCode, respond, streamId, onStreamResponse
-} from "../../src/http2/streams.mjs";
+} from "../../src/http2/channel.mjs";
 import { bindNative as bindDatagram, onMessageNative, disconnectNative, peerFields, boundFields,
     closeSocket } from "../../src/dgram/platform.mjs";
-import { onServerSessionError, onServerTimeout, waitConnectSession } from "../../src/http2.mjs";
-import { closeSession, guardSession, onSessionTimeout, onSessionError } from "../../src/http2/sessions.mjs";
+import { onServerSessionError, onServerTimeout, waitConnectSession } from "../../src/http2/server.mjs";
+import { closeSession, guardSession, onSessionTimeout, onSessionError } from "../../src/http2/session.mjs";
 import { closeServer, listenServer, connectSocketPathNode, endSocket, finishedSocket, onSocketDrain, waitConnect, waitListening,
     writeSocketString } from "../../src/net.mjs";
-import { onStreamTimeout, onStreamError } from "../../src/http2/streams.mjs";
+import { onStreamTimeout, onStreamError } from "../../src/http2/channel.mjs";
 import { socketAuthorized, socketAlpnProtocol, socketServername, peerCertificate,
     socketCipherName, socketProtocol, waitSecureConnect } from "../../src/tls.mjs";
 

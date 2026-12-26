@@ -1,3 +1,15 @@
+import {
+    Http2StreamCore,
+    respond,
+    additionalHeaders,
+    sendTrailers,
+    subscribeStreamResponse,
+    subscribeStreamTrailers,
+    subscribeStreamWantTrailers,
+    subscribeStreamTimeout,
+    subscribeStreamError,
+    subscribeStreamClose
+} from "./channel";
 import { EventSubscription } from "../events";
 import { Headers, HeaderSnapshot } from "../http/headers";
 import type {
@@ -6,38 +18,11 @@ import type {
     StreamStage,
     WritableSink
 } from "../stream/contracts";
-import {
-    NativePort,
-    NativeStream,
-    StreamReader,
-    adoptNative,
-    closeNative,
-    endNative,
-    writeNative
-} from "../stream/platform";
 import { StreamPlatform } from "./handles";
-import { StringDecoder } from "../string_decoder";
 import { Wake } from "../events/wake";
 import { chooseError, wakeAll, WaitTicket } from "../stream/state";
 import { snapshotHeaders } from "./headers";
 import { StreamResponseState } from "./state";
-
-declare function http2Stream(stream: StreamPlatform): NativeStream;
-declare function respond(stream: StreamPlatform, names: string[], values: string[][], endStream: boolean, waitForTrailers: boolean | null): void;
-declare function additionalHeaders(stream: StreamPlatform, names: string[], values: string[][]): void;
-declare function sendTrailers(stream: StreamPlatform, names: string[], values: string[][]): void;
-declare function closeStreamWithCode(stream: StreamPlatform, code: uint32): void;
-declare function setStreamTimeout(stream: StreamPlatform, milliseconds: uint32): void;
-declare function streamId(stream: StreamPlatform): uint32;
-declare function streamClosed(stream: StreamPlatform): boolean;
-declare function streamDestroyed(stream: StreamPlatform): boolean;
-declare function finishedStream(stream: StreamPlatform): Task<void>;
-declare function onStreamResponse(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink>;
-declare function onStreamTrailers(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink>;
-declare function onStreamWantTrailers(stream: StreamPlatform, sink: owned<() => void>): origins<() => void, sink>;
-declare function onStreamTimeout(stream: StreamPlatform, sink: owned<() => void>): origins<() => void, sink>;
-declare function onStreamError(stream: StreamPlatform, sink: owned<(error: Error) => void>): origins<() => void, sink>;
-declare function onStreamClose(stream: StreamPlatform, sink: owned<() => void>): origins<() => void, sink>;
 
 export function headersFromNative(native: HeaderSnapshot): Headers {
     let result = new Headers();
@@ -61,65 +46,7 @@ function subscribeTrailers(
         const headers = headersFromNative(nativeHeaders);
         callback(move(headers));
     });
-    const remove = onStreamTrailers(native, move(sink));
-    return new EventSubscription(move(remove));
-}
-
-function subscribeWantTrailers(
-    native: StreamPlatform,
-    handler: owned<() => void>
-): origins<EventSubscription, handler> {
-    const callback = move(handler);
-    const remove = onStreamWantTrailers(native, move(callback));
-    return new EventSubscription(move(remove));
-}
-
-function subscribeTimeout(
-    native: StreamPlatform,
-    handler: owned<() => void>
-): origins<EventSubscription, handler> {
-    const callback = move(handler);
-    const remove = onStreamTimeout(native, move(callback));
-    return new EventSubscription(move(remove));
-}
-
-function subscribeError(
-    native: StreamPlatform,
-    handler: owned<(error: Error) => void>
-): origins<EventSubscription, handler> {
-    const callback = move(handler);
-    const remove = onStreamError(native, move(callback));
-    return new EventSubscription(move(remove));
-}
-
-function subscribeClose(
-    native: StreamPlatform,
-    handler: owned<() => void>
-): origins<EventSubscription, handler> {
-    const callback = move(handler);
-    const remove = onStreamClose(native, move(callback));
-    return new EventSubscription(move(remove));
-}
-
-async function* streamValues(
-    port: owned<NativePort>,
-    reader: owned<StreamReader>
-): AsyncSequence<uint8[]> {
-    let complete = false;
-    try {
-        while (true) {
-            const chunk = await reader.read();
-            if (chunk === null) {
-                complete = true;
-                return;
-            }
-            yield move(chunk);
-        }
-    } finally {
-        if (!complete) {
-            closeNative(port);
-        }
-    }
+    return subscribeStreamTrailers(native, move(sink));
 }
 
 function deliverResponse(state: Shared<Mutex<StreamResponseState>>, nativeHeaders: owned<HeaderSnapshot>): void {
@@ -142,89 +69,6 @@ function failResponseHeaders(state: Shared<Mutex<StreamResponseState>>, message:
         }
     }
     wakeAll(move(wakes));
-}
-
-class Http2StreamCore {
-    private readonly native: StreamPlatform;
-    private readonly port: NativePort;
-    private readonly reader: StreamReader;
-    private readonly decoder: Shared<Mutex<StringDecoder>>;
-
-    constructor(native: StreamPlatform) {
-        this.native = native;
-        const port = adoptNative(http2Stream(native), true);
-        this.port = copy(port);
-        this.reader = new StreamReader(move(port));
-        this.decoder = new Shared<Mutex<StringDecoder>>(new Mutex<StringDecoder>(new StringDecoder()));
-    }
-
-    read(): Task<uint8[] | null> { return this.reader.read(); }
-
-    async readText(): Task<string | null> {
-        const reader = copy(this.reader);
-        const decoder = copy(this.decoder);
-        const chunk = await reader.read();
-        if (chunk === null) {
-            let tail = "";
-            {
-                using guard = decoder.value.lock();
-                tail = guard.value.end();
-            }
-            if (tail.isEmpty) {
-                return null;
-            }
-            return tail;
-        }
-        let text = "";
-        {
-            using guard = decoder.value.lock();
-            text = guard.value.write(chunk);
-        }
-        return text;
-    }
-
-    write(data: owned<uint8[]>): Task<void> { return writeNative(this.port, move(data)); }
-
-    writeText(data: string): Task<void> {
-        const bytes = data.toBytes();
-        return writeNative(this.port, move(bytes));
-    }
-
-    end(): Task<void> { return endNative(this.port); }
-
-    async endText(data: string): Task<void> {
-        const port = copy(this.port);
-        const bytes = data.toBytes();
-        await writeNative(port, move(bytes));
-        await endNative(port);
-    }
-
-    async endBytes(data: owned<uint8[]>): Task<void> {
-        const port = copy(this.port);
-        await writeNative(port, move(data));
-        await endNative(port);
-    }
-
-    close(): void { closeNative(this.port); }
-
-    closeWithCode(code: uint32): void {
-        try {
-            closeStreamWithCode(this.native, code);
-        } finally {
-            closeNative(this.port);
-        }
-    }
-
-    id(): uint32 { return streamId(this.native); }
-    closed(): boolean { return streamClosed(this.native); }
-    destroyed(): boolean { return streamDestroyed(this.native); }
-    setTimeout(milliseconds: uint32): void { setStreamTimeout(this.native, milliseconds); }
-
-    values(): AsyncSequence<uint8[]> {
-        return streamValues(copy(this.port), copy(this.reader));
-    }
-
-    finished(): Task<void> { return finishedStream(this.native); }
 }
 
 export class ServerHttp2Stream implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
@@ -261,7 +105,7 @@ export class ServerHttp2Stream implements ReadableSource, WritableSink, StreamSt
     }
 
     onWantTrailers(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return subscribeWantTrailers(this.handle, move(handler));
+        return subscribeStreamWantTrailers(this.handle, move(handler));
     }
 
     read(): Task<uint8[] | null> { return this.core.read(); }
@@ -283,15 +127,15 @@ export class ServerHttp2Stream implements ReadableSource, WritableSink, StreamSt
     }
 
     onTimeout(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return subscribeTimeout(this.handle, move(handler));
+        return subscribeStreamTimeout(this.handle, move(handler));
     }
 
     onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
-        return subscribeError(this.handle, move(handler));
+        return subscribeStreamError(this.handle, move(handler));
     }
 
     onClose(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return subscribeClose(this.handle, move(handler));
+        return subscribeStreamClose(this.handle, move(handler));
     }
 
     values(): AsyncSequence<uint8[]> { return this.core.values(); }
@@ -311,15 +155,15 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
             new Mutex<StreamResponseState>(new StreamResponseState())
         );
         const arrived = copy(this.response);
-        onStreamResponse(native, move((nativeHeaders: owned<HeaderSnapshot>): void => {
+        subscribeStreamResponse(native, move((nativeHeaders: owned<HeaderSnapshot>): void => {
             deliverResponse(copy(arrived), move(nativeHeaders));
         }));
         const failed = copy(this.response);
-        onStreamError(native, move((error: Error): void => {
+        subscribeStreamError(native, move((error: Error): void => {
             failResponseHeaders(copy(failed), copy(error.message));
         }));
         const closed = copy(this.response);
-        onStreamClose(native, move((): void => {
+        subscribeStreamClose(native, move((): void => {
             failResponseHeaders(copy(closed), "ERR_STREAM_PREMATURE_CLOSE: Premature close");
         }));
     }
@@ -349,7 +193,7 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
     }
 
     onWantTrailers(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return subscribeWantTrailers(this.handle, move(handler));
+        return subscribeStreamWantTrailers(this.handle, move(handler));
     }
 
     read(): Task<uint8[] | null> { return this.core.read(); }
@@ -371,15 +215,15 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
     }
 
     onTimeout(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return subscribeTimeout(this.handle, move(handler));
+        return subscribeStreamTimeout(this.handle, move(handler));
     }
 
     onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
-        return subscribeError(this.handle, move(handler));
+        return subscribeStreamError(this.handle, move(handler));
     }
 
     onClose(handler: owned<() => void>): origins<EventSubscription, handler> {
-        return subscribeClose(this.handle, move(handler));
+        return subscribeStreamClose(this.handle, move(handler));
     }
 
     values(): AsyncSequence<uint8[]> { return this.core.values(); }

@@ -1,20 +1,20 @@
-import { subscribeFailure } from "./events/transport.mjs";
-export { observeSource as observeServer } from "./events/transport.mjs";
+import { subscribeFailure } from "../events/transport.mjs";
+export { observeSource as observeServer } from "../events/transport.mjs";
 import {
     createServer as nodeCreateServer,
     createSecureServer as nodeCreateSecureServer,
     connect as nodeConnect
 } from "http2";
-import { finishOnce, coded, premature, subscribe } from "./events/transport.mjs";
-import { headersToArrays } from "./http/base-native.mjs";
-import { withServerCallbacks, buildServerOptions, buildContextOptions } from "./tls/context.mjs";
+import { finishOnce, coded, premature, subscribe } from "../events/transport.mjs";
+import { headersToArrays } from "../http/base-native.mjs";
+import { withServerCallbacks, buildServerOptions, buildContextOptions } from "../tls/context.mjs";
 
 export {
     emitServerError,
     closeServer,
     listenServer,
     serverAddressFields
-} from "./net.mjs";
+} from "../net.mjs";
 
 function configure(options, settings, peerMaxConcurrentStreams) {
     if (settings !== null) {
