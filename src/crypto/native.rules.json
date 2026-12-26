@@ -1,6 +1,7 @@
 {
     "randomList": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "createHashNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "digestBytes": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] },
     "hashUpdateNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] },
     "hashUpdateTextNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}] },
     "hashDigestNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },

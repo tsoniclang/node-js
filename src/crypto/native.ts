@@ -94,9 +94,7 @@ export function digestText(algorithm: string, data: string): string {
     return hostHash(algorithm, data);
 }
 
-export function digestBytes(algorithm: string, data: Slice<uint8>): string {
-    return hostHash(algorithm, data);
-}
+export declare function digestBytes(algorithm: string, data: Slice<uint8>): string;
 
 export function nodeTimingSafeEqual(a: Slice<uint8>, b: Slice<uint8>): boolean {
     return hostTimingSafeEqual(a, b);

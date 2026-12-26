@@ -15,6 +15,12 @@ function checkFile(stats: Stats): void {
     if (value !== true) throw new Error("expected regular file");
 }
 
+function checkWalk(names: Slice<string>): void {
+    if (names.count !== 3) throw new Error("walk count");
+    for (const name of names) if (name === "sub/a..b") return;
+    throw new Error("walk relative name");
+}
+
 export async function main(): Task<void> {
     const file = "opts-dir/a.txt";
     const made = mkdirSync(path, new MakeDirectoryOptions());
@@ -49,5 +55,12 @@ export async function main(): Task<void> {
         count = count + 1;
     }
     if (count !== 0) throw new Error("subdir should be empty");
+    writeFileSync("opts-dir/sub/a..b", "inside");
+    let recursive = new ReadDirectoryOptions();
+    recursive.recursive = true;
+    const root = "opts-dir//sub/../";
+    checkWalk(readdirSync(root, recursive));
+    const children = await readdir(root, recursive);
+    checkWalk(children);
     stdout().write("file-options ok\n");
 }

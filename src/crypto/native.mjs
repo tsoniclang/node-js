@@ -1,4 +1,5 @@
 import {
+    hash as nodeHash,
     createHash as nodeCreateHash,
     createHmac as nodeCreateHmac,
     createCipheriv as nodeCreateCipheriv,
@@ -31,6 +32,10 @@ function bytesOf(value) {
 
 function fail(error) {
     throw coded(error);
+}
+
+export function digestBytes(algorithm, data) {
+    return nodeHash(algorithm, data);
 }
 
 export function createHashNative(algorithm) {
