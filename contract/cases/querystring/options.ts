@@ -7,6 +7,7 @@ export function main(): void {
     checkSerialization();
     checkParseSeparators();
     checkParseOptions();
+    checkLimits();
     checkStringifyOptions();
     stdout().write("queries ok\n");
 }
@@ -82,6 +83,19 @@ function checkParseSeparators(): void {
     if (query.get("absent") !== null) throw new Error("parse absent get mismatch");
     if (query.has("absent")) throw new Error("parse absent has mismatch");
     if (query.getAll("absent").count !== 0) throw new Error("parse absent getAll mismatch");
+}
+
+function checkLimits(): void {
+    if (parse("").entries().count !== 0) throw new Error("empty query");
+    let input = "";
+    for (let i: uint32 = 0; i < 1000; i += 1) input += "q=a&";
+    input += "z=tail";
+    const limited = parse(input);
+    if (limited.entries().count !== 1000 || limited.has("z")) throw new Error("default limit");
+    let options = new ParseOptions();
+    options.maxKeys = 0;
+    const all = parse(input, options);
+    if (all.entries().count !== 1001 || (all.get("z") ?? "") !== "tail") throw new Error("zero limit");
 }
 
 function checkParseOptions(): void {

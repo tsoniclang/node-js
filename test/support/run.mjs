@@ -52,9 +52,16 @@ async function runJavaScript(folder) {
     return { ...result, ok: typeof result.code === "number", command };
 }
 
-async function repeat(name, folder, command) {
+async function repeat(name, folder, command, wanted) {
     if (process.platform !== "linux") return null;
     const program = command.map(word => "'" + word.replaceAll("'", "'\\''") + "'").join(" ");
+    if (name === "worker_threads/final.ts" && JSON.parse(readFileSync(join(provider, "package.json"), "utf8")).name === "@tsonic/node-mojo") {
+        for (let attempt = 2; attempt <= 200; attempt++) {
+            const again = await run(command, folder);
+            if (!again.ok || again.errors) return `run ${attempt} exit ${again.signal ?? again.code} ${again.errors}`;
+            if (again.output !== wanted) return `run ${attempt} ${difference(wanted, again.output)}`;
+        }
+    }
     if (name === "process/status-exit.ts") {
         const child = await run(["sh", "-c", 'ulimit -c 0 && exec "$@"', "abort", ...command, "abort"], folder);
         if (child.signal !== "SIGABRT") return "expected SIGABRT, received " + child.signal + child.errors;
@@ -106,7 +113,7 @@ async function check(name, folder, endpoint) {
     if (!ok) return output + errors + "exit " + code;
     const wanted = generated?.expected ?? readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
     if (code !== (generated?.code ?? 0)) return output + errors + "exit " + code;
-    const extra = await repeat(name, folder, command);
+    const extra = await repeat(name, folder, command, wanted);
     if (extra !== null) return extra;
     if (generated?.error && !errors.includes(generated.error)) return "expected " + generated.error + ", received " + errors;
     if (name === "process/handles.ts" && errors !== "independent diagnostic\n") {

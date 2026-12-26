@@ -4,6 +4,7 @@ import {
     createDeflate,
     createDeflateRaw,
     createGunzip,
+    gzipSync,
     createGzip,
     createInflate,
     createInflateRaw,
@@ -34,7 +35,29 @@ class Sink implements WritableSink {
     close(): void { stdout().write("closed\n"); }
 }
 
+async function closeDuringWrite(): Task<void> {
+    let data: uint8[] = [];
+    for (let i: uint32 = 0; i < 524288; i += 1) data.add(65);
+    const compressed = gzipSync(data);
+    let options = new ZlibOptions();
+    options.chunkSize = 1024;
+    const decoder = createGunzip(options);
+    const pending = decoder.write(move(compressed));
+    const first = await decoder.read();
+    if (first === null || first.count === 0 || first.count >= data.count || first[0] !== 65) {
+        throw new Error("missing partial decompression");
+    }
+    decoder.close();
+    try {
+        await move(pending);
+        throw new Error("closed write succeeded");
+    } catch (error) {
+        if (!error.message.startsWith("ERR_STREAM_PREMATURE_CLOSE:")) throw move(error);
+    }
+}
+
 export async function main(): Task<void> {
+    await closeDuringWrite();
     const stages: StreamStage[] = [createGzip(), createGunzip()];
     await pipeline(Readable.from("ABC"), move(stages), new Sink());
     let z = new ZlibOptions();

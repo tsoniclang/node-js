@@ -1,5 +1,7 @@
 import { execFile, spawn, SpawnOptions, spawnSync, ExecFileOptions, SpawnSyncOptions } from "node:child_process";
-import { stdout } from "node:process";
+import { onUncaughtException, stdout } from "node:process";
+import { EventEmitter, once } from "node:events";
+import { writeFileSync } from "node:fs";
 
 function fullPipes(): void {
     let options = new SpawnSyncOptions();
@@ -15,7 +17,65 @@ function fullPipes(): void {
     }
 }
 
+async function throwingListener(): Task<void> {
+    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
+    const notify = copy(events);
+    const caught = once(events.value, "caught");
+    const listener = onUncaughtException(move((message: string, code: string): void => {
+        notify.value.emit("caught", message);
+    }));
+    const child = spawn("/bin/sh", ["-c", "exit 3"]);
+    const exited = child.onExit((code: int32 | null, signal: string | null): void => {
+        throw new Error("exit listener");
+    });
+    const status = await child.wait();
+    const message = await move(caught);
+    if ((status.exitCode ?? -1) !== 3 || message !== "exit listener") {
+        throw new Error("listener masked exit");
+    }
+    listener.close();
+}
+
+async function firstReadAfterClose(): Task<void> {
+    const child = spawn("/usr/bin/printf", ["ready"]);
+    const events = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());
+    const closing = once(events.value, "close");
+    const notify = copy(events);
+    const closed = child.onClose(move((code: int32 | null, signal: string | null): void => {
+        notify.value.emit("close", (code ?? -1) === 0);
+    }));
+    if (!(await move(closing))) throw new Error("late close");
+    const output = copy(child.stdout);
+    if (output === null || (await output.read()) !== null) throw new Error("late EOF");
+}
+
+async function delayedEOF(): Task<void> {
+    const child = spawn("/bin/sh", ["-c", "mkfifo unblock || exit 1; cat < unblock &"]);
+    const output = copy(child.stdout);
+    if (output === null) throw new Error("missing stdout");
+    const events = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());
+    const closing = once(events.value, "close");
+    const notify = copy(events);
+    const closed = child.onClose(move((code: int32 | null, signal: string | null): void => {
+        notify.value.emit("close", (code ?? -1) === 0);
+    }));
+    const reading = output.read();
+    const status = await child.wait();
+    if ((status.exitCode ?? -1) !== 0 || events.value.listenerCount("close") !== 1) {
+        throw new Error("exit closed a live pipe");
+    }
+    writeFileSync("unblock", "a");
+    const bytes = await move(reading);
+    if (bytes === null || bytes.count !== 1 || bytes[0] !== 97) throw new Error("delayed byte");
+    const end = await output.read();
+    const clean = await move(closing);
+    if (end !== null || !clean) throw new Error("delayed EOF");
+}
+
 export async function main(): Task<void> {
+    await throwingListener();
+    await firstReadAfterClose();
+    await delayedEOF();
     fullPipes();
     let limited = new SpawnOptions();
     limited.timeout = 150;
