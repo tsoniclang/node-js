@@ -1,40 +1,6 @@
 import { Transform } from "./stream";
-import { NativeStream, transformFromNative } from "./stream/platform";
-
-type NativeOptions = {
-    level: int32 | null,
-    strategy: int32 | null,
-    windowBits: int32 | null,
-    memLevel: int32 | null,
-    quality: int32 | null,
-    mode: int32 | null,
-    chunkSize: uint32 | null,
-    finishFlush: int32 | null,
-    flush: int32 | null,
-    maxOutputLength: int64 | null
-};
-
-declare function compress(
-    method: string,
-    data: owned<uint8[]>,
-    options: NativeOptions,
-    hasDictionary: boolean,
-    dictionary: owned<uint8[]>
-): Task<uint8[]>;
-declare function compressSync(
-    method: string,
-    data: Slice<uint8>,
-    options: NativeOptions,
-    hasDictionary: boolean,
-    dictionary: Slice<uint8>
-): uint8[];
-declare function createStream(
-    method: string,
-    options: NativeOptions,
-    hasDictionary: boolean,
-    dictionary: owned<uint8[]>
-): NativeStream;
-declare function crc32Native(data: Slice<uint8>, value: uint32): uint32;
+import { NativeOptions } from "./zlib/options";
+import { compress, compressSync, createTransform, crc32Native } from "./zlib/native";
 
 export class ZlibOptions {
     level: int32 | null;
@@ -361,14 +327,8 @@ export function crc32(data: Slice<uint8>, value: uint32): uint32 {
 }
 
 function copyDictionary(source: uint8[] | null): uint8[] {
-    let result: uint8[] = [];
-    if (source !== null) {
-        result.reserve(source.count);
-        for (let i: uint32 = 0; i < source.count; i += 1) {
-            result.add(source[i]);
-        }
-    }
-    return move(result);
+    if (source === null) return [];
+    return [...source];
 }
 
 function strategyCode(value: string | null): int32 | null {
@@ -496,9 +456,7 @@ function streamZlib(method: string, options: ZlibOptions): Transform {
     const native: NativeOptions = nativeZlibOptions(options);
     const hasDictionary: boolean = options.dictionary !== null;
     const dictionary: uint8[] = copyDictionary(options.dictionary);
-    return transformFromNative(
-        createStream(method, move(native), hasDictionary, move(dictionary))
-    );
+    return createTransform(method, move(native), hasDictionary, move(dictionary));
 }
 
 async function taskBrotli(method: string, data: owned<uint8[]>, options: BrotliOptions): Task<uint8[]> {
@@ -511,7 +469,7 @@ async function taskBrotli(method: string, data: owned<uint8[]>, options: BrotliO
 function streamBrotli(method: string, options: BrotliOptions): Transform {
     const native: NativeOptions = nativeBrotliOptions(options);
     let empty: uint8[] = [];
-    return transformFromNative(createStream(method, move(native), false, move(empty)));
+    return createTransform(method, move(native), false, move(empty));
 }
 
 async function taskZstd(method: string, data: owned<uint8[]>, options: ZstdOptions): Task<uint8[]> {
@@ -524,5 +482,5 @@ async function taskZstd(method: string, data: owned<uint8[]>, options: ZstdOptio
 function streamZstd(method: string, options: ZstdOptions): Transform {
     const native: NativeOptions = nativeZstdOptions(options);
     let empty: uint8[] = [];
-    return transformFromNative(createStream(method, move(native), false, move(empty)));
+    return createTransform(method, move(native), false, move(empty));
 }

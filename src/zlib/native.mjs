@@ -1,5 +1,5 @@
 import zlib from "zlib";
-import { coded } from "./events/transport.mjs";
+import { coded } from "../events/transport.mjs";
 
 function invalidMethod() {
     return new Error("ERR_INVALID_ARG_VALUE: The compression method is not supported");

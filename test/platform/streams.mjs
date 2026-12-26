@@ -8,7 +8,7 @@ import { closeSync, openSync } from "node:fs";
 import { FileHandleHandle, FileOpenGuard } from "../../src/fs/handles.mjs";
 import { watchIterableNative, startWatchNative, watchChanges, watchErrors, closedWatchNative } from "../../src/fs/watch.mjs";
 import { coded, observeTask, writeFailure } from "../../src/events/transport.mjs";
-import { compress } from "../../src/zlib.mjs";
+import { compress } from "../../src/zlib/native.mjs";
 
 for (const mode of [false, true]) {
     const saved = getDefaultHighWaterMark(mode);

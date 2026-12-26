@@ -94,6 +94,8 @@
         "util/args",
         "util/format",
         "worker_threads/native",
-        "worker_threads/options"
+        "worker_threads/options",
+        "zlib/native",
+        "zlib/options"
     ]
 }
