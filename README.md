@@ -1,7 +1,8 @@
 # @tsonic/node-js
 
 This package provides the `node:` modules for [Tsonic](https://github.com/tsoniclang/tsonic) programs that run on Node.js.
-This package requires Node.js 26.13.1 or later.
+Use Node.js 26 starting with 26.13.1. The full test suite runs on Linux x64.
+For the same imports on Mojo, use [`node-mojo`](https://github.com/tsoniclang/node-mojo).
 
 ## Read a file
 
