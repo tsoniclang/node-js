@@ -77,6 +77,7 @@ The test column names installed clients, grouped by module.
 | tests | contract | Package structure, signatures and checked client uses | — | `test/contract` | — | `docs/design.md` | `test/contract` |
 | tests | support | Installed builds, fixtures and Node controls | contract | `test/support` | — | `docs/design.md` | `test/support` |
 | tests | platform | Native event ordering and resource lifetime | child_process, dgram, events, fs, http, http2, net, process, readline, stream, timers, tls, worker_threads, zlib | `test/platform` | — | `docs/design.md` | `test/platform` |
+| tests | cost | Paired measurements | — | `test/cost` | — | `docs/design.md` | `test/cost` |
 
 ### Structure check
 
@@ -251,6 +252,37 @@ The one-argument forms of `lstatSync`, `stat` and `lstat` use `toStats` too. The
 `found.size()` is written with parentheses, because a field of a class of Node is described as a function that reads it. `int64(…)` cannot find a rounding that happened before, so the size is compared first.
 
 ## 6. Tests
+
+### Paired measurements
+
+The shared runner lives in `test/support/pairs.mjs`. From node-js run
+`node test/support/pairs.mjs build js DIR node http web json` then
+`node test/support/pairs.mjs measure js DIR node http web json`.
+Use `mojo` and a new directory for the native build. The runner expects
+sibling provider and libs checkouts. Use `TSONIC_JS` for the JS compiler,
+and `TSONIC_MOJO_COMMAND`, `TSONIC_DRIVER` and `TSONIC_MOJO` for the
+Mojo host, installed client support and native compiler respectively.
+
+Each group uses one Tsonic client on both targets. The corresponding
+provider supplies handwritten code for that target. For every workload
+alternate the first participant, discard two warmups and measure seven
+pairs on one core with no competing builds by the runner. Time the batch
+inside the process, excluding compilation, setup and the control pipe.
+Check every paired result and both exit statuses. Compare the median
+Tsonic time to the median handwritten time. Target 1.10 or below.
+Record reasons through 1.50 and track any larger ratio as a defect.
+These measurements are separate from the ordinary use and signature tests.
+
+Copy the same file as a whole and in chunks. Verify the output bytes.
+Walk a directory tree, convert UTF-8 text into a Buffer, parse an HTTPS
+URL, normalize a path, compute SHA-256 and HMAC-SHA-256, gzip a payload
+and dispatch an event to two listeners. JavaScript calls the Node APIs
+directly. A common HTTP client times a batch of small replies and a large
+reply over loopback, checking response codes and all bytes. Both servers
+keep the connection alive. The runner also measures the globals and JSON
+clients against their own providers.
+
+### Contract checks
 
 1. **Cases.** A case is a program that prints, with its expected output beside it. Module test lists are required scenarios. The executable programs are under `contract/cases`.
 2. A case makes its files in a new folder below a folder that it is given, and leaves nothing behind.
@@ -474,6 +506,9 @@ Only a class with no public construction path uses a private constructor.
 
 ### Files of support
 
+- `test/support/pairs.mjs`
+- `test/support/prepare.mjs`
+- `test/support/exchange.mjs`
 - `test/support/dns.mjs`
 - `test/support/echo.mjs`
 - `test/support/os.mjs`
@@ -492,3 +527,10 @@ Only a class with no public construction path uses a private constructor.
 - `test/platform/network.mjs`
 - `test/platform/process.mjs`
 - `test/platform/streams.mjs`
+
+### Files of cost
+
+- `test/cost/node.ts`
+- `test/cost/node.mjs`
+- `test/cost/http.ts`
+- `test/cost/http.mjs`
