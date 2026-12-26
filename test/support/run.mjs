@@ -84,12 +84,17 @@ async function runJavaScript(folder) {
 
 async function repeat(name, folder, command) {
     if (process.platform !== "linux") return null;
+    const program = command.map(word => "'" + word.replaceAll("'", "'\\''") + "'").join(" ");
     if (name === "process/status-exit.ts") {
         const child = await run(["sh", "-c", 'ulimit -c 0 && exec "$@"', "abort", ...command, "abort"], folder);
         if (child.signal !== "SIGABRT") return "expected SIGABRT, received " + child.signal + child.errors;
+        for (const mode of ["raw", "nested"]) {
+            const inspect = `saved=$(stty -g) && ${program} ${mode} && test "$saved" = "$(stty -g)"`;
+            const terminal = await run(["script", "-qefc", inspect, "/dev/null"], folder);
+            if (!terminal.ok) return mode + " terminal not restored " + terminal.output + terminal.errors;
+        }
     }
     if (name === "tty/standard.ts") {
-        const program = command.map(word => "'" + word.replaceAll("'", "'\\''") + "'").join(" ");
         const tty = await run(["script", "-qefc", "stty cols 80 rows 24 -onlcr && exec " + program, "/dev/null"], folder);
         const cursor = "\x1b[1G\x1b[1;1H\x1b[1C\x1b[2K\x1b[0J";
         if (!tty.ok || tty.output !== cursor.repeat(2) + "\x1b[1;1H\x1b[0Jterminal checks passed\n") {

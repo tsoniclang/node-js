@@ -20,10 +20,24 @@ export ${main} {
 export const processCases = new Map([
     ["process/status-end.ts", status("")],
     ["process/status-exit.ts", {
-        source: `import { abort, argv, exit } from "node:process";
+        source: `import { abort, argv, exit, onExit, stdin } from "node:process";
 export function main(): void {
     const args = argv();
     if (args.count === 3 && args[2] === "abort") abort();
+    if (args.count === 3 && args[2] === "raw") {
+        const input = stdin();
+        input.setRawMode(true);
+        if (!input.isRaw()) throw new Error("stdin mode");
+        exit(0);
+    }
+    if (args.count === 3 && args[2] === "nested") {
+        onExit((code: int32): void => {
+            const input = stdin();
+            input.setRawMode(true);
+            if (!input.isRaw()) throw new Error("nested stdin mode");
+            exit(0);
+        });
+    }
     exit(4);
 }
 `,
