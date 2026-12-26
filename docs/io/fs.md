@@ -370,6 +370,9 @@ transfers ownership without exposing a platform object.
 Check directory and junction link kinds, invalid kinds, incompatible copy
 flags, default glob exclusions, an explicitly auto-closing stream,
 nonfinite times and an invalid path when opening a stream.
+Use a named pipe in `contract/cases/fs/streams.ts` to check that an
+inclusive end of zero reads just one byte and that an explicit start
+of zero fails with `ESPIPE` on both reads and writes.
 
 With both watch options absent a missing path still reports ENOENT.
 The native iterator cancels an outstanding read on return. Both the
