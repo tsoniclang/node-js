@@ -182,6 +182,9 @@ export function umask(mask: uint32): uint32;
 
 ### JavaScript implementation
 
+`initGroups` takes the user and group each as `string | uint32`. The
+platform accepts either name or number independently.
+
 `src/process.mjs` adapts the live environment, process events, warnings
 and terminal data. The environment, event and warning declarations in
 `src/process.ts` use `src/process.rules.json`. The stream declarations in

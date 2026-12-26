@@ -316,6 +316,10 @@ The following scenarios are test requirements.
 
 ## JavaScript implementation
 
+The private `createRequestNative` takes one snapshot of request fields,
+the header names and values, and the selected agent. Header order and
+duplicates survive the conversion to Node options.
+
 Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Raw Node handles stay private fields of the wrapper classes.
 
 `src/http.ts` owns the Tsonic agent and declares its plain options and

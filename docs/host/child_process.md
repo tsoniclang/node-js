@@ -154,6 +154,10 @@ export function spawnSync(file: string, args: Slice<string>, options: SpawnSyncO
 
 ### JavaScript implementation
 
+The four option forms build the same private `NativeOptions` snapshot.
+The environment is copied after validating the requested signal. Keep
+the environment map outside the scalar settings until that step.
+
 Node's child-process event arguments and options need a typed native file. One private handle holds the process and its exit promise. Register once on spawn, remember a start failure for any later wait and remove the exit listener when a start fails. An error after the child starts is an error event. It cannot replace the eventual exit. Each wait reads the same completion and gets its own ChildExit. A listener owns its subscription callback through the removal closure.
 
 Use a single typed synchronous spawn result for all sync forms. Preserve stdout and stderr as bytes. A timeout that terminates the child reports the termination signal. Other native errors keep their platform code even when the operation also sent a signal. In particular synchronous output overflow reports ENOBUFS on Node. The async platform operation yields a promise of the corresponding output and exit status. The library performs text decoding.

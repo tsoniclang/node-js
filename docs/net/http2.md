@@ -264,6 +264,11 @@ in both directions.
 
 ## JavaScript implementation
 
+Client and server pass typed snapshots of their TLS fields apart from
+settings, ALPN protocols and SNI callbacks. The transport translates
+these fields with the same builders as `node:tls`. A request supplies
+one set of stream flags alongside its header names and values.
+
 The platform adapters pass records containing the six supported settings and
 use the shared HTTP header adapter. A record is a snapshot. No native function
 inspects the layout of a Tsonic class or an object union. Clear and secure

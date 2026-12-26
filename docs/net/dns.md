@@ -278,6 +278,10 @@ Required checks for both entry points include the following.
 
 ## JavaScript implementation
 
+The system resolver builds the platform lookup options once per call.
+The ANY converter preserves the source order and dispatches by record type.
+NAPTR, SOA and TLSA each have a typed conversion for their fields.
+
 Both public modules call one implementation. `lookup` and `lookupAll`
 snapshot their option fields. In each task the system lookup validates
 the family, order and platform-specific hint bits. The adapter takes

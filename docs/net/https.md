@@ -197,6 +197,12 @@ The following scenarios are test requirements.
 
 ## JavaScript implementation
 
+The agent and client pass their scalar settings in records. They lend
+PFX and ALPN inputs separately. The request transfers a single
+`HeaderSnapshot` and selects its own agent. A server supplies the same
+owned TLS fields and two callback inputs as `node:tls` and a separate
+record of HTTP limits. The context setter shares TLS context fields.
+
 The typed wrapper transfers SNI and ALPN callbacks from the owned server
 options. HTTP header snapshots and protocol handlers come from `src/http`.
 `src/tls/context.mjs` builds platform options for TLS and HTTPS,
