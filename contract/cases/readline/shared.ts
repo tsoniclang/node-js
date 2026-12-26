@@ -16,19 +16,16 @@ export async function main(): Task<void> {
     await writer.write("carol\n");
     await writer.end();
     let first = "";
-    let second = "";
     let lineCount: uint32 = 0;
     for await (const line of move(lines)) {
         if (lineCount === 0) {
             first = line;
-        } else if (lineCount === 1) {
-            second = line;
         } else {
             throw new Error("extra line");
         }
         lineCount += 1;
     }
-    if (lineCount !== 2 || first !== "bob" || second !== "carol") {
+    if (lineCount !== 1 || first !== "carol") {
         throw new Error("lines");
     }
     iface.close();

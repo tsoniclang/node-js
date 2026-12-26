@@ -41,7 +41,7 @@ async function check(stop: boolean): Task<void> {
     }
     reader.close();
     if (stop) {
-        // Three four-line batches taken, and at most 256 more waiting.
+        // Ten lines taken plus 1,024 queued can need 259 reads of four lines.
         if (count !== 10 || reads.value.load() > 259) throw new Error("read ahead");
     } else if (count !== 4096 || reads.value.load() !== 1025) {
         throw new Error("incomplete input after resume");
