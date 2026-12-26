@@ -1,6 +1,6 @@
 {
   "name": "@tsonic/node-js",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "The modules node:fs, node:path, node:os and others for programs in Tsonic.",
   "license": "MIT",
   "type": "module",
