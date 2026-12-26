@@ -229,7 +229,11 @@ could otherwise wait for explicit destruction. A close before completion closes 
 `autoClose` is false, the caller closes explicitly, including after
 an I/O failure. The installed streams client checks all three paths.
 
-Watchers use the platform event registration and one removal closure per additional subscription. The initial listener belongs to the lifetime of the watcher. The asynchronous form consumes the platform watch iterator. Closing a pending iteration aborts the watch, and the Tsonic generator converts each result into an owned WatchEvent. No event table or second queue is required.
+`src/fs/watcher.ts` owns the public watcher and both forms of
+`watch` on both targets, including the lifetime of the initial
+subscription. The private adapter in `src/fs/watch.ts` owns platform
+registration, conversion of Node callback values to `WatchEvent` and
+the native iterator. Watchers use the platform event registration and one removal closure per additional subscription. The initial listener belongs to the lifetime of the watcher. The asynchronous form consumes the platform watch iterator. Closing a pending iteration aborts the watch, and the Tsonic generator converts each result into an owned WatchEvent. No event table or second queue is required.
 
 ### Directory options and watcher failures
 
@@ -257,7 +261,7 @@ src/fs/stats.ts, src/fs/options.ts   (portable classes)
 src/fs/from-node.ts, src/fs/from-node.mjs  (private host conversion)
 src/fs.mjs, src/fs.rules.json
 src/fs/promises.mjs, src/fs/promises.rules.json
-src/fs/watch.ts, src/fs/watch.mjs, src/fs/watch.rules.json
+src/fs/watcher.ts, src/fs/watch.ts, src/fs/watch.mjs, src/fs/watch.rules.json
 src/fs/streams.ts
 src/fs/stream-open.ts, src/fs/stream-open.mjs, src/fs/stream-open.rules.json
 src/fs/handles.ts, src/fs/handles.mjs, src/fs/handles.rules.json
@@ -277,7 +281,12 @@ The following names identify required scenarios.
 - `open-file-handle-stat-truncate-sync`: stat, truncate, sync, close idempotence.
 - `read-stream-bytes`: createReadStream chunks reassemble exact bytes, EOF null, close pending.
 - `write-stream-text-bytes`: write, write, end, flush, queued order, close error.
-- `fs-watch-event`: create/change/rename in a temporary folder, close stops events, subscription close removes listener.
+- In a temporary folder check creation, change and rename. Closing a
+  subscription removes one listener. Closing the watcher from a callback
+  stops the remaining listeners and all later events. A recursive watch
+  reports relative names in pre-existing and newly added directories.
+  Rename a directory and check the next write under its new path. The
+  promises form stops at early iterator return.
 - `access-modes`: F_OK/R_OK/W_OK/X_OK on existing, missing and non-readable cases as the platform allows.
 - `chmod-utimes`: exercise modes 4096 and 65535, verify executable access, check the JavaScript signed upper bound in `test/platform/numbers.ts`, utimes sets times, a negative timestamp selects the current wall time, NaN/infinity errors, missing path ENOENT.
 - `link-and-readlink`: symlinkSync then readlinkSync; broken link lstat distinguishes link.
@@ -397,6 +406,7 @@ away and rejected operations on a closed handle.
 - `contract/cases/fs/streams.out`, `contract/cases/fs/streams.ts`
 - `contract/cases/fs/symlink-stat.out`, `contract/cases/fs/symlink-stat.ts`
 - `contract/cases/fs/text-utf8.out`, `contract/cases/fs/text-utf8.ts`
+- `contract/cases/fs/recursive-watch.out`, `contract/cases/fs/recursive-watch.ts`
 - `contract/cases/fs/watch.out`, `contract/cases/fs/watch.ts`
 - `src/fs.mjs`, `src/fs.rules.json`, `src/fs.ts`
 - `src/fs/from-node.mjs`, `src/fs/from-node.ts`
@@ -406,5 +416,6 @@ away and rejected operations on a closed handle.
 - `src/fs/stats.ts`
 - `src/fs/stream-open.mjs`, `src/fs/stream-open.rules.json`, `src/fs/stream-open.ts`
 - `src/fs/streams.ts`
+- `src/fs/watcher.ts`
 - `src/fs/watch-handles.rules.json`, `src/fs/watch-handles.ts`
 - `src/fs/watch.mjs`, `src/fs/watch.rules.json`, `src/fs/watch.ts`
