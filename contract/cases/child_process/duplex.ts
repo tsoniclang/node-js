@@ -1,4 +1,4 @@
-import { execFile, spawnSync, ExecFileOptions, SpawnSyncOptions } from "node:child_process";
+import { execFile, spawn, SpawnOptions, spawnSync, ExecFileOptions, SpawnSyncOptions } from "node:child_process";
 import { stdout } from "node:process";
 
 function fullPipes(): void {
@@ -17,6 +17,13 @@ function fullPipes(): void {
 
 export async function main(): Task<void> {
     fullPipes();
+    let limited = new SpawnOptions();
+    limited.timeout = 150;
+    const writer = spawn("/usr/bin/dd", ["if=/dev/zero", "bs=4096", "count=256", "status=none"], limited);
+    const stopped = await writer.wait();
+    if (!writer.killed() || (stopped.signal ?? "") !== "SIGTERM") {
+        throw new Error("blocked writer timeout: " + (stopped.signal ?? "no signal"));
+    }
     const direct = await execFile("/usr/bin/printf", ["%s", "a b;*"]);
     if (direct.stdout !== "a b;*") throw new Error("argument boundaries");
     let settings = new ExecFileOptions();
