@@ -135,8 +135,15 @@ On close remove that registration immediately, including the stored callback.
 Only snapshots in progress may keep it alive. Clear the one-shot registration
 before calling it. A nested emit can consume a one-shot listener that also
 appears in an outer snapshot. Its shared fired flag prevents a second call.
-An ordinary removal leaves existing snapshots intact. Build the snapshot in
-one pass. No transfer by repeated removal from the front of a list.
+An ordinary removal leaves existing snapshots intact. Each list
+shares one immutable snapshot between emissions. Build it in order on
+first use. Adding or removing a registration invalidates that snapshot
+while every listener still has an owner in the list. Detach removed
+owners under the lock and release them after unlocking. An emission
+takes one snapshot reference under a single guard, then borrows every
+registration directly. It takes no guard and copies no registration
+per listener. Test addition, self-removal and removal of another
+listener during delivery, including a nested emission.
 
 Error subscriptions are persistent. Emit the snapshot in order, outside
 the lock. Only ordinary named events need a one-shot claim and removal.

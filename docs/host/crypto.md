@@ -146,6 +146,13 @@ and provider-specific names. Programs for multiple targets cannot depend
 on additional names. An unsupported digest yields
 `ERR_CRYPTO_INVALID_DIGEST`, including in the two hash operations for
 which Node supplies only a message.
+
+The synchronous byte overload declares `digestBytes` in the adapter.
+Node reads the supplied byte view, including its offset and length,
+during that call. The view cannot escape and no copy is needed. A
+provider failure propagates to the public wrapper. Test an empty view,
+a view within a larger list and an unsupported algorithm.
+
 Hash and cipher state changes through the mutable receiver. Update consumes
 the current input during the call. A final result closes that state. A
 second hash digest fails with ERR_CRYPTO_HASH_FINALIZED. A second HMAC
