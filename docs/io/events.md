@@ -140,7 +140,8 @@ shares one immutable snapshot between emissions. Build it in order on
 first use. Adding or removing a registration invalidates that snapshot
 while every listener still has an owner in the list. Detach removed
 owners under the lock and release them after unlocking. An emission
-takes one snapshot reference under a single guard, then borrows every
+uses one map lookup to find a saved snapshot. It takes one snapshot
+reference under a single guard, then borrows every
 registration directly. It takes no guard and copies no registration
 per listener. Test addition, self-removal and removal of another
 listener during delivery, including a nested emission.
