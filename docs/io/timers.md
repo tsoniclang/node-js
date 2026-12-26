@@ -46,21 +46,11 @@ registration on a refused schedule, cancellation, one-shot delivery
 or a failed call. Closing inside the callback defers its release until
 the last active invocation has returned. Closing an already closed
 timer never ends the registration a second time. A release failure
-takes the same uncaught error path as an invocation failure. Check both
-paths with a native callback and with a moved, releasable capture.
-
-**Product files.**
-```
-src/timers.ts
-src/timers/promises.ts
-src/timers/wait.ts
-src/timers.mjs
-src/timers.rules.json
-src/timers/wait.mjs
-src/timers/wait.rules.json
-src/timers/tokens.ts
-src/timers/tokens.rules.json
-```
+takes the same uncaught error path as an invocation failure.
+`test/platform/callbacks.mjs` checks both failures
+using a JavaScript callback. `lifetime.ts` checks release of moved
+captures on success and cancellation. Also require a moved capture
+to be released once when the callback throws.
 
 **Omissions.** `setTimeout` with extra arguments (`...args`) and callback options (`AbortSignal`): the form has no variadic callback arguments and no `AbortSignal`; capture values in the owned callback or write a small class. Node's `Timeout[Symbol.toPrimitive]` and `_idleTimeout`/`_onTimeout` fields: symbols and platform fields are not exposed. `timers` `promises` callback-style `setTimeout` re-export: the task form is in `node:timers/promises`.
 
@@ -81,7 +71,15 @@ export function setInterval(milliseconds: uint32, options: TimerOptions): AsyncS
 export function schedulerWait(milliseconds: uint32): Task<void>;
 ```
 
-**Behavior.** The returned task delivers errors at `await`. On JavaScript overflow follows the same one-millisecond rule and warning as callback timers. `setImmediate` resolves on the next turn; `TimerOptions.ref` is a boolean (`false` lets the program exit without waiting, `null` means Node's default `true`). `setInterval` yields a monotonically increasing `uint32` tick count starting at 0, one per tick; each `for await` next waits for the following tick. The `AsyncSequence<uint32>` is produced by a Tsonic async generator in `src/timers/promises.ts` over the bridge's repeated tick wait; the native file never constructs an `AsyncSequence`. Closing the `AsyncSequence` clears the interval and cannot fail; the sequence ends only when closed or when a native wait fails. `schedulerWait` uses the same timer wait as `setTimeout`. A full `scheduler` as a Node `Scheduler` object with `wait`/`yield` methods is not exposed because its methods are dynamic; `schedulerWait` is its useful operation. All inputs are values; no block is kept by the library except the timer itself.
+**Behavior.** A failed wait raises its error at `await`. On JavaScript a
+delay above 2147483647 uses the same one-millisecond rule and warning as
+a callback timer. `setImmediate` resolves on the next turn. On JavaScript
+`TimerOptions.ref` defaults to `true`. A value of `false` permits program
+exit while the timer waits. `setInterval` counts ticks from zero in a
+`uint32`. Each `for await` step waits for the next tick. The sequence ends
+when closed or when a wait fails. Closing clears the interval and cannot
+fail. `schedulerWait` uses the same wait as `setTimeout`. The library
+keeps only the timer between calls.
 
 **JavaScript implementation.** `src/timers/wait.mjs` calls the Node
 promise timers. The private `src/timers/wait.ts` owns the platform waits.
@@ -93,10 +91,14 @@ owner of a one-shot task cancels the wait at release. The two callback
 handle types, options, overloads and interval generator have a single
 shared declaration.
 
-**Omissions.** `setInterval` payload `value` generic argument (Node yields arbitrary values): the form yields the tick count only, because a generic value could be a non-copyable owner; wrap your own value. `AbortSignal` in `TimerOptions`: no abort signal type; close the returned task/sequence or use `node:timers` `Timeout.close`. `scheduler` object and `scheduler.yield()`: omitted as above; `schedulerWait` covers waiting. `setTimeout` concurrency with `ref: false` and process exit: behavior follows Node's event loop and is not fixed across platforms except that `unref` does not keep the program alive.
+**Omissions.** `setInterval` yields a count. A generic payload could
+require copying a unique owner for every tick. `TimerOptions` has no
+abort signal. For explicit cancellation, close the interval sequence
+or call `Timeout.close()` on a callback timer. The dynamic scheduler
+object and its `yield` method are outside the form. Whether a pending
+timer prevents program exit depends on the host event loop.
 
-The installed clients in `contract/cases/timers/` are `lifetime.ts`, `handles.ts`,
-`cancellation.ts`, `ticks.ts`, `wait.ts` and `task-queue.ts`. The installed JavaScript client `test/platform/numbers.ts` checks overflow and its warning. Exercise immediate and timeout
+The installed JavaScript client `test/platform/numbers.ts` checks overflow and its warning. Exercise immediate and timeout
 tasks, ref, unref, close and refresh. Check ticks, early exit, disabled ref,
 callback scheduling, interval cancellation and native callback errors.
 
