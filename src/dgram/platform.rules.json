@@ -16,6 +16,5 @@
     "onListeningNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
     "onErrorNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
     "onCloseNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
-    "guardSocket": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "emitSocketError": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] }
 }

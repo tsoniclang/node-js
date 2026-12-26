@@ -1,6 +1,6 @@
-import { subscribeFailure } from "./events/transport.mjs";
-export { observeSource as observeSocket } from "./events/transport.mjs";
-import { coded, subscribe } from "./events/transport.mjs";
+import { subscribeFailure } from "../events/transport.mjs";
+export { observeSource as observeSocket } from "../events/transport.mjs";
+import { coded, subscribe } from "../events/transport.mjs";
 import { createSocket as nodeCreateSocket } from "dgram";
 
 export function createSocketNative(family, reuseAddr, ipv6Only, recvBufferSize, sendBufferSize) {
@@ -9,7 +9,9 @@ export function createSocketNative(family, reuseAddr, ipv6Only, recvBufferSize, 
     if (ipv6Only !== null) options.ipv6Only = ipv6Only;
     if (recvBufferSize !== null) options.recvBufferSize = recvBufferSize;
     if (sendBufferSize !== null) options.sendBufferSize = sendBufferSize;
-    return nodeCreateSocket(options);
+    const socket = nodeCreateSocket(options);
+    socket.on("error", () => {});
+    return socket;
 }
 
 export function setTTLNative(socket, ttl, multicast) {
@@ -132,10 +134,6 @@ export function onErrorNative(socket, sink) {
 
 export function onCloseNative(socket, sink) {
     return subscribe(socket, "close", sink);
-}
-
-export function guardSocket(socket) {
-    socket.on("error", () => {});
 }
 
 export function emitSocketError(socket, error) {

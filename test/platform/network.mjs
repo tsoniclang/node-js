@@ -14,7 +14,7 @@ import {
     additionalHeaders, closeStreamWithCode, respond, streamId, onStreamResponse
 } from "../../src/http2/streams.mjs";
 import { bindNative as bindDatagram, onMessageNative, disconnectNative, peerFields, boundFields,
-    closeSocket } from "../../src/dgram.mjs";
+    closeSocket } from "../../src/dgram/platform.mjs";
 import { onServerSessionError, onServerTimeout, waitConnectSession } from "../../src/http2.mjs";
 import { closeSession, guardSession, onSessionTimeout, onSessionError } from "../../src/http2/sessions.mjs";
 import { closeServer, listenServer, connectSocketPathNode, endSocket, finishedSocket, onSocketDrain, waitConnect, waitListening,

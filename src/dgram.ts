@@ -1,6 +1,13 @@
 import { Buffer } from "./buffer";
-import type { Socket as NodeDgramSocket } from "dgram";
-import { AddressInfo, AddressFields, checkPort } from "./net/addresses";
+import {
+    createSocketNative, bindNative, setTTLNative, setFlagNative,
+    membershipNative, closeSocket, sendNative, connectNative,
+    disconnectNative, boundFields, peerFields, setBufferSize,
+    bufferSize, queueSize, queueCount, reference,
+    listenMessage, listenConnect, listenListening, listenError,
+    listenClose
+} from "./dgram/platform";
+import { AddressInfo, checkPort } from "./net/addresses";
 import { EventSubscription } from "./events";
 import { SocketHandle } from "./dgram/handles";
 import { Wake } from "./events/wake";
@@ -12,61 +19,15 @@ import {
 
 export { RemoteInfo, SocketOptions } from "./dgram/state";
 
-declare function observeSocket(source: NodeDgramSocket, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
-declare function createSocketNative(
-    family: string,
-    reuseAddr: boolean | null,
-    ipv6Only: boolean | null,
-    recvBufferSize: uint32 | null,
-    sendBufferSize: uint32 | null
-): NodeDgramSocket;
-declare function bindNative(socket: NodeDgramSocket, port: uint32, address: string | null): Task<void>;
-declare function setTTLNative(socket: NodeDgramSocket, ttl: uint32, multicast: boolean): void;
-declare function setFlagNative(socket: NodeDgramSocket, enabled: boolean, broadcast: boolean): void;
-declare function membershipNative(socket: NodeDgramSocket, group: string, local: string | null, add: boolean): void;
-declare function closeSocket(socket: NodeDgramSocket): Task<void>;
-declare function sendNative(
-    socket: NodeDgramSocket,
-    message: owned<uint8[]>,
-    port: uint32 | null,
-    address: string | null
-): Task<uint32>;
-declare function connectNative(socket: NodeDgramSocket, port: uint32, address: string | null): Task<void>;
-declare function disconnectNative(socket: NodeDgramSocket): void;
-declare function boundFields(socket: NodeDgramSocket): AddressFields;
-declare function peerFields(socket: NodeDgramSocket): AddressFields;
-declare function onMessageNative(
-    socket: NodeDgramSocket,
-    sink: owned<(message: Slice<uint8>, address: string, family: string, port: uint32, size: uint32) => void>
-): origins<() => void, sink>;
-declare function onConnectNative(
-    socket: NodeDgramSocket,
-    sink: owned<() => void>
-): origins<() => void, sink>;
-declare function onListeningNative(
-    socket: NodeDgramSocket,
-    sink: owned<() => void>
-): origins<() => void, sink>;
-declare function onErrorNative(
-    socket: NodeDgramSocket,
-    sink: owned<(error: Error) => void>
-): origins<() => void, sink>;
-declare function onCloseNative(
-    socket: NodeDgramSocket,
-    sink: owned<() => void>
-): origins<() => void, sink>;
-declare function guardSocket(socket: NodeDgramSocket): void;
-declare function emitSocketError(socket: NodeDgramSocket, error: Error): void;
 export class Socket {
-    private readonly socket: NodeDgramSocket;
+    private readonly handle: SocketHandle;
     private readonly state: Shared<Mutex<SocketStatus>>;
     private readonly sendWake: Wake;
 
     constructor(handle: owned<SocketHandle>) {
-        this.socket = handle.socket;
+        this.handle = move(handle);
         this.state = new Shared<Mutex<SocketStatus>>(new Mutex<SocketStatus>(new SocketStatus()));
         this.sendWake = new Wake();
-        guardSocket(this.socket);
     }
 
     bind(port: uint32, address: string): Task<void> {
@@ -91,7 +52,7 @@ export class Socket {
         if (!connected) {
             throw new Error("ERR_SOCKET_DGRAM_NOT_CONNECTED: Not connected");
         }
-        disconnectNative(this.socket);
+        disconnectNative(this.handle.socket);
         {
             using guard = state.value.lock();
             guard.value.connected = false;
@@ -99,7 +60,7 @@ export class Socket {
     }
     address(): AddressInfo {
         this.ensureOpen();
-        const fields = boundFields(this.socket);
+        const fields = boundFields(this.handle.socket);
         return new AddressInfo(fields.address, fields.family, fields.port);
     }
     remoteAddress(): AddressInfo | null {
@@ -112,7 +73,7 @@ export class Socket {
         if (!connected) {
             return null;
         }
-        const fields = peerFields(this.socket);
+        const fields = peerFields(this.handle.socket);
         return new AddressInfo(fields.address, fields.family, fields.port);
     }
     send(message: owned<uint8[]>): Task<uint32> {
@@ -147,92 +108,82 @@ export class Socket {
     }
     setBroadcast(flag: boolean): void {
         this.ensureOpen();
-        setFlagNative(this.socket, flag, true);
+        setFlagNative(this.handle.socket, flag, true);
     }
     setTTL(ttl: uint32): void {
         this.ensureOpen();
-        setTTLNative(this.socket, ttl, false);
+        setTTLNative(this.handle.socket, ttl, false);
     }
     setMulticastTTL(ttl: uint32): void {
         this.ensureOpen();
-        setTTLNative(this.socket, ttl, true);
+        setTTLNative(this.handle.socket, ttl, true);
     }
     setMulticastLoopback(flag: boolean): void {
         this.ensureOpen();
-        setFlagNative(this.socket, flag, false);
+        setFlagNative(this.handle.socket, flag, false);
     }
     addMembership(multicastAddress: string, multicastInterface: string): void {
         this.ensureOpen();
-        membershipNative(this.socket, multicastAddress, multicastInterface, true);
+        membershipNative(this.handle.socket, multicastAddress, multicastInterface, true);
     }
     addMembership(multicastAddress: string): void {
         this.ensureOpen();
-        membershipNative(this.socket, multicastAddress, null, true);
+        membershipNative(this.handle.socket, multicastAddress, null, true);
     }
     dropMembership(multicastAddress: string, multicastInterface: string): void {
         this.ensureOpen();
-        membershipNative(this.socket, multicastAddress, multicastInterface, false);
+        membershipNative(this.handle.socket, multicastAddress, multicastInterface, false);
     }
     dropMembership(multicastAddress: string): void {
         this.ensureOpen();
-        membershipNative(this.socket, multicastAddress, null, false);
+        membershipNative(this.handle.socket, multicastAddress, null, false);
     }
     setRecvBufferSize(size: uint32): void {
         this.ensureOpen();
-        this.socket.setRecvBufferSize(float64(size));
+        setBufferSize(this.handle.socket, false, size);
     }
     getRecvBufferSize(): uint32 {
         this.ensureOpen();
-        return uint32(this.socket.getRecvBufferSize());
+        return bufferSize(this.handle.socket, false);
     }
     setSendBufferSize(size: uint32): void {
         this.ensureOpen();
-        this.socket.setSendBufferSize(float64(size));
+        setBufferSize(this.handle.socket, true, size);
     }
     getSendBufferSize(): uint32 {
         this.ensureOpen();
-        return uint32(this.socket.getSendBufferSize());
+        return bufferSize(this.handle.socket, true);
     }
     getSendQueueSize(): int64 {
         this.ensureOpen();
-        return int64(this.socket.getSendQueueSize());
+        return queueSize(this.handle.socket);
     }
     getSendQueueCount(): uint32 {
         this.ensureOpen();
-        return uint32(this.socket.getSendQueueCount());
+        return queueCount(this.handle.socket);
     }
     ref(): void {
-        this.socket.ref();
+        reference(this.handle.socket, true);
     }
     unref(): void {
-        this.socket.unref();
+        reference(this.handle.socket, false);
     }
     onMessage(
         handler: owned<(message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>>
     ): origins<EventSubscription, handler> {
-        const sink = messageSink(this.socket, move(handler));
-        const remove = onMessageNative(this.socket, move(sink));
-        return new EventSubscription(move(remove));
+        return listenMessage(this.handle.socket, move(handler));
     }
     onConnect(handler: owned<() => void>): origins<EventSubscription, handler> {
-        const callback = move(handler);
-        const remove = onConnectNative(this.socket, move(callback));
-        return new EventSubscription(move(remove));
+        return listenConnect(this.handle.socket, move(handler));
     }
     onListening(handler: owned<() => void>): origins<EventSubscription, handler> {
-        const callback = move(handler);
-        const remove = onListeningNative(this.socket, move(callback));
-        return new EventSubscription(move(remove));
+        return listenListening(this.handle.socket, move(handler));
     }
     onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler> {
-        const callback = move(handler);
-        const remove = onErrorNative(this.socket, move(callback));
-        return new EventSubscription(move(remove));
+        return listenError(this.handle.socket, move(handler));
     }
     onClose(handler: owned<() => void>): origins<EventSubscription, handler> {
-        const callback = move(handler);
-        const remove = onCloseNative(this.socket, move(callback));
-        return new EventSubscription(move(remove));
+        return listenClose(this.handle.socket, move(handler));
     }
     private ensureOpen(): void {
         if (this.isClosed()) throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");
@@ -240,12 +191,12 @@ export class Socket {
     private async bindTask(port: uint32, address: string | null): Task<void> {
         checkPort(port);
         this.ensureOpen();
-        await bindNative(this.socket, port, address);
+        await bindNative(this.handle.socket, port, address);
     }
     private async connectTask(port: uint32, address: string | null): Task<void> {
         checkPort(port);
         const state = copy(this.state);
-        const native = this.socket;
+        const native = copy(this.handle.socket);
         let closed = false;
         let busy = false;
         {
@@ -284,7 +235,7 @@ export class Socket {
     ): Task<uint32> {
         if (port !== null) checkPort(port);
         const state = copy(this.state);
-        const native = this.socket;
+        const native = copy(this.handle.socket);
         const sendWake = copy(this.sendWake);
         let closed = false;
         let connected = false;
@@ -317,7 +268,7 @@ export class Socket {
     }
     private async closeTask(): Task<void> {
         const state = copy(this.state);
-        const native = this.socket;
+        const native = copy(this.handle.socket);
         const sendWake = copy(this.sendWake);
         let already = false;
         {
@@ -347,30 +298,6 @@ export class Socket {
     }
 }
 
-function messageSink(
-    native: NodeDgramSocket,
-    handler: owned<(message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>>
-): origins<(message: Slice<uint8>, address: string, family: string, port: uint32, size: uint32) => void, handler> {
-    const capturedNative = native;
-    const callback = move(handler);
-    return move((message: Slice<uint8>, address: string, family: string, port: uint32, size: uint32): void => {
-        let payload: uint8[] = [];
-        payload.reserve(message.count);
-        for (let i: uint32 = 0; i < message.count; i += 1) {
-            payload.add(message[i]);
-        }
-        const info = new RemoteInfo(address, family, port, size);
-        try {
-            const task = callback(move(payload), move(info));
-            observeSocket(capturedNative, move(task), move((error: Error): void => {
-                emitSocketError(capturedNative, error);
-            }));
-        } catch (error) {
-            emitSocketError(capturedNative, error);
-        }
-    });
-}
-
 function createSocketFromOptions(options: SocketOptions): Socket {
     const family = options.family;
     if (family !== "udp4" && family !== "udp6") {
@@ -383,7 +310,7 @@ function createSocketFromOptions(options: SocketOptions): Socket {
         options.recvBufferSize,
         options.sendBufferSize
     );
-    return new Socket(new SocketHandle(native));
+    return new Socket(new SocketHandle(move(native)));
 }
 
 export function createSocket(

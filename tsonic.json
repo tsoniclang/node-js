@@ -12,6 +12,7 @@
         "crypto/native",
         "crypto/state",
         "dgram/handles",
+        "dgram/platform",
         "dgram/state",
         "dns/records",
         "events/transport",
