@@ -319,13 +319,9 @@ stay separate. A failed build has `ok: false` and `code: "build"` so it
 cannot pass a case expecting a particular exit code. Every target uses the
 same output, error, exit and cleanup checks.
 
-During implementation a provider keeps `test/contract/pending.json`, an array of
-pairs of exact client path and missing dependency. The dependency names its missing module and expected unresolved operations. Only the listed client diagnostics count as a pending result. Validate names against the
-whole inventory, including generated clients, even on a focused run.
-Duplicates, unknown paths and empty reasons fail. Attempt each selected
-client, including the listed ones. A listed success or an unlisted failure
-fails the check. Count pending clients separately and show their dependency.
-They grant no scope exception. The completed provider has no pending clients.
+Check the generated and on-disk names together. Each client name must be
+unique. Reject unknown names in a focused run. Every selected client must
+pass all checks on the chosen provider.
 
 | Additional installed clients under `contract/cases` | Checks |
 | --- | --- |
@@ -358,7 +354,7 @@ The same option runs two generated supplementary suffix comparisons in
 `test/support/paths.mjs`. On both path syntaxes JavaScript uses Node's
 UTF-16 control and Mojo applies its UTF-8 length rule. The shared path
 clients still cover all paths and all suffixes with common units. Each
-platform case must pass, without a pending list. Keep JavaScript-specific limits on file positions, modes,
+platform case must pass. Keep JavaScript-specific limits on file positions, modes,
 random and derived lengths, and the Node overflow warning on that side.
 Require its output and warning checks separately. No platform-only
 client receives common declaration credit.
@@ -374,22 +370,12 @@ and the ordered slot. A target that the compiler cannot identify counts for
 no declaration. Compile the sources against the common form for this count
 so an export keeps the same identity across targets. Count a source
 only when it built, ran and passed against this provider, including
-all output and process checks. No pending program gets credit.
+all output and process checks. Report the count and identify every
+declaration without a use. Each public declaration must be reached.
 
-During porting, `test/contract/missing.json` in the other provider lists
-missing signatures by module, sorted by module then signature. Check
-the exact difference in both directions against the common form,
-including aliases. An unimplemented interface clause in a class heading
-is a missing part of the signature. Check the order of fields that are
-present. Disallow every additional declaration. This list can only
-shrink. Remove the temporary comparison when it is empty.
-
-Each provider's `test/contract/uncovered.json` lists outstanding signatures
-by defining file across the whole reference, including absent modules.
-Reject missing, duplicate, stale or already covered entries. Report
-covered and outstanding totals independently of client execution results.
-Each completed group removes its outstanding entries. The completed
-suite leaves the list empty.
+Require an exact match of signatures in both directions, including
+aliases, interface clauses in class headings and field order. Reject
+any extra or missing signature.
 
 ## 7. Module boundaries
 
@@ -478,7 +464,6 @@ Only a class with no public construction path uses a private constructor.
 - `test/contract/retention.mjs`
 - `test/contract/scope.mjs`
 - `test/contract/structure.mjs`
-- `test/contract/uncovered.json`
 
 ### Files of support
 
