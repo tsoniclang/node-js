@@ -141,7 +141,7 @@ export declare function guardResponse(response: NodeServerResponse): void;
 export declare function destroyIncoming(message: NodeIncomingMessage): void;
 export declare function finishFailedRequest(response: NodeServerResponse): void;
 export declare function destroyResponse(response: NodeServerResponse): void;
-export declare function messageStream(message: NodeIncomingMessage): NativeStream;
+declare function messageStream(message: NodeIncomingMessage): NativeStream;
 export declare function finishedMessage(message: NodeIncomingMessage): Task<void>;
 export declare function onMessageAborted(message: NodeIncomingMessage, sink: owned<() => void>): origins<() => void, sink>;
 export declare function onMessageTimeout(message: NodeIncomingMessage, sink: owned<() => void>): origins<() => void, sink>;

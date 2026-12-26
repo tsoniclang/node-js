@@ -28,7 +28,6 @@ import {
     RmOptions as NodeRmOptions
 } from "fs";
 import {
-    toDirent,
     toStatFs,
     toStats,
     toStatsRecord,
@@ -45,12 +44,9 @@ import {
     ReadDirectoryEntriesOptions,
     ReadDirectoryOptions,
     RmOptions,
-    StatOptions,
-    StreamOptions,
-    WatchOptions,
-    WriteStreamOptions
+    StatOptions
 } from "./fs/options";
-import { Dirent, StatFs, Stats, WatchEvent } from "./fs/stats";
+import { Dirent, StatFs, Stats } from "./fs/stats";
 
 export {
     CopyOptions,

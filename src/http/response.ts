@@ -1,4 +1,3 @@
-import type { ServerResponse as NodeServerResponse } from "http";
 import { EventSubscription } from "../events";
 import type { WritableSink, StreamCompletion } from "../stream/contracts";
 import { Headers, snapshotOutgoingHeaders } from "./headers";

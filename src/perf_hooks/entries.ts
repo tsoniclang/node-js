@@ -12,7 +12,7 @@ export type HistogramHandle = { value: NodeHistogram };
 
 declare function readNodeEntryDetail(entry: NodePerformanceEntry): string | null;
 
-export function fromNodeEntry(entry: NodePerformanceEntry): PerformanceEntry {
+function fromNodeEntry(entry: NodePerformanceEntry): PerformanceEntry {
     return new PerformanceEntry(
         entry.name(),
         entry.entryType(),
