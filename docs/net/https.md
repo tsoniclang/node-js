@@ -198,8 +198,10 @@ The following scenarios are test requirements.
 ## JavaScript implementation
 
 The agent and client pass their scalar settings in records. They lend
-PFX and ALPN inputs separately. The request transfers a single
-`HeaderSnapshot` and selects its own agent. A server supplies the same
+PFX and ALPN inputs separately. The request lends one `HeaderSnapshot`
+and selects its own agent. The native adapter reads that snapshot only
+while building the request. `headerObject` constructs a fresh record and
+copies each list of multiple values before Node can keep it. A server supplies the same
 owned TLS fields and two callback inputs as `node:tls` and a separate
 record of HTTP limits. The context setter shares TLS context fields.
 
