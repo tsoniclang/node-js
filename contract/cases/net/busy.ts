@@ -7,10 +7,6 @@ async function echo(socket: owned<Socket>): Task<void> {
     await socket.end(move(request));
 }
 
-function cancel(socket: Socket): void {
-    const pending = socket.read();
-}
-
 export async function main(): Task<void> {
     const server = createServer();
     let invalid = new ConnectOptions("127.0.0.1", 1);

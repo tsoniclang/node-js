@@ -1,16 +1,9 @@
 import type { StatRecord } from "./from-node";
 
-export declare class FileOpenGuard implements ImplicitlyCopyable {
-    private constructor();
-    static create(): FileOpenGuard;
-    open(path: string, flags: string, hasMode: boolean, mode: uint32): Task<FileHandleHandle>;
-    disarm(): void;
-    cancel(): void;
-}
-
 export declare class FileHandleHandle implements ImplicitlyCopyable {
     private constructor();
     static open(path: string, flags: string, hasMode: boolean, mode: uint32): FileHandleHandle;
+    static openAsync(path: string, flags: string, hasMode: boolean, mode: uint32): Task<FileHandleHandle>;
     isClosed(): boolean;
     read(position: int64 | null, buffer: mut<Slice<uint8>>): uint32;
     readAsync(position: int64 | null, length: uint32): Task<uint8[]>;

@@ -1,43 +1,4 @@
 {
-    "FileOpenGuard": {
-        "category": "handle",
-        "identity": true
-    },
-    "FileOpenGuard.constructor": {
-        "fails": false,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "inputs": []
-    },
-    "FileOpenGuard.create": {
-        "fails": false,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "inputs": []
-    },
-    "FileOpenGuard.open": {
-        "fails": true,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "inputs": [{}, {}, {}, {}]
-    },
-    "FileOpenGuard.disarm": {
-        "fails": false,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "inputs": []
-    },
-    "FileOpenGuard.cancel": {
-        "fails": false,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "inputs": []
-    },
     "FileHandleHandle": {
         "category": "handle",
         "identity": true
@@ -50,6 +11,13 @@
         "inputs": []
     },
     "FileHandleHandle.open": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}, {}, {}]
+    },
+    "FileHandleHandle.openAsync": {
         "fails": true,
         "reenters": false,
         "thread": "program",

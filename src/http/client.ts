@@ -64,12 +64,10 @@ export class ClientRequest implements WritableSink, StreamCompletion {
         onRequestError(native, move((error: Error): void => {
             markRequestFailure(copy(failed), copy(error.message), false);
         }));
-        const aborted = copy(this.state);
-        onRequestAbort(native, move((): void => {
-            markRequestFailure(copy(aborted), "ECONNRESET: The request was aborted", false);
-        }));
         const ended = copy(this.state);
-        onRequestClose(native, move((): void => { markRequestFailure(copy(ended), "ERR_STREAM_PREMATURE_CLOSE: Request closed before a response arrived", true); }));
+        onRequestClose(native, move((): void => {
+            markRequestFailure(copy(ended), "ERR_STREAM_PREMATURE_CLOSE: Request closed before a response arrived", true);
+        }));
     }
 
     setHeader(name: string, value: string): void { applyHeaderValue(this.handle.native().asBase(), name, value); }
@@ -92,7 +90,11 @@ export class ClientRequest implements WritableSink, StreamCompletion {
     end(): Task<void> { return endOutgoing(this.handle.native().asBase()); }
     end(data: string): Task<void> { return sendText(this.handle.native().asBase(), data, true); }
     end(data: owned<uint8[]>): Task<void> { return sendBytes(this.handle.native().asBase(), move(data), true); }
-    abort(): void { abortRequest(this.handle.native()); }
+    abort(): void {
+        if (abortRequest(this.handle.native())) {
+            markRequestFailure(copy(this.state), "ECONNRESET: The request was aborted", false);
+        }
+    }
     close(): void { destroyRequest(this.handle.native()); }
     setTimeout(milliseconds: uint32): void { this.handle.native().setTimeout(float64(milliseconds)); }
 

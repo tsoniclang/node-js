@@ -7,4 +7,3 @@ async stat closed
 async truncate closed
 async sync closed
 async close idempotent
-dropped close

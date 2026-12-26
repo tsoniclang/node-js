@@ -1,9 +1,5 @@
-import { createServer, get, request, RequestOptions, ClientRequest, IncomingMessage, ServerResponse } from "node:http";
+import { createServer, get, request, RequestOptions, IncomingMessage, ServerResponse } from "node:http";
 import { stdout } from "node:process";
-
-function cancel(client: ClientRequest): void {
-    const pending = client.response();
-}
 
 async function closeResponse(input: owned<IncomingMessage>, output: owned<ServerResponse>): Task<void> {
     output.close();
@@ -28,10 +24,13 @@ export async function main(): Task<void> {
     const address = await server.listen(0, "127.0.0.1");
     const options = new RequestOptions("127.0.0.1", address.port);
     const client = request(options);
-    cancel(client);
     const pending = client.response();
     client.abort();
-    try { await move(pending); } catch (error) { stdout().write("aborted\n"); }
+    try { await move(pending); throw new Error("aborted response succeeded"); }
+    catch (error) {
+        if (error.message !== "ECONNRESET: The request was aborted") throw move(error);
+        stdout().write("aborted\n");
+    }
     client.close();
     const late = client.write("late");
     try { await move(late); }

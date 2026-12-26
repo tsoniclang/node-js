@@ -31,7 +31,6 @@ export async function main(): Task<void> {
     try { await move(pending); throw new Error("late delivery"); }
     catch (error) { if (!error.message.startsWith("ERR_STREAM_PREMATURE_CLOSE:")) throw move(error); }
     const source = Readable.from(chunks());
-    { const canceled = source.read(); }
     const next = source.read();
     try { await source.read(); throw new Error("accepted concurrent read"); }
     catch (error) { if (!error.message.startsWith("ERR_STREAM_BUSY:")) throw move(error); }

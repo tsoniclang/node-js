@@ -1,34 +1,27 @@
 import { createServer, Socket, connect } from "node:net";
 import { stdout } from "node:process";
 
-async function echo(socket: owned<Socket>): Task<void> {
-    const request = await socket.read();
-    if (request === null) throw new Error("empty request");
-    await socket.end(move(request));
-}
-
-function cancel(socket: Socket): void {
-    const pending = socket.read();
+async function drain(socket: owned<Socket>): Task<void> {
+    if ((await socket.read()) !== null) throw new Error("unexpected client data");
 }
 
 export async function main(): Task<void> {
     const server = createServer();
-    const subscribed = server.onConnection(echo);
+    const subscribed = server.onConnection(drain);
     const address = await server.listen(0, "127.0.0.1");
     try {
         const client = await connect(address.port, "127.0.0.1");
+        const pending = client.read();
+        client.close();
         try {
-            cancel(client);
-            await client.write("ok");
-            const reply = await client.read();
-            if (reply === null || reply.count !== 2 || reply[0] !== 111 || reply[1] !== 107) throw new Error("wrong data");
-            stdout().write("echo\n");
-            await client.end();
-        } finally {
-            client.close();
+            await move(pending);
+            throw new Error("read succeeded");
+        } catch (error) {
+            if (!error.message.startsWith("ERR_STREAM_PREMATURE_CLOSE:")) throw move(error);
         }
     } finally {
         subscribed.close();
     }
     await server.close();
+    stdout().write("read closed\n");
 }

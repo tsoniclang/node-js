@@ -28,58 +28,6 @@ function closeDescriptor(fd) {
     } catch (_) {}
 }
 
-export class FileOpenGuard {
-    #cancelled = false;
-    #disarmed = false;
-    #handle = null;
-
-    constructor() {}
-
-    static create() {
-        return new FileOpenGuard();
-    }
-
-    open(path, flags, hasMode, mode) {
-        return new Promise((resolve, reject) => {
-            const done = (error, fd) => {
-                if (error) {
-                    reject(coded(error));
-                    return;
-                }
-                if (this.#cancelled || this.#disarmed) {
-                    closeDescriptor(fd);
-                    reject(new Error("ERR_TASK_CLOSED: The open operation was closed"));
-                    return;
-                }
-                const handle = new FileHandleHandle(fd);
-                this.#handle = handle;
-                resolve(handle);
-            };
-            try {
-                if (hasMode) nodeOpen(path, flags, mode, done);
-                else nodeOpen(path, flags, done);
-            } catch (error) {
-                done(error, null);
-            }
-        });
-    }
-
-    disarm() {
-        this.#disarmed = true;
-        this.#handle = null;
-    }
-
-    cancel() {
-        if (this.#cancelled || this.#disarmed) return;
-        this.#cancelled = true;
-        const handle = this.#handle;
-        this.#handle = null;
-        if (handle !== null) {
-            handle.closeQuietly();
-        }
-    }
-}
-
 export class FileHandleHandle {
     #fd;
     #closed = false;
@@ -96,6 +44,21 @@ export class FileHandleHandle {
         } catch (error) {
             throw coded(error);
         }
+    }
+
+    static openAsync(path, flags, hasMode, mode) {
+        return new Promise((resolve, reject) => {
+            const done = (error, fd) => {
+                if (error) reject(coded(error));
+                else resolve(new FileHandleHandle(fd));
+            };
+            try {
+                if (hasMode) nodeOpen(path, flags, mode, done);
+                else nodeOpen(path, flags, done);
+            } catch (error) {
+                reject(coded(error));
+            }
+        });
     }
 
     isClosed() {

@@ -37,7 +37,7 @@ import {
     StatOptions,
     Stats
 } from "../fs";
-import { FileHandleHandle, FileOpenGuard } from "./handles";
+import { FileHandleHandle } from "./handles";
 import {
     toDirent,
     toStatFs,
@@ -64,27 +64,6 @@ declare function utimesNative(
 declare function cpNative(from: string, to: string, settings: CopySettings): Task<void>;
 declare function directoryEntries(path: string): AsyncSequence<EntryRecord>;
 declare function globEntries(pattern: string, cwd: string | null, exclude: owned<string[] | null>): AsyncSequence<string>;
-
-class OpenGuard {
-    private readonly guard: FileOpenGuard;
-
-    constructor(guard: owned<FileOpenGuard>) {
-        this.guard = move(guard);
-    }
-
-    open(path: string, flags: string, hasMode: boolean, mode: uint32): Task<FileHandleHandle> {
-        return this.guard.open(path, flags, hasMode, mode);
-    }
-
-    disarm(this: mut<OpenGuard>): void {
-        this.guard.disarm();
-    }
-
-    @drop
-    release(this: mut<OpenGuard>): void {
-        this.guard.cancel();
-    }
-}
 
 export async function access(path: string): Task<void> {
     await nodeAccess(path);
@@ -323,9 +302,7 @@ async function openTask(
     mode: uint32
 ): Task<FileHandle> {
     validateMode(mode);
-    let guard = new OpenGuard(FileOpenGuard.create());
-    const handle = await guard.open(path, flags, hasMode, mode);
-    guard.disarm();
+    const handle = await FileHandleHandle.openAsync(path, flags, hasMode, mode);
     return new FileHandle(move(handle));
 }
 

@@ -326,23 +326,6 @@ export class TLSSocket implements ReadableSource, WritableSink, StreamStage, Str
     finished(): Task<void> { return finishedSocket(this.handle.native()); }
 }
 
-class ConnectGuard {
-    private readonly handle: TLSSocketHandle;
-    private armed: boolean;
-
-    constructor(handle: owned<TLSSocketHandle>) {
-        this.handle = move(handle);
-        this.armed = true;
-    }
-
-    disarm(this: mut<ConnectGuard>): void { this.armed = false; }
-
-    @drop
-    release(this: mut<ConnectGuard>): void {
-        if (this.armed) destroySocket(this.handle.native());
-    }
-}
-
 export function createServer(
     options: owned<ServerOptions>,
     secureConnectionListener: owned<(socket: owned<TLSSocket>) => Task<void>>
@@ -443,15 +426,12 @@ async function connectOptionsTask(options: ConnectOptions): Task<TLSSocket> {
         minVersion: options.minVersion,
         maxVersion: options.maxVersion
     }, options.pfx, options.alpnProtocols);
-    let guard = new ConnectGuard(new TLSSocketHandle(native));
     try {
         await waitSecureConnect(native);
     } catch (error) {
-        guard.disarm();
         destroySocket(native);
         throw move(error);
     }
-    guard.disarm();
     return new TLSSocket(new TLSSocketHandle(native));
 }
 

@@ -20,9 +20,7 @@ async function drainTcp(): Task<void> {
     const address = await server.listen(0, "127.0.0.1");
     const client = await connect(address.port, "127.0.0.1");
     if (((await client.readText()) ?? "") !== "a") throw new Error("first byte");
-    {
-        const closing = server.close();
-    }
+    const closing = server.close();
     const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
     const waiting = observe(server.closed(), copy(done));
     await wait(5);
@@ -31,6 +29,7 @@ async function drainTcp(): Task<void> {
     if (((await client.readText()) ?? "") !== "b") throw new Error("last byte");
     await client.end();
     await move(waiting);
+    await move(closing);
     if (early) throw new Error("TCP close before drain");
 }
 
@@ -65,11 +64,7 @@ export async function main(): Task<void> {
     await server.closed();
     await server.listen(0, "127.0.0.1");
     const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const cancelled = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
     const first = observe(server.closed(), copy(done));
-    {
-        const abandoned = observe(server.closed(), copy(cancelled));
-    }
     const second = server.closed();
     await wait(5);
     if (done.value.load() || server.address() === null) throw new Error("wait ended early");
@@ -77,7 +72,7 @@ export async function main(): Task<void> {
     await move(second);
     await move(first);
     await server.closed();
-    if (!done.value.load() || cancelled.value.load()) throw new Error("independent waits");
+    if (!done.value.load()) throw new Error("independent waits");
 
     const http = httpServer();
     await http.closed();

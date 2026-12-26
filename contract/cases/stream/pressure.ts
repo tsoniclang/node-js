@@ -23,12 +23,10 @@ async function backpressure(): Task<void> {
     const pass = new PassThrough();
     await pass.write("A");
     const next = pass.write("B");
-    { const canceled = pass.write("discarded"); }
     const last = pass.write("C");
     const end = pass.end();
     const again = pass.end();
     const done = pass.finished();
-    { const other = pass.finished(); }
     await turn();
     const a = await pass.read();
     if (a === null || a[0] !== 65) throw new Error("first");
@@ -74,16 +72,6 @@ async function closeWaiting(): Task<void> {
     stage.close();
     gate.value.emit("release", "");
     await premature(move(current));
-    const activeGate = copy(gate);
-    const canceled = new Transform(move((data: owned<uint8[]>): Task<uint8[]> => delayed(copy(activeGate), move(data))));
-    {
-        const started = once(gate.value, "entered");
-        const active = canceled.write("D");
-        await move(started);
-        if (gate.value.listenerCount("release") !== 1) throw new Error("inactive write");
-    }
-    if (gate.value.listenerCount("release") !== 0) throw new Error("retained transform");
-    await premature(canceled.finished());
 }
 
 export async function main(): Task<void> {

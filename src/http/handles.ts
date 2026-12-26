@@ -160,7 +160,7 @@ export declare function createRequestNative(
 ): NodeClientRequest;
 export declare function requestUrlNative(url: string, method: string | null): NodeClientRequest;
 export declare function destroyRequest(request: NodeClientRequest): void;
-export declare function abortRequest(request: NodeClientRequest): void;
+export declare function abortRequest(request: NodeClientRequest): boolean;
 export declare function emitRequestError(request: NodeClientRequest, error: Error): void;
 export declare function onRequestResponse(request: NodeClientRequest, sink: owned<(response: NodeIncomingMessage) => void>): origins<() => void, sink>;
 export declare function onRequestInformation(request: NodeClientRequest, sink: owned<(statusCode: uint32, names: string[], values: string[][]) => void>): origins<() => void, sink>;

@@ -37,7 +37,6 @@ export async function main(): Task<void> {
     next.close();
     first.close();
     const pending = client.response();
-    { const second = client.response(); }
     await client.end();
     const response = await move(pending);
     if (!early.value.load()) throw new Error("missing 103");

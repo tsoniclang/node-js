@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { hostGetDefaultHighWaterMark, hostSetDefaultHighWaterMark } from "../../src/stream.mjs";
 import { hostAdopt, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause, hostEnded } from "../../src/stream/native.mjs";
 import { closeSync, openSync } from "node:fs";
-import { FileHandleHandle, FileOpenGuard } from "../../src/fs/handles.mjs";
+import { FileHandleHandle } from "../../src/fs/handles.mjs";
 import { watchIterableNative, startWatchNative, watchChanges, watchErrors, closedWatchNative } from "../../src/fs/watch.mjs";
 import { coded, observeTask, writeFailure } from "../../src/events/transport.mjs";
 import { compress } from "../../src/zlib/native.mjs";
@@ -45,20 +45,15 @@ for (const end of [false, true]) {
 }
 
 const path = fileURLToPath(import.meta.url);
-const guard = FileOpenGuard.create();
-const pending = guard.open(path, "r", false, 0);
-guard.cancel();
-await assert.rejects(pending, /^Error: ERR_TASK_CLOSED:/);
+await assert.rejects(FileHandleHandle.openAsync(path + ".absent", "r", false, 0), /^Error: ENOENT:/);
+await assert.rejects(FileHandleHandle.openAsync(path, "bad flags", true, 0), /^Error: ERR_INVALID_ARG_VALUE:/);
 
-const delivered = FileOpenGuard.create();
-const dropped = await delivered.open(path, "r", true, 0o600);
-delivered.cancel();
+const dropped = await FileHandleHandle.openAsync(path, "r", true, 0o600);
+dropped.closeQuietly();
 assert(dropped.isClosed());
 await dropped.closeAsync();
 
-const active = FileOpenGuard.create();
-const file = await active.open(path, "r", false, 0);
-active.disarm();
+const file = await FileHandleHandle.openAsync(path, "r", false, 0);
 const read = file.readAsync(null, 6);
 file.closeSync();
 assert(file.isClosed());
