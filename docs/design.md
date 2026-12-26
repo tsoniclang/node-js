@@ -264,6 +264,9 @@ and `TSONIC_MOJO_COMMAND`, `TSONIC_DRIVER` and `TSONIC_MOJO` for the
 Mojo host, installed client support and native compiler respectively.
 
 Use the same runner with `memory` for a fill followed by a checksum.
+For ordinary 32-bit lists compare requesting space with filling it once
+in advance. Each case then writes and reads the same 4,096 elements.
+The host controls differ only in the initial fill.
 On Mojo include `pointers` to compare two growing lists that share an
 arena. Copy the arena from the package's installed client into that
 project. Each group uses one Tsonic client on its supported targets. The corresponding
