@@ -282,18 +282,26 @@ The system resolver builds the platform lookup options once per call.
 The ANY converter preserves the source order and dispatches by record type.
 NAPTR, SOA and TLSA each have a typed conversion for their fields.
 
-Both public modules call one implementation. `lookup` and `lookupAll`
+The two providers use the same `src/dns.ts`, `src/dns/promises.ts` and
+`src/dns/records.ts`. These own the overloads, the public resolver,
+option snapshots, the default order check and the result classes.
+`src/dns/platform.ts` adapts the result records and binds each operation
+to its provider. Each raw query takes either one resolver or null for
+the current default. The native adapter selects it at the call so
+the two forms share record conversion, errors and ordering.
+
+`lookup` and `lookupAll`
 snapshot their option fields. In each task the system lookup validates
 the family, order and platform-specific hint bits. The adapter takes
 the code and message of the resulting Node error. Resolver construction
 passes a timeout and a try count together or neither. Described
 calls use bare `dns/promises` for exact types. A resolver instance owns
-its server list. For the module-level list, `src/dns.mjs` calls the live
+its server list. For the module-level list, `src/dns/platform.mjs` calls the live
 methods of the default `dns/promises` export. Node replaces resolver-bound
 methods when `setServers` runs. A captured named import can keep the
 previous server list.
 
-`src/dns.rules.json` describes the bridge. It passes dense records to
+`src/dns/platform.rules.json` describes the bridge. It passes dense records to
 Tsonic. Node supplies only the record types represented by `AnyRecord`. The
 remaining arm after the other tags is TXT. A mixed answer can contain empty array slots and an untagged
 TLSA record in Node. Skip the empty slots and recognize the TLSA fields
@@ -322,6 +330,7 @@ through a local DNS fixture. Shared data classes for lookup, records, resolver o
 - `contract/cases/dns/localhost.out`, `contract/cases/dns/localhost.ts`
 - `contract/cases/dns/record-values.out`, `contract/cases/dns/record-values.ts`
 - `contract/cases/dns/records.out`, `contract/cases/dns/records.ts`
-- `src/dns.mjs`, `src/dns.rules.json`, `src/dns.ts`
+- `src/dns.ts`
+- `src/dns/platform.mjs`, `src/dns/platform.rules.json`, `src/dns/platform.ts`
 - `src/dns/promises.ts`
 - `src/dns/records.ts`
