@@ -411,10 +411,12 @@ For requests, keep an abort listener until abort is delivered or the
 request closes without an abort. Node 26.13.1 `lib/_http_client.js`
 lines 693–699 set `aborted`, queue abort on the next tick and destroy
 the request. Lines 1183–1201 can deliver close before that tick when
-the socket is still being assigned. On close, read the same request's
-`aborted` flag before settling an outstanding response. When it is set,
-report the same abort error as the abort callback. Preserve any failure
-already observed. Lines 877–880 deliver upgrade and
+the socket is still being assigned. The private `abortRequest` reads
+the same request's `aborted` and `destroyed` flags and returns true
+when it starts the abort. Record the abort in the request state then,
+before either queued event settles the response. Preserve any failure
+already observed. The public abort subscription still receives the
+original Node event. Lines 877–880 deliver upgrade and
 close on one stack, before a rejected handler's continuation can run.
 The request error listener therefore ends after close and the last
 handler, independent of the order of abort and close.
