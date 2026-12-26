@@ -26,3 +26,10 @@ export class KeyInput {
         this.value = null;
     }
 }
+
+export type ScryptCost = {
+    N: uint32 | null,
+    r: uint32 | null,
+    p: uint32 | null,
+    maxmem: uint32 | null
+};

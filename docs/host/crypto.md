@@ -221,5 +221,6 @@ Check ERR_OSSL_XOF_DIGESTS_NOT_ALLOWED at await on Node 26.13.1.
 - `contract/cases/crypto/signature.out`, `contract/cases/crypto/signature.ts`
 - `contract/cases/crypto/state.out`, `contract/cases/crypto/state.ts`
 - `contract/cases/crypto/wrong-algorithm.out`, `contract/cases/crypto/wrong-algorithm.ts`
-- `src/crypto.mjs`, `src/crypto.rules.json`, `src/crypto.ts`
-- `src/crypto/handles.rules.json`, `src/crypto/handles.ts`
+- `src/crypto.ts`
+- `src/crypto/native.mjs`, `src/crypto/native.rules.json`, `src/crypto/native.ts`
+- `src/crypto/state.rules.json`, `src/crypto/state.ts`

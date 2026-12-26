@@ -22,7 +22,7 @@ import {
     randomFillSync as nodeRandomFillSync,
     randomFill as nodeRandomFill,
 } from "crypto";
-import { coded } from "./events/transport.mjs";
+import { coded } from "../events/transport.mjs";
 
 function bytesOf(value) {
     return new Uint8Array(value.buffer ?? value, value.byteOffset, value.byteLength);
@@ -274,7 +274,7 @@ export function pbkdf2Native(password, salt, iterations, keylen, digest) {
     return completeBytes(done => nodePbkdf2(password, salt, iterations, keylen, digest, done));
 }
 
-function scryptOptions(N, r, p, maxmem) {
+function scryptOptions({ N, r, p, maxmem }) {
     const options = {};
     if (N !== null) options.N = N;
     if (r !== null) options.r = r;
@@ -283,13 +283,13 @@ function scryptOptions(N, r, p, maxmem) {
     return options;
 }
 
-export function scryptSyncNative(password, salt, keylen, n, r, p, maxmem) {
-    const options = scryptOptions(n, r, p, maxmem);
+export function scryptSyncNative(password, salt, keylen, cost) {
+    const options = scryptOptions(cost);
     try { return bytesOf(nodeScryptSync(password, salt, keylen, options)); } catch (error) { fail(error); }
 }
 
-export function scryptNative(password, salt, keylen, n, r, p, maxmem) {
-    const options = scryptOptions(n, r, p, maxmem);
+export function scryptNative(password, salt, keylen, cost) {
+    const options = scryptOptions(cost);
     return completeBytes(done => nodeScrypt(password, salt, keylen, options, done));
 }
 

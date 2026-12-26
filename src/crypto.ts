@@ -1,12 +1,5 @@
-import { timingSafeEqual as nodeTimingSafeEqual } from "crypto";
-import { getCiphers as nodeGetCiphers } from "crypto";
-import { getHashes as nodeGetHashes } from "crypto";
-import { randomInt as nodeRandomInt } from "crypto";
 import { normalizeEncoding } from "./buffer/encoding";
-import { KeyInput } from "./crypto/handles";
-import { hash as nodeHash } from "crypto";
-import { randomBytes as nodeRandomBytes } from "crypto";
-import { randomUUID as nodeRandomUUID } from "crypto";
+import { KeyInput } from "./crypto/state";
 import type {
     HashHandle,
     HmacHandle,
@@ -14,82 +7,79 @@ import type {
     DecipherHandle,
     SignHandle,
     VerifyHandle,
-    KeyObjectHandle
-} from "./crypto/handles";
+    KeyObjectHandle,
+    ScryptCost
+} from "./crypto/state";
 
-type KeyPairRecord = {
-    publicKey: string,
-    privateKey: string
-};
-
-declare function createHashNative(algorithm: string): HashHandle;
-declare function hashUpdateNative(handle: HashHandle, data: Slice<uint8>): void;
-declare function hashUpdateTextNative(handle: HashHandle, data: string, encoding: string): void;
-declare function hashDigestNative(handle: HashHandle): uint8[];
-declare function hashDigestTextNative(handle: HashHandle, encoding: string): string;
-declare function hashCopyNative(handle: HashHandle): HashHandle;
-
-declare function createHmacNative(algorithm: string, key: Slice<uint8>): HmacHandle;
-declare function hmacUpdateNative(handle: HmacHandle, data: Slice<uint8>): void;
-declare function hmacUpdateTextNative(handle: HmacHandle, data: string, encoding: string): void;
-declare function hmacDigestNative(handle: HmacHandle): uint8[];
-declare function hmacDigestTextNative(handle: HmacHandle, encoding: string): string;
-
-declare function createCipherNative(algorithm: string, key: Slice<uint8>, iv: uint8[] | null): CipherHandle;
-declare function cipherUpdateDataNative(handle: CipherHandle, data: Slice<uint8>): uint8[];
-declare function cipherUpdateTextNative(handle: CipherHandle, data: string): uint8[];
-declare function cipherUpdateTextEncodingNative(handle: CipherHandle, data: string, encoding: string): uint8[];
-declare function cipherFinalNative(handle: CipherHandle): uint8[];
-declare function cipherFinalTextNative(handle: CipherHandle, encoding: string): string;
-declare function cipherSetAADNative(handle: CipherHandle, data: Slice<uint8>): void;
-declare function cipherGetAuthTagNative(handle: CipherHandle): uint8[];
-declare function cipherSetAutoPaddingNative(handle: CipherHandle, enabled: boolean): void;
-
-declare function createDecipherNative(algorithm: string, key: Slice<uint8>, iv: uint8[] | null): DecipherHandle;
-declare function decipherUpdateDataNative(handle: DecipherHandle, data: Slice<uint8>): uint8[];
-declare function decipherUpdateTextNative(handle: DecipherHandle, data: string): uint8[];
-declare function decipherUpdateTextEncodingNative(handle: DecipherHandle, data: string, encoding: string): uint8[];
-declare function decipherFinalNative(handle: DecipherHandle): uint8[];
-declare function decipherFinalTextNative(handle: DecipherHandle, encoding: string): string;
-declare function decipherSetAADNative(handle: DecipherHandle, data: Slice<uint8>): void;
-declare function decipherSetAuthTagNative(handle: DecipherHandle, tag: Slice<uint8>): void;
-declare function decipherSetAutoPaddingNative(handle: DecipherHandle, enabled: boolean): void;
-
-declare function createSignNative(algorithm: string): SignHandle;
-declare function signUpdateDataNative(handle: SignHandle, data: Slice<uint8>): void;
-declare function signUpdateTextNative(handle: SignHandle, data: string, encoding: string): void;
-declare function signBytesNative(handle: SignHandle, privateKey: string | uint8[]): uint8[];
-declare function signTextNative(handle: SignHandle, privateKey: string | uint8[], encoding: string): string;
-
-declare function createVerifyNative(algorithm: string): VerifyHandle;
-declare function verifyUpdateDataNative(handle: VerifyHandle, data: Slice<uint8>): void;
-declare function verifyUpdateTextNative(handle: VerifyHandle, data: string, encoding: string): void;
-declare function verifyBytesNative(handle: VerifyHandle, publicKey: string | uint8[], signature: Slice<uint8>): boolean;
-declare function verifyTextNative(handle: VerifyHandle, publicKey: string | uint8[], signature: string, encoding: string): boolean;
-
-declare function createPrivateKeyNative(pem: string): KeyObjectHandle;
-declare function createPublicKeyPemNative(pem: string): KeyObjectHandle;
-declare function createPublicKeyFromKeyNative(key: KeyObjectHandle): KeyObjectHandle;
-declare function createSecretKeyNative(bytes: Slice<uint8>): KeyObjectHandle;
-declare function diffieHellmanNative(privateKey: KeyObjectHandle, publicKey: KeyObjectHandle): uint8[];
-declare function keyObjectTypeNative(handle: KeyObjectHandle): string;
-declare function keyObjectAsymmetricTypeNative(handle: KeyObjectHandle): string | null;
-declare function keyObjectSymmetricKeySizeNative(handle: KeyObjectHandle): uint32 | null;
-declare function signDataKeyNative(algorithm: string | null, data: Slice<uint8>, key: KeyObjectHandle): uint8[];
-declare function verifyDataKeyNative(algorithm: string | null, data: Slice<uint8>, key: KeyObjectHandle, signature: Slice<uint8>): boolean;
-
-declare function generateKeyPairNative(type: string, modulusLength: uint32 | null, namedCurve: string | null): Task<KeyPairRecord>;
-declare function generateKeyPairSyncNative(type: string, modulusLength: uint32 | null, namedCurve: string | null): KeyPairRecord;
-
-declare function pbkdf2SyncNative(password: Slice<uint8>, salt: Slice<uint8>, iterations: uint32, keylen: uint32, digest: string): uint8[];
-declare function pbkdf2Native(password: owned<uint8[]>, salt: owned<uint8[]>, iterations: uint32, keylen: uint32, digest: string): Task<uint8[]>;
-declare function scryptSyncNative(password: Slice<uint8>, salt: Slice<uint8>, keylen: uint32, n: uint32 | null, r: uint32 | null, p: uint32 | null, maxmem: uint32 | null): uint8[];
-declare function scryptNative(password: owned<uint8[]>, salt: owned<uint8[]>, keylen: uint32, n: uint32 | null, r: uint32 | null, p: uint32 | null, maxmem: uint32 | null): Task<uint8[]>;
-declare function hkdfSyncNative(digest: string, key: Slice<uint8>, salt: Slice<uint8>, info: Slice<uint8>, length: uint32): uint8[];
-declare function hkdfNative(digest: string, key: owned<uint8[]>, salt: owned<uint8[]>, info: owned<uint8[]>, length: uint32): Task<uint8[]>;
-
-declare function randomFillSyncNative(buffer: mut<Slice<uint8>>): void;
-declare function randomFillNative(buffer: owned<uint8[]>): Task<uint8[]>;
+import {
+    createHashNative,
+    hashUpdateNative,
+    hashUpdateTextNative,
+    hashDigestNative,
+    hashDigestTextNative,
+    hashCopyNative,
+    createHmacNative,
+    hmacUpdateNative,
+    hmacUpdateTextNative,
+    hmacDigestNative,
+    hmacDigestTextNative,
+    createCipherNative,
+    cipherUpdateDataNative,
+    cipherUpdateTextNative,
+    cipherUpdateTextEncodingNative,
+    cipherFinalNative,
+    cipherFinalTextNative,
+    cipherSetAADNative,
+    cipherGetAuthTagNative,
+    cipherSetAutoPaddingNative,
+    createDecipherNative,
+    decipherUpdateDataNative,
+    decipherUpdateTextNative,
+    decipherUpdateTextEncodingNative,
+    decipherFinalNative,
+    decipherFinalTextNative,
+    decipherSetAADNative,
+    decipherSetAuthTagNative,
+    decipherSetAutoPaddingNative,
+    createSignNative,
+    signUpdateDataNative,
+    signUpdateTextNative,
+    signBytesNative,
+    signTextNative,
+    createVerifyNative,
+    verifyUpdateDataNative,
+    verifyUpdateTextNative,
+    verifyBytesNative,
+    verifyTextNative,
+    createPrivateKeyNative,
+    createPublicKeyPemNative,
+    createPublicKeyFromKeyNative,
+    createSecretKeyNative,
+    diffieHellmanNative,
+    keyObjectTypeNative,
+    keyObjectAsymmetricTypeNative,
+    keyObjectSymmetricKeySizeNative,
+    signDataKeyNative,
+    verifyDataKeyNative,
+    generateKeyPairNative,
+    generateKeyPairSyncNative,
+    pbkdf2SyncNative,
+    pbkdf2Native,
+    scryptSyncNative,
+    scryptNative,
+    hkdfSyncNative,
+    hkdfNative,
+    randomFillSyncNative,
+    randomFillNative,
+    digestText,
+    digestBytes,
+    nodeGetHashes,
+    nodeGetCiphers,
+    nodeTimingSafeEqual,
+    randomList,
+    nodeRandomInt,
+    uuidText
+} from "./crypto/native";
 
 export class Hash {
     private readonly handle: HashHandle;
@@ -316,12 +306,12 @@ function nativeKey(key: KeyObject): KeyObjectHandle {
 }
 
 export function hash(algorithm: string, data: string): string {
-    try { return nodeHash(algorithm, data); }
+    try { return digestText(algorithm, data); }
     catch (error) { throw new Error("ERR_CRYPTO_INVALID_DIGEST: " + error.message); }
 }
 
 export function hash(algorithm: string, data: Slice<uint8>): string {
-    try { return nodeHash(algorithm, data); }
+    try { return digestBytes(algorithm, data); }
     catch (error) { throw new Error("ERR_CRYPTO_INVALID_DIGEST: " + error.message); }
 }
 
@@ -349,17 +339,17 @@ export function randomBytes(count: uint32): uint8[] {
     if (count > 2147483647) {
         throw new Error("ERR_OUT_OF_RANGE: The count must be at most 2147483647");
     }
-    return nodeRandomBytes(float64(count));
+    return randomList(count);
 }
 
-export function randomUUID(): string { return nodeRandomUUID(); }
+export function randomUUID(): string { return uuidText(); }
 
 export function randomInt(max: uint32): uint32 {
-    return uint32(nodeRandomInt(float64(max)));
+    return nodeRandomInt(0, max);
 }
 
 export function randomInt(min: uint32, max: uint32): uint32 {
-    return uint32(nodeRandomInt(float64(min), float64(max)));
+    return nodeRandomInt(min, max);
 }
 
 export function pbkdf2Sync(password: Slice<uint8>, salt: Slice<uint8>, iterations: uint32, keylen: uint32, digest: string): uint8[] {
@@ -373,27 +363,31 @@ export async function pbkdf2(password: owned<uint8[]>, salt: owned<uint8[]>, ite
     return move(result);
 }
 
+function cost(options: ScryptOptions): ScryptCost {
+    return { N: options.N, r: options.r, p: options.p, maxmem: options.maxmem };
+}
+
 export function scryptSync(password: Slice<uint8>, salt: Slice<uint8>, keylen: uint32): uint8[] {
     checkKeyLength(keylen);
-    return scryptSyncNative(password, salt, keylen, null, null, null, null);
+    return scryptSyncNative(password, salt, keylen, cost(new ScryptOptions()));
 }
 
 export function scryptSync(password: Slice<uint8>, salt: Slice<uint8>, keylen: uint32, options: ScryptOptions): uint8[] {
     checkKeyLength(keylen);
-    return scryptSyncNative(password, salt, keylen, options.N, options.r, options.p, options.maxmem);
+    return scryptSyncNative(password, salt, keylen, cost(options));
 }
 
 export function scrypt(password: owned<uint8[]>, salt: owned<uint8[]>, keylen: uint32): Task<uint8[]> {
-    return scryptTask(move(password), move(salt), keylen, null, null, null, null);
+    return scryptTask(move(password), move(salt), keylen, cost(new ScryptOptions()));
 }
 
 export function scrypt(password: owned<uint8[]>, salt: owned<uint8[]>, keylen: uint32, options: ScryptOptions): Task<uint8[]> {
-    return scryptTask(move(password), move(salt), keylen, options.N, options.r, options.p, options.maxmem);
+    return scryptTask(move(password), move(salt), keylen, cost(options));
 }
 
-async function scryptTask(password: owned<uint8[]>, salt: owned<uint8[]>, keylen: uint32, n: uint32 | null, r: uint32 | null, p: uint32 | null, maxmem: uint32 | null): Task<uint8[]> {
+async function scryptTask(password: owned<uint8[]>, salt: owned<uint8[]>, keylen: uint32, settings: owned<ScryptCost>): Task<uint8[]> {
     checkKeyLength(keylen);
-    const result = await scryptNative(move(password), move(salt), keylen, n, r, p, maxmem);
+    const result = await scryptNative(move(password), move(salt), keylen, settings);
     return move(result);
 }
 
