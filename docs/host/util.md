@@ -95,11 +95,49 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
 
 ### Behavior and contract
 
-- `format` and `formatWithOptions` take one template and a rest list of text parts (`...parts: Slice<string>`). Supported placeholders for text parts are `%s`, `%d`, `%i`, `%f`, `%o`, `%O` and `%%`. `%d` converts a complete number, `%i` parses an integer prefix and `%f` parses a floating-point prefix. Invalid conversions produce `NaN`. Negative zero prints as `-0`. `%s` is identity; `%o`/`%O` format the text as Node's `inspect` formats a string (`options` of `formatWithOptions` applies to those and to extra parts). Extra parts after the template are appended separated by one space. `%j` would require formatting arbitrary object graphs. JSON for declared types belongs to the separate `@tsonic/json` package. A null option uses Node's default. Node accepts negative depths and a zero break length. Pass the values unchanged so these options select abbreviated or multiline output.
+- `format` and `formatWithOptions` take a template and `...parts: Slice<string>`.
+  `%%` produces a percent sign during substitution. `%s` preserves the
+  original text. `%o` and `%O` inspect text using the supplied options.
+  Append extra text arguments unchanged, each preceded by one space.
+  The numeric conversions below cover `%d`, `%i` and `%f`. Invalid numeric
+  conversions give `NaN` and negative zero prints as `-0`. JSON for declared
+  types belongs to `@tsonic/json`. A null option uses Node’s default.
+  Pass negative depths and a zero break length through to Node for
+  abbreviated or multiline output.
 - The typed `inspect` overloads return a text representation for one typed value only; they do not accept arbitrary object trees. `inspect` quotes the string as Node's string styling does; bytes are shown as Node shows a byte array; numbers are shown as Node shows an array of numbers. `colors: true` emits ANSI colour codes for the given value; callers needing plain text set `colors: false` or leave it `null` with no colour terminal. Omitting the options selects Node defaults.
 - `isDeepStrictEqual` compares two texts by exact code units; its byte overload compares byte content. Object graph comparison is omitted because arbitrary reflection is outside the form; structured values are compared field by field by the program.
-- `TextEncoder` encodes UTF-8: `encode(text)` returns owned `uint8[]`; input is scalar text under language part 18. `encoding` is `"utf-8"`. `TextDecoder(label, fatal, ignoreBOM)` accepts all encoding labels supported by Node on JavaScript and reports the canonical name. On Mojo, older encodings use the host ICU mapping. ISO-8859-16 and x-user-defined are unavailable there. This includes the aliases of UTF-8 and Windows-1252 and the UTF-16 labels. For example, `ascii` decodes byte 128 as the euro sign. The platform decoder resolves aliases, trims labels and rejects unsupported encodings. As in Node, a `null` label means `"utf-8"`, and null `fatal`/`ignoreBOM` mean `false`. An unknown label fails at construction with `ERR_ENCODING_NOT_SUPPORTED`. `fatal: true` fails with `ERR_ENCODING_INVALID_ENCODED_DATA` on malformed input. `decode(data, true)` consumes a `Slice<uint8>` during the call and retains incomplete input in decoder state. `decode()`, `decode(data)` and `decode(data, false)` flush that state. Each result is an owned `string`.
-- `parseArgs` implements Node's text option parser. Each `ParseArgsOption.type` is `"string"` or `"boolean"`; any other text fails with `ERR_INVALID_ARG_VALUE`. `short` is one UTF-16 unit or `null`. If several descriptions share a short name, the first one wins, as with Node 26.13.1. In non-strict mode unknown flags and flags without a required value yield the text `true` unless they supply an inline value. The parser handles each option once; `multiple` is `boolean | null`; `default` is text or `null`. By default `strict` is true and `allowPositionals` is the inverse of `strict`. The configuration owns a snapshot of the options. A short option consumes its remaining characters verbatim. A separate option-like argument is ambiguous in strict mode and requires an inline value. The result owns its values and positional arguments. An unknown flag with `strict: true` fails with `ERR_PARSE_ARGS_UNKNOWN_OPTION`; a missing value fails with `ERR_PARSE_ARGS_INVALID_OPTION_VALUE`; an unexpected positional with `allowPositionals` false fails with `ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL`. `values` keeps all values as text arrays (a boolean option present is `"true"`, absent is no entry unless a default text is set); `positionals` keeps positional text. `args` is the argument list after the executable and script, as Node's `parseArgs` expects.
+- `TextEncoder.encode(text)` returns an owned `uint8[]` in UTF-8. Input is
+  scalar text under language part 18. `encoding` is `"utf-8"`.
+  `TextDecoder(label, fatal, ignoreBOM)` accepts Node’s labels on JavaScript.
+  Mojo uses ICU for older encodings and lacks ISO-8859-16 and x-user-defined.
+  Both targets accept aliases of UTF-8, Windows-1252 and UTF-16.
+  For example, `ascii` decodes byte 128 as the euro sign. The platform
+  decoder trims labels, resolves aliases and reports the canonical name.
+  Tsonic uses `null` for an omitted label and supplies `"utf-8"`. Node 26.13.1
+  rejects a literal `null` label with `ERR_ENCODING_NOT_SUPPORTED`.
+  Null `fatal` and `ignoreBOM` select `false`. Unsupported labels fail at
+  construction with `ERR_ENCODING_NOT_SUPPORTED`. Malformed data in fatal
+  mode raises `ERR_ENCODING_INVALID_ENCODED_DATA`. `decode(data, true)`
+  consumes the lent bytes during the call and keeps incomplete input in
+  decoder state. `decode()`, `decode(data)` and `decode(data, false)` flush
+  that state. Each result is an owned `string`.
+- `parseArgs` reads the arguments after the executable and script. The
+  configuration snapshots each option once. Each `type` must be `"string"`
+  or `"boolean"` and each non-null `short` must fit one UTF-16 unit.
+  Invalid choices give `ERR_INVALID_ARG_VALUE`. The first option with a
+  given short name wins, as in Node 26.13.1. A short string option
+  consumes its remaining characters. A short boolean option permits
+  another flag in the same argument.
+  By default `strict` is true and `allowPositionals` is the inverse of
+  `strict`. Strict mode rejects unknown flags with `ERR_PARSE_ARGS_UNKNOWN_OPTION`.
+  A missing value or a separate ambiguous option-like value gives
+  `ERR_PARSE_ARGS_INVALID_OPTION_VALUE`. Use an inline value for the latter.
+  Outside strict mode, unknown flags and flags missing a required value
+  yield the text `true` unless they supply an inline value.
+  Disallowed positionals give `ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL`.
+  The result owns its positionals and text arrays. `multiple: true` keeps
+  all occurrences. A present boolean contributes `"true"`. An absent
+  option has no entry unless it has a text default.
 - `stripVTControlCharacters` removes ANSI escape sequences; `toUSVString` returns the input because all Tsonic strings already consist of Unicode scalars.
 - No import-time work; no I/O; errors are `Error` values whose message starts with the Node code.
 
@@ -115,16 +153,14 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
 
 The installed programs under `contract/cases/util` cover argument parsing
 and defaults, environment input, typed inspection, numeric substitution,
-slices, styling, Unicode encoding and streaming decode. The following
-list describes the individual behaviors checked by this family of tests.
-
-`util-format-percent-s`, `util-format-percent-numbers`, `util-format-percent-inspect`, `util-format-percent-percent`, `util-format-extra-args`, `util-format-options-depth`, `util-format-options-break-length`, `util-format-no-json-placeholder`, `util-inspect-text`, `util-inspect-bytes`, `util-inspect-numbers`, `util-deep-equal-text`, `util-deep-equal-bytes`, `util-strip-vt`, `util-to-usv-string`, `util-text-encoder-encode`, `util-text-decoder-utf8`, `util-text-decoder-fatal`, `util-text-decoder-unknown-label`, `util-text-decoder-null-label-default`, `util-parse-args-string`, `util-parse-args-boolean-text`, `util-parse-args-multiple`, `util-parse-args-short`, `util-parse-args-default`, `util-parse-args-strict-unknown`, `util-parse-args-missing-value`, `util-parse-args-positionals`, `util-parse-args-option-type-invalid`, `util-no-import-side-effect`.
-
+slices, styling, Unicode encoding and streaming decode. Test invalid option types, errors from strict argument parsing and import without side effects.
 
 ### Portable policy and host operations
 
 The shared formatter sends the field code and text to `numericField` in
-`src/util/inspect.ts`. JavaScript selects the host number conversion. Mojo
+`src/util/inspect.ts`. JavaScript uses `Number` for a complete value with `%d`, `Number.parseInt`
+for an integer prefix with `%i` and `Number.parseFloat` for a floating-point
+prefix with `%f`. Mojo
 uses `float64.parse` for all three codes and drops the fraction for `%i`.
 
 `src/util/args.ts` and `src/util/format.ts` implement parseArgs and
@@ -134,8 +170,7 @@ unknown name with ERR_INVALID_ARG_VALUE. parseEnv produces a fresh map,
 with the last occurrence of a name winning. Test streaming UTF-8, empty
 input, invalid styles, quoted values, duplicates and comments. The native adapters supply the operations listed above.
 
-The decoder, style and compression adapters use the same coded errors
-in `src/events/transport.mjs`. Check a fatal decoder flush, encodings
+The decoder and style adapters use `coded` from `src/events/transport.mjs`. Check a fatal decoder flush, encodings
 with aliases, incomplete placeholders and strict prefix byte comparisons.
 
 ### Files of util
