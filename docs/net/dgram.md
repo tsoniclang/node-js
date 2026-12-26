@@ -104,7 +104,11 @@ export function createSocket(family: string): Socket;
 `src/dgram.ts` and `src/dgram/state.ts` own public operations, port checks, connection state, accepted sends and the close barrier on both targets. The private `src/dgram/platform.ts` owns the JavaScript declarations, listener adapters, option access and queue queries. It uses the shared `src/events/transport` adapter. Installed cases `dgram/roundtrip.ts`, `dgram/options.ts` and `dgram/close.ts` cover connected and unconnected sends, delivery, addresses, buffer queries, duplicate bind, duplicate close and listener removal. The full test plan follows.
 
 - two sockets on port 0 send bytes and text; received bytes are copied and `RemoteInfo` address/port/size match.
-- IPv6 loopback round-trip when available; otherwise the runner records a clear skip outcome.
+- In the installed `dgram/limits.ts` client, send empty and maximum-size
+  datagrams on IPv4 and IPv6 loopback. Verify byte content and sender
+  metadata on delivery. Linux accepts 65,507 bytes on IPv4 and 65,527
+  on IPv6. Check rejection one byte above each limit and explicitly
+  check that 65,508 still works on IPv6.
 - `address()` reports a non-zero assigned port; binding twice rejects with `ERR_SOCKET_ALREADY_BOUND`.
 - send auto-binds and delivers a datagram.
 - oversized datagram rejects the send task with `EMSGSIZE`.
@@ -167,6 +171,7 @@ and completion of the last observed message handler.
 
 ### Files of dgram
 
+- `contract/cases/dgram/limits.out`, `contract/cases/dgram/limits.ts`
 - `contract/cases/dgram/close-during-delivery.out`, `contract/cases/dgram/close-during-delivery.ts`
 - `contract/cases/dgram/delivery.out`, `contract/cases/dgram/delivery.ts`
 - `contract/cases/dgram/lifecycle.out`, `contract/cases/dgram/lifecycle.ts`
