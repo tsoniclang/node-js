@@ -185,6 +185,19 @@ A subscription made after the source has closed ends immediately.
 Check captured owners before and after closing both subscriptions
 and sources.
 
+### Closing peers
+
+A send to a peer which just closed does not raise a message error.
+A send through a handle already marked closed fails. Dispatch every
+received message before the worker exit event. The common final client
+checks a burst of 1,000 messages, a worker that leaves its input unread
+and sending just after peer close.
+
+A broadcast reaches only channels in the same process. Mojo runs each
+worker in a separate process. Use a port for portable worker delivery.
+On Mojo `ref()` and `unref()` do nothing. A worker alone never keeps
+the program running.
+
 ### Worker input
 
 When requested, the parent owns the input pipe to this worker. Calling
@@ -198,6 +211,7 @@ owned input.
 - `contract/cases/worker_threads/port-release.out`, `contract/cases/worker_threads/port-release.ts`
 - `contract/cases/worker_threads/broadcast.out`, `contract/cases/worker_threads/broadcast.ts`
 - `contract/cases/worker_threads/channel.out`, `contract/cases/worker_threads/channel.ts`
+- `contract/cases/worker_threads/final.out`, `contract/cases/worker_threads/final.ts`
 - `contract/cases/worker_threads/exit.out`, `contract/cases/worker_threads/exit.ts`
 - `contract/cases/worker_threads/isolation.out`, `contract/cases/worker_threads/isolation.ts`
 - `contract/cases/worker_threads/limits.out`, `contract/cases/worker_threads/limits.ts`
