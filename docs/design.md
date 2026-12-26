@@ -263,7 +263,10 @@ sibling provider and libs checkouts. Use `TSONIC_JS` for the JS compiler,
 and `TSONIC_MOJO_COMMAND`, `TSONIC_DRIVER` and `TSONIC_MOJO` for the
 Mojo host, installed client support and native compiler respectively.
 
-Each group uses one Tsonic client on both targets. The corresponding
+Use the same runner with `memory` for a fill followed by a checksum.
+On Mojo include `pointers` to compare two growing lists that share an
+arena. Copy the arena from the package's installed client into that
+project. Each group uses one Tsonic client on its supported targets. The corresponding
 provider supplies handwritten code for that target. For every workload
 alternate the first participant, discard two warmups and measure seven
 pairs on one core with no competing builds by the runner. Time the batch
