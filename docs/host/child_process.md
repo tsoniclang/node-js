@@ -5,14 +5,14 @@ Product tree:
     src/child_process.ts             public node:child_process
     src/child_process/options.ts     internal: option value conversion and signal validation
     src/process/environment.ts      nullable environment snapshot shared with worker_threads
-    src/child_process/native.ts       private process handle and result records
-    src/child_process/native.rules.json  opaque handle identity
-    src/child_process.mjs            process and event bindings
-    src/child_process.rules.json     failure and callback rules
+    src/child_process/native.ts       option, result and exit records
+    src/child_process/platform.ts     ChildProcess and private launch declarations
+    src/child_process/platform.mjs    process and event bindings
+    src/child_process/platform.rules.json  handle identity, failure and callback rules
     contract/cases/child_process/            installed programs
     test/support/echo.mjs                    local child fixture copied by test/support/run.mjs
 
-The private options and native modules are listed in tsonic.json. Use the existing stream and event modules directly. Text and byte result names stand for Node's encoding-dependent result types. The wait operation expresses the task for the exit or failure event.
+The private options, native and platform modules are listed in tsonic.json. Use the existing stream and event modules directly. Text and byte result names stand for Node's encoding-dependent result types. The wait operation expresses the task for the exit or failure event.
 
 ```ts
 export class ExecFileOptions {
@@ -154,7 +154,10 @@ export function spawnSync(file: string, args: Slice<string>, options: SpawnSyncO
 
 ### JavaScript implementation
 
-The four option forms build the same private `NativeOptions` snapshot.
+The public overloads, argument conversion, result records and decoding
+are shared by both providers. The platform module supplies `ChildProcess`,
+`spawnProcess`, `spawnSyncProcess` and `execFileNative`. The root only
+re-exports the public class. The four option forms build the same private `NativeOptions` snapshot.
 The environment is copied after validating the requested signal. Keep
 the environment map outside the scalar settings until that step.
 
@@ -170,7 +173,7 @@ Use a single typed synchronous spawn result for all sync forms. Preserve stdout 
 - `env` maps text keys to text values; `null` inherits the current process environment. The map is copied at call time. A NUL in a key or value fails with `ERR_INVALID_ARG_VALUE` to prevent truncation of environment entries. `cwd` must be a directory; missing gives `ENOENT`, a file gives `ENOTDIR`.
 - `timeout` is milliseconds and sends `killSignal` after that time; the result reports the signal and partial output. `killSignal` and `kill` use the host signal names in [node:process](process.md), case-insensitively. An unknown name fails with `ERR_UNKNOWN_SIGNAL`. `maxBuffer` is bytes and defaults to Node's value when `null`; the host validates the requested size. `windowsVerbatimArguments` is a boolean passed to Node for its platform quoting rule.
 - For `spawn` and `spawnSync`, `stdin`, `stdout` and `stderr` are chosen separately. Each is `"pipe"`, `"ignore"`, `"inherit"` or `null` (which means `"pipe"`); other text fails with `ERR_INVALID_ARG_VALUE`. `ipc` needs an IPC handle outside this form. Node 26.13.1 can terminate the host on a synchronous `overlapped` stream on Linux. For `spawn`, a `pipe` is exposed through the shared streams: `stdin` is `Writable`, `stdout` and `stderr` are `Readable`. With `"ignore"` or `"inherit"`, the corresponding field is `null`. Inherited stdio shares the process's own handles and never closes them when a wrapper is closed. All nullable pipe fields are checked by the caller before reading or writing.
-- Shared stream contract: `Readable.read(): Task<uint8[] | null>` returns `null` only at EOF; `Writable.write(data: owned<uint8[]>)`, `write(data: string)` and `end()` return `Task<void>`; `close(): void` is explicit and `isClosed(): boolean` reports it. Writes after close fail with `ERR_STREAM_DESTROYED`. Closing a wrapper never closes process-wide stdio. `src/child_process.ts` imports the shared factories directly from `src/stream/platform.ts`.
+- Shared stream contract: `Readable.read(): Task<uint8[] | null>` returns `null` only at EOF; `Writable.write(data: owned<uint8[]>)`, `write(data: string)` and `end()` return `Task<void>`; `close(): void` is explicit and `isClosed(): boolean` reports it. Writes after close fail with `ERR_STREAM_DESTROYED`. Closing a wrapper never closes process-wide stdio. `src/child_process/platform.ts` imports the shared factories directly from `src/stream/platform.ts`.
 - Child processes are created only when `spawn`/`exec*` is called; nothing runs at import. `spawn` creates the child synchronously and returns the handle. Listener methods return `node:events` `EventSubscription`; closing the subscription removes only that listener. Callbacks run on the program thread and are not called after their subscription is closed. `wait()` resolves to `ChildExit` on exit and fails with the platform code if the process cannot start; a non-zero exit is a normal result, not a failure.
 - `kill` validates the signal and returns `false` when the process has already exited. `pid` is `null` before start or after start failure. `exitCode()`/`signalCode()` read the final values after exit and `null` before.
 - Paths, arguments, environment and shell choice are text. Bytes are only pipe I/O and raw sync output/input; ownership follows `Slice` for the synchronous `spawn`/`spawnSync`/`execFileSync` arguments and `owned<uint8[]>` for bytes retained by an asynchronous call. Errors are `Error` with the platform or Node code at the start.
@@ -193,7 +196,7 @@ Use a single typed synchronous spawn result for all sync forms. Preserve stdout 
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/child_process/native.ts`. Only this package can name them. The constructor
+`src/child_process/platform.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
 A client stops only a child that it starts, verifies the exit signal,
@@ -203,10 +206,19 @@ Check byte input, an argument slice, a timeout with a signal, an invalid
 file name at spawn and at await, and the absence of an exit code before exit.
 Node supplies an error code for failed starts and rejected options.
 
+The test runner sets `TSONIC_TEST_NODE` to its absolute Node executable.
+Both targets use this only for external Node fixtures such as `echo.mjs`.
+Executable names, working directory, limits and streams are passed through
+the public API. Check plain processes with `/bin/cat`, `/usr/bin/printf`
+and `/bin/sh` as well. Cover a full input pipe while both output pipes
+are busy, an environment PATH, delayed close after exit and both output
+limits. Wait explicitly for each expected listener before main returns.
+
 ### Files of child_process
 
 - `contract/cases/child_process/execfile.out`, `contract/cases/child_process/execfile.ts`
 - `contract/cases/child_process/input.out`, `contract/cases/child_process/input.ts`
+- `contract/cases/child_process/duplex.out`, `contract/cases/child_process/duplex.ts`
 - `contract/cases/child_process/missing.out`, `contract/cases/child_process/missing.ts`
 - `contract/cases/child_process/option-values.out`, `contract/cases/child_process/option-values.ts`
 - `contract/cases/child_process/options.out`, `contract/cases/child_process/options.ts`
@@ -214,6 +226,7 @@ Node supplies an error code for failed starts and rejected options.
 - `contract/cases/child_process/overloads.out`, `contract/cases/child_process/overloads.ts`
 - `contract/cases/child_process/spawn.out`, `contract/cases/child_process/spawn.ts`
 - `contract/cases/child_process/sync.out`, `contract/cases/child_process/sync.ts`
-- `src/child_process.mjs`, `src/child_process.rules.json`, `src/child_process.ts`
-- `src/child_process/native.rules.json`, `src/child_process/native.ts`
+- `src/child_process.ts`
+- `src/child_process/native.ts`
 - `src/child_process/options.ts`
+- `src/child_process/platform.mjs`, `src/child_process/platform.rules.json`, `src/child_process/platform.ts`
