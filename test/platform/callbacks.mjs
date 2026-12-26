@@ -118,11 +118,11 @@ for (const reusable of [false, true]) {
     assert.deepEqual(target.eventNames(), []);
 }
 
-// globals-js c44c97c0dae451dad47ed584b220d52bf7075671 test/contract
+// globals-js f25d4e3b3ba4f00df6a687c413b3bccf5af29054 test/contract
 for (const [name, digest] of Object.entries({
     retention: "32c47ba51e1e892e0c26fa253dd9bec7393536471dfb2e69c694b20b9d76de3b",
     structure: "eb10440567b8c5610be02ba24fa57929b25fe026d28adfaffa67267670accaba",
-    mojo: "c9b0f3c9945164a346ae1e5d84cfb07e013270fe67092a38ebb37835f29f2edc"
+    mojo: "fb849beaafcec895fd46476e79c68c16db7404cd28e118e7c0e670ea43b5b016"
 })) {
     const checker = readFileSync(new URL(`../contract/${name}.mjs`, import.meta.url));
     assert.equal(createHash("sha256").update(checker).digest("hex"), digest, name);

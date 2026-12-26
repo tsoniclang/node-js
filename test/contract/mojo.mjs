@@ -41,12 +41,25 @@ function target(file, name, files) {
     return files.has(init) ? init : module;
 }
 
+function checkLibraries(file, clean) {
+    const names = new Set(["OwnedDLHandle"]);
+    for (const alias of clean.matchAll(/\bOwnedDLHandle\s+as\s+(\w+)/g)) names.add(alias[1]);
+    for (const call of clean.matchAll(/\b(\w+)\s*(?=\()/g)) {
+        if (!names.has(call[1])) continue;
+        const { inputs } = parameters(clean.slice(call.index).split("\n"), 0);
+        const flags = inputs.at(-1)?.replaceAll(/\s/g, "");
+        const line = clean.slice(0, call.index).split("\n").length;
+        assert.equal(flags, "RTLD.NOW|RTLD.NODELETE", file + ":" + line + " requires RTLD.NOW | RTLD.NODELETE");
+    }
+}
+
 export function mojo(file, source, files, check) {
     const base = file.replace(/(?:\/__init__)?\.mojo$/, "");
     const rules = JSON.parse(files.get(base + ".rules.json") ?? "{}");
     const links = new Set();
     const clean = source.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#.*$/gm,
         part => part.replace(/[^\n]/g, " "));
+    checkLibraries(file, clean);
     const lines = clean.split("\n"), raw = source.split("\n"), types = [];
     for (let first = 0; first < lines.length; first++) {
         const line = lines[first], body = line.trimStart();
