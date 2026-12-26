@@ -5,7 +5,7 @@ import type {
     PerformanceMark as NodePerformanceMark,
     PerformanceMeasure as NodePerformanceMeasure
 } from "perf_hooks";
-import { PerformanceEntry } from "../perf_hooks";
+import { PerformanceEntry } from "./records";
 
 export type PerformanceHandle = { value: NodePerformance };
 export type HistogramHandle = { value: NodeHistogram };

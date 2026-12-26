@@ -9,9 +9,10 @@ export function performanceMarkWithDetailNative(handle, name, detail) {
     return handle.mark(name, { detail });
 }
 
-export function performanceMeasureNative(handle, name, startMark, startTime, endMark, endTime, duration, detail) {
-    const start = startMark ?? startTime;
-    const end = endMark ?? endTime;
+export function performanceMeasureNative(handle, name, input) {
+    const start = input.startMark ?? input.start;
+    const end = input.endMark ?? input.end;
+    const { duration, detail } = input;
     const options = {};
     if (start !== null) options.start = start;
     if (end !== null) options.end = end;

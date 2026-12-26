@@ -125,7 +125,7 @@ export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopU
 ### Tests
 
 The installed clients under `contract/cases/perf_hooks/` are `marks.ts`,
-`measures.ts`, `observer.ts`, `records.ts` and `loop.ts`. Check record constructors,
+`measures.ts`, `observer.ts`, `records.ts` `loop.ts`, `history.ts` and `sampling.ts`. Check record constructors,
 option values, monotonic time and
 origin, marks and measures with and without options, detail copies,
 named and numeric endpoints, missing names, conflicting inputs and
@@ -154,10 +154,13 @@ throw. Unsupported entry names select no events.
 
 ### Files of perf_hooks
 
+- `contract/cases/perf_hooks/history.out`, `contract/cases/perf_hooks/history.ts`
 - `contract/cases/perf_hooks/loop.out`, `contract/cases/perf_hooks/loop.ts`
 - `contract/cases/perf_hooks/marks.out`, `contract/cases/perf_hooks/marks.ts`
 - `contract/cases/perf_hooks/measures.out`, `contract/cases/perf_hooks/measures.ts`
 - `contract/cases/perf_hooks/observer.out`, `contract/cases/perf_hooks/observer.ts`
 - `contract/cases/perf_hooks/records.out`, `contract/cases/perf_hooks/records.ts`
+- `contract/cases/perf_hooks/sampling.out`, `contract/cases/perf_hooks/sampling.ts`
 - `src/perf_hooks.mjs`, `src/perf_hooks.rules.json`, `src/perf_hooks.ts`
 - `src/perf_hooks/entries.mjs`, `src/perf_hooks/entries.rules.json`, `src/perf_hooks/entries.ts`
+- `src/perf_hooks/records.ts`

@@ -5,17 +5,17 @@ function finite(value: float64): boolean {
     return value >= 0.0 && value <= 1.7976931348623157e308;
 }
 
-export function main(): void {
+function checkPlain(): void {
     const perf = performance();
-    perf.clearMarks(null);
-    perf.clearMeasures(null);
-
     const plain = perf.measure("plain");
     if (plain.name !== "plain" || plain.entryType !== "measure" || plain.detail !== null || plain.startTime !== 0.0 || !finite(plain.duration)) {
         throw new Error("measure no options");
     }
     stdout().write("plain\n");
+}
 
+function checkMarkAndTimeOptions(): void {
+    const perf = performance();
     const startMark = perf.mark("start");
     const endMark = perf.mark("end");
     let betweenOptions = new MeasureOptions();
@@ -38,6 +38,7 @@ export function main(): void {
     }
     exactOptions.detail = "changed";
     if ((exact.detail ?? "") !== "fixed") throw new Error("measure detail owned");
+
     let timedOptions = new MeasureOptions();
     timedOptions.start = 4.0;
     timedOptions.duration = 2.5;
@@ -47,7 +48,10 @@ export function main(): void {
         throw new Error("duration option");
     }
     stdout().write("options\n");
+}
 
+function checkClear(): void {
+    const perf = performance();
     perf.mark("shared");
     let sharedOptions = new MeasureOptions();
     sharedOptions.start = 1.0;
@@ -64,7 +68,10 @@ export function main(): void {
     perf.clearMeasures(null);
     if (perf.getEntriesByType("measure").count !== 0) throw new Error("clear measures");
     stdout().write("clear\n");
+}
 
+function checkInvalidOptions(): void {
+    const perf = performance();
     let bothStart = new MeasureOptions();
     bothStart.startMark = "start";
     bothStart.start = 1.0;
@@ -102,4 +109,14 @@ export function main(): void {
         if (!error.message.startsWith("ERR_PERFORMANCE_INVALID_TIMESTAMP")) throw move(error);
         stdout().write("negative duration\n");
     }
+}
+
+export function main(): void {
+    const perf = performance();
+    perf.clearMarks(null);
+    perf.clearMeasures(null);
+    checkPlain();
+    checkMarkAndTimeOptions();
+    checkClear();
+    checkInvalidOptions();
 }
