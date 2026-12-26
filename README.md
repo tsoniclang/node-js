@@ -6,9 +6,10 @@ For the same imports on Mojo, use [`node-mojo`](https://github.com/tsoniclang/no
 
 ## Read a file
 
-Install the library in your Tsonic project.
+Install the compiler and the library in your Tsonic project.
 
 ```sh
+npm install --save-dev tsonic @tsonic/javascript
 npm install @tsonic/node-js
 ```
 
@@ -27,7 +28,7 @@ export function main(): void {
 Build the project and pass it a file to read.
 
 ```sh
-tsonic-js build
+npx tsonic build js
 node out/js/start.mjs package.json
 ```
 
@@ -55,9 +56,9 @@ See the [main scope](docs/scope.md), [host modules](docs/scope/host.md), [input 
 
 ## Run the tests
 
-Run `npm ci --ignore-scripts` and `npm test` in this package. The tests compare the scope pages with the public declarations, build each program in `contract/cases` as a separate client, run it and compare its output with the expected result.
+In this package, run `npm ci --ignore-scripts` and install the compiler with `npm install --no-save tsonic @tsonic/javascript`. Run `npm test`. The tests compare the scope pages with the public declarations, build each program in `contract/cases` as a separate client, run it and compare its output with the expected result.
 
-The tests use `tsonic-js` on your path. To test a local build, set `TSONIC_JS` to the absolute path of its `dist/start.mjs` file.
+The tests use `tsonic build js`. To use a local JavaScript build instead, set `TSONIC_JS` to the absolute path of its `dist/start.mjs` file. For the full use check, put built `tsonic` and `tsonic-js` checkouts beside this repository, or set `TSONIC_ROOT` to the compiler checkout and `TSONIC_USES` to the JavaScript checkout’s `test/support/uses.mjs`.
 
 ## License
 
