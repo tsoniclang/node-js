@@ -139,8 +139,13 @@ export function isIPv6(input: string): boolean;
 ### Waiting for server close
 
 `Server.closed(): Task<void>` observes closure without initiating it.
-It completes immediately if the server is not listening. Otherwise
-register a new `onClose` subscription before the first wait. Any
+It completes immediately only when the server is neither listening nor
+closing. A server that has stopped accepting still waits for open
+connections. The shared `ServerHandle` in `src/net/handles.mjs` records
+the listening and close events before any public listener runs. The
+address disappears when close starts, so it cannot distinguish these
+states. While open, register an `onClose` subscription before the first
+wait. Any
 number of callers can wait independently. A completed or dropped task
 removes only its subscription. A later listen starts a separate lifetime.
 
@@ -148,7 +153,9 @@ removes only its subscription. A later listen starts a separate lifetime.
 signal even if the event arrives before suspension. Use the same code
 for TCP, local sockets, TLS, HTTP, HTTPS and both HTTP/2 servers.
 The common clients check two live waiters, a dropped waiter, a wait
-before listen and another after close.
+before listen and another after close. In TCP and HTTP, start closing
+during a request. A subsequent wait must stay pending while the server
+finishes its answer, even if the caller drops the first task.
 
 All timeout and delay fields and arguments in this module are milliseconds.
 
