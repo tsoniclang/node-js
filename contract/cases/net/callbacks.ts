@@ -36,6 +36,8 @@ async function run(synchronous: boolean): Task<void> {
     client.setTimeout(30);
     if ((await move(message)) !== "idle socket") throw new Error("wrong timeout error");
     await move(second);
+    try { await client.finished(); throw new Error("lost listener failure"); }
+    catch (error) { if (error.message !== "idle socket") throw move(error); }
     if (!client.isDestroyed()) throw new Error("failed connection still open");
     unexpected.close();
     timeout.close();
