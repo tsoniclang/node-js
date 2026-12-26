@@ -123,6 +123,10 @@ list describes the individual behaviors checked by this family of tests.
 
 ### Portable policy and host operations
 
+The shared formatter sends the field code and text to `numericField` in
+`src/util/inspect.ts`. JavaScript selects the host number conversion. Mojo
+uses `float64.parse` for all three codes and drops the fraction for `%i`.
+
 `src/util/args.ts` and `src/util/format.ts` implement parseArgs and
 formatting in Tsonic. Incremental decoding retains incomplete input until
 a flush. styleText applies the requested styles in order, rejecting an
