@@ -130,15 +130,6 @@ coded errors. Check malformed data at await and invalid stream settings.
 asynchronous work. All operations run on the program thread. Importing the
 module opens no files and starts no work.
 
-**Product files.**
-```
-src/zlib.ts
-src/zlib/options.ts
-src/zlib/native.ts
-src/zlib/native.mjs
-src/zlib/native.rules.json
-```
-
 **Omissions.**
 - `constants`: the numeric zlib/Brotli/zstd constant table is not exported as a platform object; `ZlibOptions.strategy` and `BrotliOptions.mode` use fixed strings and levels use exact integer ranges.
 - `inflateSync` with `info: true`, `params` for Brotli, `finishFlush`/`flush` float values beyond documented int32: these change the result shape or use platform constant objects; `info` returns `{ buffer, engine }` where `engine` is a platform handle and is omitted.
@@ -146,11 +137,14 @@ src/zlib/native.rules.json
 - `ZlibBase`, `Gzip`, `Gunzip`, `Deflate`, `Inflate`, `BrotliCompress` subclass types and `zlib.createZstd*` options from newer Node not in `@types/node` 25.9.1: no platform classes in the form; zstd is included only through `ZstdOptions`/functions present in the installed declarations.
 - The shared options take a nonnegative int64 output bound. Node applies its own buffer limit after conversion at the JavaScript boundary. Mojo also checks that a complete result will fit in a list.
 
-The installed clients in `contract/cases/zlib/` are `codecs.ts`,
-`dictionary.ts`, `modes.ts`, `chunk-size.ts`, `pipeline.ts`, `parameters.ts` and `tasks.ts`. Exercise synchronous and task gzip
+### Tests
+
+Exercise synchronous and task gzip
 round trips, raw deflate, unzip, Brotli, zstd when available and CRC-32.
 Check each named strategy and mode with a byte round trip, invalid data, levels, strategy, maximum output length, pipeline
 delivery, stream failures in tasks and byte ownership through completion.
+`pipeline.ts` closes a gunzip transform after its first output
+and checks that the pending write fails with `ERR_STREAM_PREMATURE_CLOSE`.
 
 ### Files of zlib
 
