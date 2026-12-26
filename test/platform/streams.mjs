@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
+import { errorMonitor, once } from "node:events";
 import { Readable, Writable, getDefaultHighWaterMark, setDefaultHighWaterMark } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { hostGetDefaultHighWaterMark, hostSetDefaultHighWaterMark } from "../../src/stream.mjs";
@@ -42,6 +42,24 @@ for (const end of [false, true]) {
         done();
         target.destroy();
     }
+}
+
+for (const owns of [false, true]) {
+    const failure = Object.assign(new Error("pipe closed"), { code: "EPIPE" });
+    const output = new Writable({
+        emitClose: false,
+        write(chunk, encoding, callback) { callback(failure); },
+        destroy(error, callback) { setImmediate(callback, error); }
+    });
+    const reported = [];
+    output.on(errorMonitor, error => reported.push(error));
+    const port = hostAdopt(output, owns);
+    await assert.rejects(hostWrite(port, Uint8Array.of(1)), /^Error: EPIPE: pipe closed/);
+    assert.equal(output.errored, failure);
+    assert.equal(reported.length, 0);
+    hostClose(port);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(reported, [failure]);
 }
 
 const path = fileURLToPath(import.meta.url);
@@ -142,7 +160,8 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
     const pending = hostWait(port);
     hostClose(port);
     await pending;
-    for (const event of ["error", "end", "close", "readable"]) assert.equal(input.listenerCount(event), 0);
+    for (const event of ["end", "close", "readable"]) assert.equal(input.listenerCount(event), 0);
+    assert.deepEqual(input.listeners("error"), [port.onError]);
 }
 
 {

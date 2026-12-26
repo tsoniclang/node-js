@@ -111,5 +111,5 @@ export function hostClose(port) {
         for (const cancel of port.pending) cancel(error);
     }
     if (port.owns) port.stream.destroy();
-    port.stream.off("error", port.onError);
+    else if (!port.stream.errored) port.stream.off("error", port.onError);
 }
