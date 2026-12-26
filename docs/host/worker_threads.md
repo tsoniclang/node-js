@@ -185,6 +185,13 @@ A subscription made after the source has closed ends immediately.
 Check captured owners before and after closing both subscriptions
 and sources.
 
+### Worker input
+
+When requested, the parent owns the input pipe to this worker. Calling
+`end()` delivers EOF to the child. This pipe is never a process-wide
+standard stream. Keep the shared output readers separate from that
+owned input.
+
 ### Files of worker_threads
 
 - `contract/cases/worker_threads/channel-release.out`, `contract/cases/worker_threads/channel-release.ts`
