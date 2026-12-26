@@ -55,22 +55,22 @@ output that the caller keeps using.
 
 Only one lines sequence can be active per interface. A second fails with
 ERR_INVALID_STATE. The sequence yields lines without terminators and ends
-normally on input EOF. Leaving the sequence releases its subscription
-and pauses reading. A later sequence resumes reading. Explicit close wakes
+normally on input EOF. On JavaScript the owner calls `pause()` to stop reading.
+Dropping an iterator alone does not stop a pending read.
+A later sequence can resume reading. Explicit close wakes
 waiters with ERR_USE_AFTER_CLOSE and cancels pending callbacks. A read failure
 fails waiting tasks and iteration. A callback receives the next line once
 on the program thread. Uncaught callback failures follow Node error delivery.
-The task version removes its subscription on cancellation.
+A question stays pending until an answer, an error or explicit close.
 
 ## Ownership and platform operations
 
 The private editor in src/readline/platform.mjs accepts bytes or text
 and returns completed lines and rendered text from the host interface.
+The constructor borrows one record of editor settings.
 It retains no program source, sink or task. Tsonic owns the read task,
 output queue and the registered listeners through node:events. The generator
-and the callback and task wrappers share one implementation. An unread or
-partly read sequence owns a guard for the subscription. Explicit close and
-last-owner cleanup release the input task without ending a shared stream.
+and the callback and task wrappers share one implementation. Explicit close stops the reader without ending a shared stream.
 
 The deferred answer in `invokeLater` keeps one callback. End it in
 the same microtask after invocation, even if the callback throws.
