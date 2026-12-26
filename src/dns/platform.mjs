@@ -2,6 +2,10 @@ import dns from "dns/promises";
 
 export class NodeAnyRecord {}
 
+export function setOrder(order) {
+    dns.setDefaultResultOrder(order);
+}
+
 // Node DNS errors put the code after query text; the library contract puts it first.
 function coded(error) {
     return new Error(error.code + ": " + error.message);
@@ -41,60 +45,60 @@ export function lookupServiceNative(address, port) {
     return task(() => dns.lookupService(address, port));
 }
 
-export function resolve4Native(hostname) {
-    return task(() => dns.resolve4(hostname));
+export function resolve4Native(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolve4(hostname));
 }
 
-export function resolve6Native(hostname) {
-    return task(() => dns.resolve6(hostname));
+export function resolve6Native(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolve6(hostname));
 }
 
-export function resolveCnameNative(hostname) {
-    return task(() => dns.resolveCname(hostname));
+export function resolveCnameNative(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolveCname(hostname));
 }
 
-export function resolveCaaNative(hostname) {
-    return task(() => dns.resolveCaa(hostname));
+export function resolveCaaNative(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolveCaa(hostname));
 }
 
-export function resolveMxNative(hostname) {
-    return task(() => dns.resolveMx(hostname));
+export function resolveMxNative(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolveMx(hostname));
 }
 
-export function resolveNaptrNative(hostname) {
-    return task(() => dns.resolveNaptr(hostname));
+export function resolveNaptrNative(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolveNaptr(hostname));
 }
 
-export function resolveNsNative(hostname) {
-    return task(() => dns.resolveNs(hostname));
+export function resolveNsNative(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolveNs(hostname));
 }
 
-export function resolvePtrNative(hostname) {
-    return task(() => dns.resolvePtr(hostname));
+export function resolvePtrNative(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolvePtr(hostname));
 }
 
-export function resolveSoaNative(hostname) {
-    return task(() => dns.resolveSoa(hostname));
+export function resolveSoaNative(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolveSoa(hostname));
 }
 
-export function resolveSrvNative(hostname) {
-    return task(() => dns.resolveSrv(hostname));
+export function resolveSrvNative(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolveSrv(hostname));
 }
 
-export function resolveTlsaNative(hostname) {
-    return task(() => dns.resolveTlsa(hostname).then(tlsaFieldsList));
+export function resolveTlsaNative(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolveTlsa(hostname).then(tlsaFieldsList));
 }
 
-export function resolveTxtNative(hostname) {
-    return task(() => dns.resolveTxt(hostname));
+export function resolveTxtNative(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolveTxt(hostname));
 }
 
-export function resolveAnyNative(hostname) {
-    return task(() => dns.resolveAny(hostname).then(anyRecords));
+export function resolveAnyNative(resolver, hostname) {
+    return task(() => (resolver ?? dns).resolveAny(hostname).then(anyRecords));
 }
 
-export function reverseNative(ip) {
-    return task(() => dns.reverse(ip));
+export function reverseNative(resolver, ip) {
+    return task(() => (resolver ?? dns).reverse(ip));
 }
 
 // Node replaces the bound methods of this object when the default servers change.
@@ -124,63 +128,6 @@ export function resolverSetServersNative(resolver, servers) {
     return sync(() => resolver.setServers(servers));
 }
 
-export function resolverResolve4Native(resolver, hostname) {
-    return task(() => resolver.resolve4(hostname));
-}
-
-export function resolverResolve6Native(resolver, hostname) {
-    return task(() => resolver.resolve6(hostname));
-}
-
-export function resolverResolveCnameNative(resolver, hostname) {
-    return task(() => resolver.resolveCname(hostname));
-}
-
-export function resolverResolveCaaNative(resolver, hostname) {
-    return task(() => resolver.resolveCaa(hostname));
-}
-
-export function resolverResolveMxNative(resolver, hostname) {
-    return task(() => resolver.resolveMx(hostname));
-}
-
-export function resolverResolveNaptrNative(resolver, hostname) {
-    return task(() => resolver.resolveNaptr(hostname));
-}
-
-export function resolverResolveNsNative(resolver, hostname) {
-    return task(() => resolver.resolveNs(hostname));
-}
-
-export function resolverResolvePtrNative(resolver, hostname) {
-    return task(() => resolver.resolvePtr(hostname));
-}
-
-export function resolverResolveSoaNative(resolver, hostname) {
-    return task(() => resolver.resolveSoa(hostname));
-}
-
-export function resolverResolveSrvNative(resolver, hostname) {
-    return task(() => resolver.resolveSrv(hostname));
-}
-
-export function resolverResolveTlsaNative(resolver, hostname) {
-    return task(() => resolver.resolveTlsa(hostname).then(tlsaFieldsList));
-}
-
-export function resolverResolveTxtNative(resolver, hostname) {
-    return task(() => resolver.resolveTxt(hostname));
-}
-
-export function resolverResolveAnyNative(resolver, hostname) {
-    return task(() => resolver.resolveAny(hostname).then(anyRecords));
-}
-
-export function resolverReverseNative(resolver, ip) {
-    return task(() => resolver.reverse(ip));
-}
-
-// A mixed reply containing TLSA can have holes and no type tag on the TLSA record.
 function anyRecords(records) {
     return records.filter(record => record !== undefined);
 }

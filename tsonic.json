@@ -16,6 +16,7 @@
         "dgram/handles",
         "dgram/platform",
         "dgram/state",
+        "dns/platform",
         "dns/records",
         "events/transport",
         "events/wake",
