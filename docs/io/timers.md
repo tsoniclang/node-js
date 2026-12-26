@@ -110,6 +110,10 @@ transfers ownership without exposing a platform object.
 Check an immediate closed again after delivery, an interval which stays
 live until explicit close and defaults on each promise option object.
 
+The `nested.ts` client starts a timeout inside a timeout, rearms a
+function and cancels an interval before starting another. The final timer starts inside a drop hook. The program
+waits for its completion.
+
 ### Files of timers
 
 - `contract/cases/timers/lifetime.out`, `contract/cases/timers/lifetime.ts`
@@ -118,6 +122,7 @@ live until explicit close and defaults on each promise option object.
 - `contract/cases/timers/task-queue.out`, `contract/cases/timers/task-queue.ts`
 - `contract/cases/timers/ticks.out`, `contract/cases/timers/ticks.ts`
 - `contract/cases/timers/wait.out`, `contract/cases/timers/wait.ts`
+- `contract/cases/timers/nested.out`, `contract/cases/timers/nested.ts`
 - `src/timers.mjs`, `src/timers.rules.json`, `src/timers.ts`
 - `src/timers/tokens.rules.json`, `src/timers/tokens.ts`
 - `src/timers/promises.ts`

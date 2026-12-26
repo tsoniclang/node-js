@@ -189,6 +189,9 @@ can register them with the group before its first wrapper is made.
 The first wrapper takes the first reference. An option callback ends
 with that group.
 
+The `register.ts` client installs a second one-shot listener from
+inside the first. Only the next dispatch can reach that listener.
+
 ### Files of events
 
 - `contract/cases/events/life.out`, `contract/cases/events/life.ts`
@@ -200,6 +203,7 @@ with that group.
 - `contract/cases/events/release.out`, `contract/cases/events/release.ts`
 - `contract/cases/events/remove-during.out`, `contract/cases/events/remove-during.ts`
 - `contract/cases/events/sequence.out`, `contract/cases/events/sequence.ts`
+- `contract/cases/events/register.out`, `contract/cases/events/register.ts`
 - `src/events.ts`
 - `src/events/kept.mjs`, `src/events/warning.ts`
 - `src/events/transport.mjs`, `src/events/transport.rules.json`, `src/events/transport.ts`
