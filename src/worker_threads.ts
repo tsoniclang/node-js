@@ -1,5 +1,5 @@
 import { EventSubscription } from "./events";
-import { readableFromBorrowedNative, writableFromBorrowedNative } from "./stream/platform";
+import { readableFromBorrowedNative, writableFromNative } from "./stream/platform";
 import type { Readable, Writable } from "./stream";
 import type {
     BroadcastChannelHandle,
@@ -14,84 +14,16 @@ import { prepareWorkerOptions, resourceLimitsFromValues, ResourceLimits, WorkerO
 
 export { ResourceLimits, WorkerOptions } from "./worker_threads/options";
 
-declare function createWorker(filename: string, options: WorkerCreateOptions,
-    execArgv: string[] | null, argv: string[] | null, workerData: string | uint8[] | null
-): WorkerStart;
-declare function terminateWorker(handle: WorkerHandle): Task<int32>;
-declare function postWorkerMessage(
-    handle: WorkerHandle,
-    data: string | uint8[],
-    transferPort: MessagePortHandle | null
-): void;
-declare function onWorkerMessage(
-    handle: WorkerHandle,
-    listener: owned<(message: owned<string | uint8[]>, ports: MessagePortHandle[]) => void>
-): origins<() => void, listener>;
-declare function onWorkerMessageError(
-    handle: WorkerHandle,
-    listener: owned<(error: Error) => void>
-): origins<() => void, listener>;
-declare function onWorkerError(
-    handle: WorkerHandle,
-    listener: owned<(error: Error) => void>
-): origins<() => void, listener>;
-declare function onWorkerExit(
-    handle: WorkerHandle,
-    listener: owned<(code: int32) => void>
-): origins<() => void, listener>;
-declare function onWorkerOnline(
-    handle: WorkerHandle,
-    listener: owned<() => void>
-): origins<() => void, listener>;
-declare function workerRef(handle: WorkerHandle): void;
-declare function workerUnref(handle: WorkerHandle): void;
-declare function workerThreadId(handle: WorkerHandle): int32;
-declare function workerResourceLimits(handle: WorkerHandle): WorkerLimits;
-declare function workerThreadName(handle: WorkerHandle): string | null;
-
-declare function mainThread(): boolean;
-declare function currentThreadId(): int32;
-declare function parentPortHandle(): MessagePortHandle | null;
-declare function workerDataPayload(): string | uint8[] | null;
-
-declare function createMessageChannel(): PortPair;
-declare function portPostMessage(
-    handle: MessagePortHandle,
-    data: string | uint8[],
-    transferPort: MessagePortHandle | null
-): void;
-declare function portStart(handle: MessagePortHandle): void;
-declare function portClose(handle: MessagePortHandle): void;
-declare function portIsClosed(handle: MessagePortHandle): boolean;
-declare function onPortMessage(
-    handle: MessagePortHandle,
-    listener: owned<(message: owned<string | uint8[]>, ports: MessagePortHandle[]) => void>
-): origins<() => void, listener>;
-declare function onPortMessageError(
-    handle: MessagePortHandle,
-    listener: owned<(error: Error) => void>
-): origins<() => void, listener>;
-declare function onPortClose(
-    handle: MessagePortHandle,
-    listener: owned<() => void>
-): origins<() => void, listener>;
-
-declare function createBroadcastChannel(name: string): BroadcastChannelHandle;
-declare function channelPost(
-    handle: BroadcastChannelHandle,
-    data: string | uint8[]
-): void;
-declare function channelClose(handle: BroadcastChannelHandle): void;
-declare function channelIsClosed(handle: BroadcastChannelHandle): boolean;
-declare function channelName(handle: BroadcastChannelHandle): string;
-declare function onChannelMessage(
-    handle: BroadcastChannelHandle,
-    listener: owned<(message: owned<string | uint8[]>) => void>
-): origins<() => void, listener>;
-declare function onChannelMessageError(
-    handle: BroadcastChannelHandle,
-    listener: owned<(error: Error) => void>
-): origins<() => void, listener>;
+import {
+    createWorker, terminateWorker, postWorkerMessage, onWorkerMessage,
+    onWorkerMessageError, onWorkerError, onWorkerExit, onWorkerOnline,
+    workerRef, workerUnref, workerThreadId, workerResourceLimits,
+    workerThreadName, mainThread, currentThreadId, parentPortHandle,
+    workerDataPayload, createMessageChannel, portPostMessage, portStart,
+    portClose, portIsClosed, onPortMessage, onPortMessageError,
+    onPortClose, createBroadcastChannel, channelPost, channelClose,
+    channelIsClosed, channelName, onChannelMessage, onChannelMessageError
+} from "./worker_threads/platform";
 
 function startWorker(filename: string, options: WorkerOptions): WorkerStart {
     return createWorker(filename, prepareWorkerOptions(options), options.execArgv, options.argv, options.workerData);
@@ -114,7 +46,7 @@ export class Worker {
     constructor(filename: string, options: WorkerOptions) {
         const { handle, stdin, stdout, stderr } = startWorker(filename, options);
         this.handle = move(handle);
-        this.stdin = stdin === null ? null : writableFromBorrowedNative(stdin);
+        this.stdin = stdin === null ? null : writableFromNative(stdin);
         this.stdout = readableFromBorrowedNative(stdout);
         this.stderr = readableFromBorrowedNative(stderr);
     }

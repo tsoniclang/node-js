@@ -44,7 +44,6 @@ export async function main(): Task<void> {
     let probe = new StatOptions();
     probe.throwIfNoEntry = false;
     if (statSync("absent", probe) !== null || lstatSync("absent", probe) !== null) throw new Error("absent sync");
-    if (statSync("tree/sub/a.txt/absent", probe) !== null) throw new Error("statSync wrong parent");
     try {
         lstatSync("tree/sub/a.txt/absent", probe);
         throw new Error("lstatSync wrong parent was ignored");

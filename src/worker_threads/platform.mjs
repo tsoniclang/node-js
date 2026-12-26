@@ -9,8 +9,8 @@ import {
     workerData
 } from "worker_threads";
 import { getEventListeners } from "events";
-import { keep } from "./events/kept.mjs";
-import { coded, holdListeners, subscribe } from "./events/transport.mjs";
+import { keep } from "../events/kept.mjs";
+import { coded, holdListeners, subscribe } from "../events/transport.mjs";
 
 // Aliases of one endpoint share its closed state, including during a transfer.
 let endpointState;

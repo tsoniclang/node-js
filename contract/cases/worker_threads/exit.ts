@@ -1,5 +1,5 @@
 import { Worker, WorkerOptions, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { stdout, stdin, exit as exitProcess, abort, setuid, setgid, seteuid, setegid, setgroups, initgroups } from "node:process";
+import { argv, stdout, stdin, exit as exitProcess, abort, setuid, setgid, seteuid, setegid, setgroups, initgroups } from "node:process";
 import { EventEmitter, once } from "node:events";
 import { text } from "node:stream/consumers";
 
@@ -68,7 +68,7 @@ async function parent(): Task<void> {
     options.workerData = "stdout from worker";
     options.stdout = true;
     options.stdin = true;
-    const worker = new Worker("./out/js/start.mjs", options);
+    const worker = new Worker(argv()[1], options);
     const exit = worker.onExit(move((code: int32): void => {
         const live = exitLink.upgrade();
         if (live !== null) live.value.emit("exit", code === 0 ? "ok" : "error");

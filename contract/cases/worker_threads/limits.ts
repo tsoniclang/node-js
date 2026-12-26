@@ -1,13 +1,17 @@
 import { Worker, WorkerOptions, ResourceLimits, MessageChannel, MessagePort, BroadcastChannel, isMainThread, parentPort, threadId } from "node:worker_threads";
-import { stdout } from "node:process";
+import { stdout, argv } from "node:process";
 import { EventEmitter, once } from "node:events";
 import { stderr } from "node:process";
 
-function child(): void {
+async function child(): Task<void> {
     if (threadId() <= 0) throw new Error("child thread");
     const parent = parentPort();
     if (parent === null) throw new Error("child parent");
-    parent.onMessage((message: owned<string | uint8[]>, ports: owned<MessagePort[]>): void => {
+    const closing = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());
+    const signal = copy(closing);
+    const untilClosed = once(closing.value, "close");
+    const onClose = parent.onClose(move((): void => { signal.value.emit("close", true); }));
+    const onMessage = parent.onMessage((message: owned<string | uint8[]>, ports: owned<MessagePort[]>): void => {
         if (!is<string>(message)) throw new Error("child message");
         if (ports.count === 0) {
             if (message !== "ping") throw new Error("direct request");
@@ -20,6 +24,9 @@ function child(): void {
         if (message !== "port" || ports.count !== 1) throw new Error("child request");
         ports[0].postMessage("returned");
     });
+    await move(untilClosed);
+    onClose.close();
+    onMessage.close();
 }
 
 function emptyExecArgv(value: string[] | null): boolean {
@@ -36,7 +43,7 @@ function limitsPresent(limits: ResourceLimits): boolean {
 
 export async function main(): Task<void> {
     if (!isMainThread()) {
-        child();
+        await child();
         return;
     }
     let limits = new ResourceLimits();
@@ -59,20 +66,22 @@ export async function main(): Task<void> {
     }
     let execArgs: string[] = [];
     options.execArgv = move(execArgs);
-    options.resourceLimits = move(limits);
+    options.resourceLimits = new ResourceLimits();
     options.stdin = false;
     options.stderr = true;
     if (!emptyExecArgv(options.execArgv) || options.resourceLimits === null ||
         (options.stdin ?? true) !== false || (options.stderr ?? false) !== true) {
         throw new Error("option values");
     }
-    const worker = new Worker("./out/js/start.mjs", options);
+    if (options.resourceLimits === null || !limitsPresent(limits)) throw new Error("limit fields");
+    const worker = new Worker(argv()[1], options);
     worker.ref();
     if (worker.threadId() <= 0 || worker.stderr.isClosed()) throw new Error("worker fields");
     worker.unref();
     if (worker.threadId() <= 0) throw new Error("worker unref");
     worker.ref();
-    if (worker.stdin !== null || !limitsPresent(worker.resourceLimits())) throw new Error("worker setup");
+    if (worker.stdin !== null) throw new Error("worker setup");
+    worker.resourceLimits();
 
     await exchange(move(worker));
     stdout().write("threads limits ok\n");

@@ -6,7 +6,7 @@ import { killProcess, onInputError, onOutputDrain, onOutputError, setUserId, wri
 import { spawnProcess } from "../../src/child_process/bindings.mjs";
 import { createBroadcastChannel, channelClose, createMessageChannel, createWorker,
     onChannelMessage, onPortMessage, onWorkerMessage, parentPortHandle, portPostMessage, workerDataPayload,
-    onChannelMessageError, onPortMessageError, onWorkerMessageError, portClose } from "../../src/worker_threads.mjs";
+    onChannelMessageError, onPortMessageError, onWorkerMessageError, portClose } from "../../src/worker_threads/platform.mjs";
 
 if (isMainThread) {
     const calls = [];

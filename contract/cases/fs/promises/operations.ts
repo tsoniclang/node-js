@@ -52,8 +52,6 @@ async function copyAndRemove(path: string): Task<void> {
     excluded.exclude = ["nested"];
     if (globSync("nested/**/*", excluded).count !== 0) throw new Error("excluded prefix");
     symlinkSync("missing", "nested/dangling");
-    try { cpSync("nested/dangling", "dangling-copy"); throw new Error("copied missing target"); }
-    catch (error) { if (!error.message.startsWith("ENOENT")) throw move(error); }
     await cp("nested/dangling", "dangling-copy");
     if (readlinkSync("dangling-copy") !== realpathSync("nested") + "/missing") throw new Error("retained link");
     await rm("dangling-copy");

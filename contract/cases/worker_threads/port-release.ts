@@ -33,5 +33,8 @@ export function main(): void {
     closeLink.close();
     pair.port1.close();
     pair.port2.close();
+    const last = new Trace("late");
+    const removed = pair.port1.onMessageError(move((why: Error): void => { last.touch(); }));
     stdout().write("done\n");
+    removed.close();
 }

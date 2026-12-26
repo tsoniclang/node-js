@@ -108,6 +108,7 @@
         "util/platform",
         "worker_threads/native",
         "worker_threads/options",
+        "worker_threads/platform",
         "zlib/native",
         "zlib/options"
     ]

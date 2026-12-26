@@ -28,5 +28,8 @@ export function main(): void {
     errorLink.close();
     errorLink.close();
     channel.close();
+    const last = new Trace("late");
+    const removed = channel.onMessageError(move((why: Error): void => { last.touch(); }));
     stdout().write("done\n");
+    removed.close();
 }

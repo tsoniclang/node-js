@@ -1,7 +1,7 @@
 import { invokeLater } from "../../src/readline/platform.mjs";
 import { withServerCallbacks } from "../../src/tls/context.mjs";
 import { watchErrors } from "../../src/fs/watch.mjs";
-import { channelClose, createBroadcastChannel, createMessageChannel, onChannelMessage, onPortMessage, portClose } from "../../src/worker_threads.mjs";
+import { channelClose, createBroadcastChannel, createMessageChannel, onChannelMessage, onPortMessage, portClose } from "../../src/worker_threads/platform.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { EventEmitter, once } from "node:events";
@@ -118,9 +118,15 @@ for (const reusable of [false, true]) {
     assert.deepEqual(target.eventNames(), []);
 }
 
-// globals-js 281c4b47965e7f7cb9fae99e703bfa366c72d06c test/contract/retention.mjs
-const checker = readFileSync(new URL("../contract/retention.mjs", import.meta.url));
-assert.equal(createHash("sha256").update(checker).digest("hex"), "32c47ba51e1e892e0c26fa253dd9bec7393536471dfb2e69c694b20b9d76de3b");
+// globals-js c44c97c0dae451dad47ed584b220d52bf7075671 test/contract
+for (const [name, digest] of Object.entries({
+    retention: "32c47ba51e1e892e0c26fa253dd9bec7393536471dfb2e69c694b20b9d76de3b",
+    structure: "eb10440567b8c5610be02ba24fa57929b25fe026d28adfaffa67267670accaba",
+    mojo: "c9b0f3c9945164a346ae1e5d84cfb07e013270fe67092a38ebb37835f29f2edc"
+})) {
+    const checker = readFileSync(new URL(`../contract/${name}.mjs`, import.meta.url));
+    assert.equal(createHash("sha256").update(checker).digest("hex"), digest, name);
+}
 
 for (const fails of [true, false]) {
     const sni = capture(), alpn = capture();

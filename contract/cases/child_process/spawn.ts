@@ -82,12 +82,14 @@ export async function main(): Task<void> {
         if ((child.exitCode() ?? -1) !== 7 || child.signalCode() !== null || child.killed()) throw new Error("bad state");
         stdout().write("spawn bad\n");
     }
-    {
-        const child = spawn((env("TSONIC_TEST_NODE") ?? ""), ["-e", "setInterval(() => {}, 1000)"]);
-        if (child.exitCode() !== null) throw new Error("early exit code");
-        if (!child.kill("sigterm") || !child.killed()) throw new Error("failed to stop child");
-        const result = await child.wait();
-        if ((result.signal ?? "") !== "SIGTERM" || result.exitCode !== null) throw new Error("child exit signal");
-        if (child.kill("SIGTERM")) throw new Error("signalled exited child");
-    }
+    await stop();
+}
+
+async function stop(): Task<void> {
+    const child = spawn((env("TSONIC_TEST_NODE") ?? ""), ["-e", "setInterval(() => {}, 1000)"]);
+    if (child.exitCode() !== null) throw new Error("early exit code");
+    if (!child.kill("sigterm") || !child.killed()) throw new Error("failed to stop child");
+    const result = await child.wait();
+    if ((result.signal ?? "") !== "SIGTERM" || result.exitCode !== null) throw new Error("child exit signal");
+    if (child.kill("SIGTERM")) throw new Error("signalled exited child");
 }
