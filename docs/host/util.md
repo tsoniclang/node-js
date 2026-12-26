@@ -3,12 +3,12 @@
 The private module `src/process/environment.ts` defines the environment entries used by parseEnv and process creation.
 
 The public module is `src/util.ts`. The private modules in `src/util/`
-own argument parsing, format strings and validation. `src/util.mjs` binds
-the Encoding API, converts dynamic environment entries to typed records
-and applies explicitly requested styles. Strip terminal controls through
+own argument parsing, format strings and validation. `src/util/platform.ts` and its JavaScript companion bind
+the Encoding API, convert dynamic environment entries to typed records
+and apply explicitly requested styles. Strip terminal controls through
 the exact bare `util` operation.
-`src/util/format.mjs` supplies the ECMAScript numeric conversions that
-accept a prefix or a complete number. The formatter chooses the conversion
+`src/util/inspect.ts` and its companion supply the ECMAScript numeric conversions that
+accept a prefix or a complete number. `src/util/options.ts` owns the options and their record. The formatter chooses the conversion
 and handles placeholders in Tsonic. It passes a typed record of the selected
 options to the native inspection of a string, byte slice or number slice.
 The adapter omits null fields, respects slice bounds and accepts no program
@@ -146,6 +146,9 @@ with aliases, incomplete placeholders and strict prefix byte comparisons.
 - `contract/cases/util/records.out`, `contract/cases/util/records.ts`
 - `contract/cases/util/slices.out`, `contract/cases/util/slices.ts`
 - `contract/cases/util/text.out`, `contract/cases/util/text.ts`
-- `src/util.mjs`, `src/util.rules.json`, `src/util.ts`
+- `src/util.ts`
 - `src/util/args.ts`
-- `src/util/format.mjs`, `src/util/format.rules.json`, `src/util/format.ts`
+- `src/util/format.ts`
+- `src/util/inspect.mjs`, `src/util/inspect.rules.json`, `src/util/inspect.ts`
+- `src/util/options.ts`
+- `src/util/platform.mjs`, `src/util/platform.rules.json`, `src/util/platform.ts`
