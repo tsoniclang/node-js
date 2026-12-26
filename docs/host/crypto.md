@@ -3,12 +3,19 @@
 Product tree:
 
     src/crypto.ts        public node:crypto
-    src/crypto.mjs, src/crypto.rules.json
-    src/crypto/handles.ts, src/crypto/handles.rules.json
+    src/crypto/native.ts, src/crypto/native.mjs, src/crypto/native.rules.json
+    src/crypto/state.ts, src/crypto/state.rules.json
     src/buffer/encoding.ts
     docs/host/crypto.md
 
-Use the bare crypto library and the host provider. The private native file src/crypto.mjs with src/crypto.rules.json covers missing overloads. Native asynchronous calls return Promises.
+The public classes, handle declarations and checks also serve the
+Mojo provider. The common file calls the private functions of
+`src/crypto/native.ts` with native integer widths. Only that adapter
+converts to JavaScript numbers for imports from the host. Capture
+the four optional scrypt parameters in one record before starting
+a job. The caller keeps its options.
+
+Use the bare crypto library and the host provider. The private native file src/crypto/native.mjs with src/crypto/native.rules.json covers missing overloads. Native asynchronous calls return Promises.
 
 ```ts
 export class Hash {
@@ -169,7 +176,7 @@ derived byte counts are checked by `test/platform/numbers.ts`. A synchronous inp
 Async inputs are owned through completion. A native callback failure
 rejects its Promise. Closing the waiter never reuses the input storage.
 
-The handle declarations and KeyInput are in private src/crypto/handles.ts.
+The handle declarations and KeyInput are in private src/crypto/state.ts.
 Only the module can supply a KeyInput destination to the library method
 supply. No operation returns the platform key handle to the caller.
 Buffer and crypto share the encoding names in src/buffer/encoding.ts.
