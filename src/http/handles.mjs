@@ -1,3 +1,4 @@
+import { trackCompletion } from "../events/transport.mjs";
 export { observeSource as observeRequest } from "../events/transport.mjs";
 export { observeSource as observeServer } from "../events/transport.mjs";
 export { Agent as NativeAgent } from "http";
@@ -9,6 +10,7 @@ export * from "./stream-native.mjs";
 export { ServerHandle } from "../net/handles.mjs";
 
 export function messageStream(message) {
+    trackCompletion(message);
     return message;
 }
 

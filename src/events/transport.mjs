@@ -1,3 +1,4 @@
+import { finished } from "stream/promises";
 import { keep, reportError } from "./kept.mjs";
 
 export function coded(error) {
@@ -29,6 +30,22 @@ export function writeFailure(socket, error) {
         return premature();
     }
     return coded(error);
+}
+
+const completion = Symbol("completion");
+
+export function trackCompletion(stream, outgoing = false, abort = null) {
+    const result = finished(stream, outgoing ? { cleanup: true, readable: false } : { cleanup: true });
+    stream[completion] = result.then(
+        () => null,
+        error => abort && stream.aborted ? abort() : coded(error)
+    );
+}
+
+export async function waitCompletion(stream, outgoing = false) {
+    if (!stream[completion]) trackCompletion(stream, outgoing);
+    const failure = await stream[completion];
+    if (failure) throw failure;
 }
 
 const registrations = Symbol("registrations");

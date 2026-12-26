@@ -1,5 +1,4 @@
-import { finished } from "stream/promises";
-import { coded, premature, writeFailure } from "../events/transport.mjs";
+import { coded, premature, waitCompletion, writeFailure } from "../events/transport.mjs";
 import { abortError } from "./base-native.mjs";
 
 function send(stream, data, end) {
@@ -36,12 +35,5 @@ export function sendBytes(stream, data, end) { return send(stream, data, end); }
 export function sendText(stream, data, end) { return send(stream, data, end); }
 export function endOutgoing(stream) { return send(stream, undefined, true); }
 
-export async function finishedOutgoing(stream) {
-    try { await finished(stream, { cleanup: true, readable: false }); }
-    catch (error) { throw coded(error); }
-}
-
-export async function finishedMessage(stream) {
-    try { await finished(stream, { cleanup: true }); }
-    catch (error) { throw coded(error); }
-}
+export function finishedOutgoing(stream) { return waitCompletion(stream, true); }
+export function finishedMessage(stream) { return waitCompletion(stream); }

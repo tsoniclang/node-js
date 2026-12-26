@@ -164,6 +164,8 @@
 
 ## node:http2
 
+On JavaScript, Node can report the same completion for a half-close and a fully closed HTTP/2 stream. Programs cannot distinguish them with `finished()`.
+
     export class Settings { constructor(); headerTableSize: uint32 | null; enablePush: boolean | null; maxConcurrentStreams: uint32 | null; initialWindowSize: uint32 | null; maxFrameSize: uint32 | null; maxHeaderListSize: uint32 | null }
     export class ServerOptions { constructor(); settings: Settings | null; peerMaxConcurrentStreams: uint32 | null }
     export class SecureServerOptions { constructor(key: owned<string>, cert: owned<string>); key: string; cert: string; ca: string | null; passphrase: string | null; minVersion: string | null; maxVersion: string | null; alpnProtocols: string[] | null; sniCallback: ((servername: string) => SecureContext | null) | null; settings: Settings | null; peerMaxConcurrentStreams: uint32 | null }

@@ -1,6 +1,19 @@
-import { connect, createServer, ServerOptions, ConnectOptions } from "node:tls";
+import { connect, createServer, Server, ServerOptions, ConnectOptions } from "node:tls";
 import { stdout } from "node:process";
 import { readFileSync } from "node:fs";
+
+function renew(server: Server, key: string, cert: string): void {
+    let keys = server.getTicketKeys();
+    keys[0] = keys[0] === 0 ? uint8(1) : uint8(0);
+    let replacement = new ServerOptions(key, cert);
+    replacement.ticketKeys = [...keys];
+    server.setSecureContext(replacement);
+    const installed = server.getTicketKeys();
+    if (installed.count !== keys.count) throw new Error("replacement size");
+    for (let index: uint32 = 0; index < keys.count; index += 1) {
+        if (keys[index] !== installed[index]) throw new Error("replacement keys");
+    }
+}
 
 export async function main(): Task<void> {
     const cert = readFileSync("loopback.crt", "utf8");
@@ -28,8 +41,7 @@ export async function main(): Task<void> {
     const attempt = connect(wrong);
     try { await move(attempt); throw new Error("malformed context"); }
     catch (error) { if (!error.message.startsWith("ERR_OSSL_PEM_NO_START_LINE:")) throw move(error); }
-    const replacement = new ServerOptions(key, cert);
-    server.setSecureContext(replacement);
+    renew(server, key, cert);
     const addr = await server.listen(0, "127.0.0.1");
     let options = new ConnectOptions("127.0.0.1", addr.port);
     options.servername = "localhost";

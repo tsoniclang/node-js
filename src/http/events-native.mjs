@@ -1,5 +1,5 @@
-import { subscribeFailure } from "../events/transport.mjs";
-import { coded, headersToArrays, subscribe } from "./base-native.mjs";
+import { subscribeFailure, trackCompletion } from "../events/transport.mjs";
+import { abortError, coded, headersToArrays, subscribe } from "./base-native.mjs";
 
 export function onRequest(server, sink) {
     return subscribe(server, "request", sink);
@@ -74,6 +74,7 @@ export function onResponseClose(response, sink) {
 }
 
 export function onRequestResponse(request, sink) {
+    trackCompletion(request, true, abortError);
     return subscribe(request, "response", sink);
 }
 

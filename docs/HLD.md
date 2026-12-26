@@ -54,6 +54,19 @@ requirements. A target can omit an operation only as specified by F5.
 | Input and output | [readline, readline/promises](io/readline.md), [timers, timers/promises](io/timers.md), [tty](io/tty.md), [zlib](io/zlib.md) |
 | Network | [net](net/net.md), [tls](net/tls.md), [http](net/http.md), [https](net/https.md), [http2](net/http2.md), [dns, dns/promises](net/dns.md), [dgram](net/dgram.md) |
 
+### Network completion and replacement contexts
+
+`src/events/transport.mjs` starts observing completion when a native
+socket or HTTP message is wrapped. It retains the result for every
+`finished()` caller, including one arriving after an error or premature
+close. A reconnect starts a separate observation. The shared
+`net/connection-errors` and `http/failure` clients check late waiters.
+
+On TLS and HTTPS servers, replacing a secure context validates any
+supplied ticket keys and installs them with `setTicketKeysNode` only
+after context replacement succeeds. The shared `tls/verification` and
+`https/configured` clients check the replacement bytes.
+
 ## Excluded Node modules
 
 These decisions apply to the portable library on every target. A missing implementation of a covered operation remains work for that target.

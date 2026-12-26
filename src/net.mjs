@@ -1,9 +1,9 @@
-import { subscribeFailure } from "./events/transport.mjs";
+import { subscribeFailure, trackCompletion } from "./events/transport.mjs";
 export { observeSource as observeSocket } from "./events/transport.mjs";
 export { observeSource as observeServer } from "./events/transport.mjs";
 import { finishOnce, coded, premature, writeFailure, subscribe } from "./events/transport.mjs";
 import { createServer as nodeCreateServer, connect as nodeConnect } from "net";
-import { finished as nodeFinished } from "stream/promises";
+export { waitCompletion as finishedSocket } from "./events/transport.mjs";
 
 export function createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay) {
     const options = {};
@@ -50,6 +50,7 @@ export function connectPathNode(path) {
 export function connectSocketNode(socket, fields) {
     try {
         socket.connect(connectOptions(fields));
+        trackCompletion(socket);
     } catch (error) {
         throw coded(error);
     }
@@ -57,6 +58,7 @@ export function connectSocketNode(socket, fields) {
 
 export function connectSocketPathNode(socket, path) {
     socket.connect({ path });
+    trackCompletion(socket);
 }
 
 export function waitConnect(socket) {
@@ -176,7 +178,10 @@ export function socketIsDestroyed(socket) { return socket.destroyed === true; }
 export function socketBytesRead(socket) { return socket.bytesRead; }
 export function socketBytesWritten(socket) { return socket.bytesWritten; }
 
-export function socketStream(socket) { return socket; }
+export function socketStream(socket) {
+    trackCompletion(socket);
+    return socket;
+}
 
 function writeChunk(socket, chunk) {
     return new Promise((resolve, reject) => {
@@ -256,10 +261,6 @@ export function endSocket(socket) {
         socket.on("close", onClose);
         if (!socket.writableEnded) socket.end();
     });
-}
-
-export function finishedSocket(socket) {
-    return nodeFinished(socket, { cleanup: true }).then(() => undefined, (error) => Promise.reject(coded(error)));
 }
 
 export function onConnection(server, sink) {

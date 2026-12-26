@@ -1,8 +1,16 @@
 import { createServer, get, request, RequestOptions, IncomingMessage, ServerResponse } from "node:http";
 import { stdout } from "node:process";
 
+async function failed(task: owned<Task<void>>, prefix: string): Task<void> {
+    try { await move(task); throw new Error("unexpected completion"); }
+    catch (error) { if (!error.message.startsWith(prefix)) throw move(error); }
+}
+
 async function closeResponse(input: owned<IncomingMessage>, output: owned<ServerResponse>): Task<void> {
     output.close();
+    // The second waiter is installed after the first has observed close.
+    await failed(output.finished(), "ERR_STREAM_PREMATURE_CLOSE:");
+    await failed(output.finished(), "ERR_STREAM_PREMATURE_CLOSE:");
     const late = output.write("late");
     try { await move(late); }
     catch (error) {
@@ -31,6 +39,7 @@ export async function main(): Task<void> {
         if (error.message !== "ECONNRESET: The request was aborted") throw move(error);
         stdout().write("aborted\n");
     }
+    await failed(client.finished(), "ECONNRESET:");
     client.close();
     const late = client.write("late");
     try { await move(late); }
@@ -50,6 +59,7 @@ export async function main(): Task<void> {
     try { await refused.response(); } catch (error) {
         if (observed.value.load()) stdout().write("refused\n");
     }
+    await failed(refused.finished(), "ECONNREFUSED:");
     const received = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
     const flag = copy(received);
     const ignored = refused.onResponse(move(async (input: owned<IncomingMessage>): Task<void> => {

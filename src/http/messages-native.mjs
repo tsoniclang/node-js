@@ -1,3 +1,4 @@
+import { trackCompletion } from "../events/transport.mjs";
 import {
     METHODS as NodeMETHODS,
     STATUS_CODES as NodeSTATUS_CODES,
@@ -193,6 +194,7 @@ export function guardServer(server) {
 }
 
 export function guardResponse(response) {
+    trackCompletion(response, true);
     response.on("error", () => {});
 }
 

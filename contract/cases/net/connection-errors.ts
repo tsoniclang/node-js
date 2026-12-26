@@ -14,8 +14,8 @@ async function check(task: owned<Task<Socket>>, code: string): Task<void> {
     }
 }
 
-async function reconnect(task: owned<Task<void>>, code: string): Task<void> {
-    try { await move(task); throw new Error("reconnected"); }
+async function fails(task: owned<Task<void>>, code: string): Task<void> {
+    try { await move(task); throw new Error("expected socket failure"); }
     catch (error) { if (!error.message.startsWith(code)) throw move(error); }
 }
 
@@ -41,19 +41,21 @@ export async function main(): Task<void> {
     await check(connect(location.port, "127.0.0.1"), "ECONNREFUSED:");
     await check(connectPath("./absent.sock"), "ENOENT:");
     const first = once(events.value, "closed");
-    await reconnect(client.connect(options), "ECONNREFUSED:");
+    await fails(client.connect(options), "ECONNREFUSED:");
     await move(first);
+    await fails(client.finished(), "ECONNREFUSED:");
     const second = once(events.value, "closed");
-    await reconnect(client.connect(location.port, "127.0.0.1"), "ECONNREFUSED:");
+    await fails(client.connect(location.port, "127.0.0.1"), "ECONNREFUSED:");
     await move(second);
     const last = once(events.value, "closed");
-    await reconnect(client.connectPath("./absent.sock"), "ENOENT:");
+    await fails(client.connectPath("./absent.sock"), "ENOENT:");
     await move(last);
+    await fails(client.finished(), "ENOENT:");
     if (!client.isDestroyed()) throw new Error("failed socket still active");
     client.resetAndDestroy();
     options.localAddress = "bad";
     await check(connect(options), "ERR_INVALID_IP_ADDRESS:");
-    await reconnect(client.connect(options), "ERR_INVALID_IP_ADDRESS:");
+    await fails(client.connect(options), "ERR_INVALID_IP_ADDRESS:");
     options.localAddress = null;
     options.autoSelectFamilyAttemptTimeout = 0;
     await check(connect(options), "ERR_OUT_OF_RANGE:");

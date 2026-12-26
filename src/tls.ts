@@ -150,6 +150,7 @@ export class Server {
             minVersion: options.minVersion,
             maxVersion: options.maxVersion
         }, options.pfx);
+        if (options.ticketKeys !== null) setTicketKeysNode(native, options.ticketKeys);
     }
 
     setTicketKeys(keys: Slice<uint8>): void {

@@ -76,6 +76,7 @@ async function halfClose(port: uint32): Task<void> {
     check(tail === null, "end of input");
     await closer.finished();
     check(!await move(done), "socket close");
+    await closer.finished();
     subscription.close();
     closer.close();
 }

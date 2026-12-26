@@ -178,7 +178,8 @@ export class Server {
     setSecureContext(options: ServerOptions): void {
         validateHttpsServerOptions(options);
         if (options.ticketKeys !== null) validateTicketKeys(options.ticketKeys);
-        setSecureContextNode(this.handle.native(), {
+        const native = this.handle.native();
+        setSecureContextNode(native, {
             key: options.key,
             cert: options.cert,
             ca: options.ca,
@@ -190,6 +191,7 @@ export class Server {
             minVersion: options.minVersion,
             maxVersion: options.maxVersion
         }, options.pfx);
+        if (options.ticketKeys !== null) setTicketKeysNode(native, options.ticketKeys);
     }
 
     setTicketKeys(keys: Slice<uint8>): void {
