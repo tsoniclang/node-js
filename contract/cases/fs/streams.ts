@@ -1,3 +1,4 @@
+import { execFile, execFileSync } from "node:child_process";
 import { GlobOptions, globSync, utimesSync, createReadStream, createWriteStream, StreamOptions, WriteStreamOptions, writeFileSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { text } from "node:stream/consumers";
@@ -61,6 +62,38 @@ async function encodingsAndDefaults(): Task<void> {
     if (readFileSync("fresh.txt", "utf8") !== "created") throw new Error("default file");
 }
 
+async function pipeRanges(): Task<void> {
+    const made = execFileSync("/usr/bin/mkfifo", ["range", "position", "sink"]);
+    if ((made.exitCode ?? -1) !== 0) throw new Error("mkfifo failed");
+
+    let range = new StreamOptions();
+    range.end = 0;
+    const input = execFile("/bin/sh", ["-c", "printf xyz >range"]);
+    const first = await text(createReadStream("range", range));
+    const sent = await move(input);
+    if (first !== "x" || (sent.exitCode ?? -1) !== 0) throw new Error("inclusive pipe end");
+
+    let start = new StreamOptions();
+    start.start = 0;
+    const writer = execFile("/bin/sh", ["-c", ": >position"]);
+    const source = createReadStream("position", start);
+    try { await source.read(); throw new Error("accepted positioned pipe read"); }
+    catch (error) { if (!error.message.startsWith("ESPIPE:")) throw move(error); }
+    finally { source.close(); }
+    const opened = await move(writer);
+    if ((opened.exitCode ?? -1) !== 0) throw new Error("position writer");
+
+    let output = new WriteStreamOptions();
+    output.start = 0;
+    const reader = execFile("/bin/sh", ["-c", "cat <sink"]);
+    const sink = createWriteStream("sink", output);
+    try { await sink.write("xyz"); throw new Error("accepted positioned pipe write"); }
+    catch (error) { if (!error.message.startsWith("ESPIPE:")) throw move(error); }
+    finally { sink.close(); }
+    const received = await move(reader);
+    if ((received.exitCode ?? -1) !== 0 || !received.stdout.isEmpty) throw new Error("pipe received bytes");
+}
+
 export async function main(): Task<void> {
     await encodingsAndDefaults();
     let input = new StreamOptions();
@@ -116,5 +149,6 @@ export async function main(): Task<void> {
         if (!error.message.startsWith("ENOENT")) throw move(error);
     }
     await openFailure();
+    await pipeRanges();
     stdout().write("stream ranges\n");
 }
