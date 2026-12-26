@@ -257,10 +257,16 @@ uses one completion path for write and end. Observe errors, close and the
 Node callback until the first result, then remove listeners. A Node
 callback precedes successful close. A close event that arrives with an
 operation still pending therefore means premature close. A late
-callback cannot change that result. A wrapper releases its error listener
-on close and destroys a stream only when it owns it. The native stream
-checks exercise an errored stream, paused reads, unconsumed bytes,
-late callbacks, normal finish and premature close.
+callback cannot change that result. For an owned stream, close destroys
+the stream. The error listener lives with that stream. Closing a
+borrowed wrapper removes its listener unless the stream has already
+recorded a failure. The write callback can report failure before Node
+emits its error event. Closing the wrapper synchronously after catching
+that failure must not leave a queued error unhandled. There need not be
+a close event. The native stream checks exercise a failed write followed
+by immediate close under both ownership modes with `emitClose: false`,
+an errored stream, paused reads, unconsumed bytes, late callbacks,
+normal finish and premature close.
 
 ## Cases
 
