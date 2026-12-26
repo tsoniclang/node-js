@@ -144,7 +144,7 @@ src/zlib/native.rules.json
 - `inflateSync` with `info: true`, `params` for Brotli, `finishFlush`/`flush` float values beyond documented int32: these change the result shape or use platform constant objects; `info` returns `{ buffer, engine }` where `engine` is a platform handle and is omitted.
 - Callback forms `gzip(data, callback)`, `gunzip(data, callback)` and event-style zlib streams: replaced by `Task<uint8[]>` and the shared `Transform` wrapper; callback overloads would duplicate ownership and error delivery.
 - `ZlibBase`, `Gzip`, `Gunzip`, `Deflate`, `Inflate`, `BrotliCompress` subclass types and `zlib.createZstd*` options from newer Node not in `@types/node` 25.9.1: no platform classes in the form; zstd is included only through `ZstdOptions`/functions present in the installed declarations.
-- `maxOutputLength` above `int64` range and sizes above 9007199254740991 bytes: fail with `ERR_OUT_OF_RANGE` before conversion.
+- The shared options take a nonnegative int64 output bound. Node applies its own buffer limit after conversion at the JavaScript boundary. Mojo also checks that a complete result will fit in a list.
 
 The installed clients in `contract/cases/zlib/` are `codecs.ts`,
 `dictionary.ts`, `modes.ts`, `chunk-size.ts`, `pipeline.ts`, `parameters.ts` and `tasks.ts`. Exercise synchronous and task gzip

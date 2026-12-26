@@ -67,7 +67,8 @@ A question stays pending until an answer, an error or explicit close.
 
 The private editor in src/readline/platform.mjs accepts bytes or text
 and returns completed lines and rendered text from the host interface.
-The constructor borrows one record of editor settings.
+The editor factory takes one record of settings. Its JavaScript constructor
+borrows the record for the call.
 It retains no program source, sink or task. Tsonic owns the read task,
 output queue and the registered listeners through node:events. The generator
 and the callback and task wrappers share one implementation. Explicit close stops the reader without ending a shared stream.
@@ -130,6 +131,7 @@ the first answer. The iterator stays active for the next line.
 - `contract/cases/readline/output-failure.out`, `contract/cases/readline/output-failure.ts`
 - `contract/cases/readline/cancel.out`, `contract/cases/readline/cancel.ts`
 - `contract/cases/readline/close.out`, `contract/cases/readline/close.ts`
+- `contract/cases/readline/history.out`, `contract/cases/readline/history.ts`
 - `contract/cases/readline/inputerror.out`, `contract/cases/readline/inputerror.ts`
 - `contract/cases/readline/lines.out`, `contract/cases/readline/lines.ts`
 - `contract/cases/readline/options.out`, `contract/cases/readline/options.ts`
@@ -137,6 +139,7 @@ the first answer. The iterator stays active for the next line.
 - `contract/cases/readline/question.out`, `contract/cases/readline/question.ts`
 - `contract/cases/readline/restart.out`, `contract/cases/readline/restart.ts`
 - `contract/cases/readline/shutdown.out`, `contract/cases/readline/shutdown.ts`
+- `contract/cases/readline/split.out`, `contract/cases/readline/split.ts`
 - `contract/cases/readline/terminal.out`, `contract/cases/readline/terminal.ts`
 - `src/readline.ts`
 - `src/readline/core.ts`

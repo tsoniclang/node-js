@@ -171,8 +171,9 @@ diffieHellman operation on compatible key objects supplies key agreement.
 Use the one-shot provider sign and verify operations with a nullable
 algorithm for keys that specify their own algorithm. A signature mismatch
 returns false. Invalid input and incompatible keys produce the host error.
-Validate lengths before allocation. JavaScript limits on random and
-derived byte counts are checked by `test/platform/numbers.ts`. A synchronous input is never retained.
+Use the host length checks for random and derived bytes. Preserve the
+Node error code in the native adapter. Test these limits in
+`test/platform/numbers.ts`. A synchronous input is never retained.
 Async inputs are owned through completion. A native callback failure
 rejects its Promise. Closing the waiter never reuses the input storage.
 
