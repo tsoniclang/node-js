@@ -273,8 +273,10 @@ following checks.
 - Write text and bytes to the standard outputs, read input to EOF and
   check errors after closing. Closing each wrapper leaves the process
   descriptor available. Exercise terminal dimensions, resize unsubscribe,
-  raw mode and non-terminal errors. Record a skip when a pseudo-terminal
-  is unavailable.
+  raw mode and non-terminal errors. On Linux run the installed status
+  client in a pseudo-terminal, set the input raw and exit with status
+  zero. Compare every saved terminal flag with the state after exit.
+  Also check nested exit from an exit listener.
 - Verify monotonic time, memory and resource usage, available and
   constrained memory, CPU snapshots and differences, thread CPU time
   and user and group lookup failures.
