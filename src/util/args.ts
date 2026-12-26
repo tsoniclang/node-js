@@ -58,6 +58,36 @@ export class ParseArgsResult {
 }
 
 export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): ParseArgsResult {
+    const byShort = shortNames(config);
+    const allowPositionals = config.allowPositionals ?? !(config.strict ?? true);
+    let values = new Map<string, string[]>();
+    let positionals: string[] = [];
+    let optionsEnded = false;
+    let i: uint32 = 0;
+    while (i < args.count) {
+        const arg = args[i];
+        if (optionsEnded || arg === "-" || !arg.startsWith("-")) {
+            addPositional(positionals, arg, allowPositionals);
+            i += 1;
+        } else if (arg === "--") {
+            optionsEnded = true;
+            i += 1;
+        } else if (arg.startsWith("--")) {
+            i = longOption(config, args, i, values);
+        } else {
+            i = shortOptions(config, args, i, byShort, values);
+        }
+    }
+    for (const entry of config.options) {
+        const fallback = entry.value.default;
+        if (fallback !== null && !values.has(entry.key)) {
+            recordValue(values, entry.key, fallback, false);
+        }
+    }
+    return new ParseArgsResult(move(values), move(positionals));
+}
+
+function shortNames(config: ParseArgsOptionsConfig): Map<string, string> {
     let byShort = new Map<string, string>();
     for (const entry of config.options) {
         const option = entry.value;
@@ -74,132 +104,76 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
             if (!byShort.has(short)) byShort.set(short, name);
         }
     }
+    return move(byShort);
+}
 
+function longOption(
+    config: ParseArgsOptionsConfig,
+    args: Slice<string>,
+    index: uint32,
+    values: mut<Map<string, string[]>>
+): uint32 {
     const strict = config.strict ?? true;
-    const allowPositionals = config.allowPositionals ?? !strict;
-    let values = new Map<string, string[]>();
-    let positionals: string[] = [];
-    let optionsEnded = false;
-    let i: uint32 = 0;
-    while (i < args.count) {
-        const arg = args[i];
-        if (optionsEnded) {
-            addPositional(positionals, arg, allowPositionals);
-            i += 1;
-            continue;
+    const arg = args[index];
+    const start = nextPosition(arg, nextPosition(arg, arg.start));
+    const equal = arg.find("=", start);
+    const name = arg.slice(start, equal ?? arg.end);
+    const option = config.options.get(name);
+    if (option === null && strict) {
+        throw new Error("ERR_PARSE_ARGS_UNKNOWN_OPTION: Unknown option '--" + name + "'");
+    }
+    const multiple = option === null ? false : (option.multiple ?? false);
+    const needsValue = option !== null && option.type === "string";
+    if (equal !== null) {
+        if (!needsValue && strict) {
+            throw new Error("ERR_PARSE_ARGS_INVALID_OPTION_VALUE: Option '--" + name + "' does not take an argument");
         }
-        if (arg === "--") {
-            optionsEnded = true;
-            i += 1;
-            continue;
-        }
-        if (arg === "-" || !arg.startsWith("-")) {
-            addPositional(positionals, arg, allowPositionals);
-            i += 1;
-            continue;
-        }
-        if (arg.startsWith("--")) {
-            const firstDash = nextPosition(arg, arg.start);
-            const nameStart = nextPosition(arg, firstDash);
-            const equals = arg.find("=", nameStart);
-            let name: string;
-            let hasInline = false;
-            let inlineValue = "";
-            if (equals !== null) {
-                const valueStart = nextPosition(arg, equals);
-                name = arg.slice(nameStart, equals);
-                hasInline = true;
-                inlineValue = arg.slice(valueStart, arg.end);
-            } else {
-                name = arg.slice(nameStart, arg.end);
-            }
-            if (!config.options.has(name)) {
-                if (strict) {
-                    throw new Error("ERR_PARSE_ARGS_UNKNOWN_OPTION: Unknown option '--" + name + "'");
-                }
-                if (hasInline) {
-                    recordValue(values, name, inlineValue, false);
-                } else {
-                    recordValue(values, name, "true", false);
-                }
-                i += 1;
-                continue;
-            }
+        const value = arg.slice(nextPosition(arg, equal), arg.end);
+        recordValue(values, name, value, multiple);
+    } else if (needsValue) {
+        recordValue(values, name, followingValue(args, index, strict, "--" + name), multiple);
+        if (index + 1 < args.count) return index + 2;
+    } else {
+        recordValue(values, name, "true", multiple);
+    }
+    return index + 1;
+}
+
+function shortOptions(
+    config: ParseArgsOptionsConfig,
+    args: Slice<string>,
+    index: uint32,
+    byShort: Map<string, string>,
+    values: mut<Map<string, string[]>>
+): uint32 {
+    const strict = config.strict ?? true;
+    const arg = args[index];
+    let pos = nextPosition(arg, arg.start);
+    while (true) {
+        const after = pos.next();
+        if (after === null) break;
+        const ch = arg.slice(pos, after);
+        const name = byShort.get(ch);
+        if (name === null) {
+            if (strict) throw new Error("ERR_PARSE_ARGS_UNKNOWN_OPTION: Unknown option '-" + ch + "'");
+            recordValue(values, ch, "true", false);
+        } else {
             const option = config.options[name];
             const multiple = option.multiple ?? false;
-            if (option.type === "boolean") {
-                if (hasInline) {
-                    if (strict) {
-                        throw new Error("ERR_PARSE_ARGS_INVALID_OPTION_VALUE: Option '--" + name + "' does not take an argument");
-                    }
-                    recordValue(values, name, inlineValue, multiple);
-                } else {
-                    recordValue(values, name, "true", multiple);
-                }
-                i += 1;
-                continue;
-            }
-            let value: string;
-            if (hasInline) {
-                value = inlineValue;
-            } else {
-                value = followingValue(args, i, strict, "--" + name);
-                if (i + 1 < args.count) i += 1;
-            }
-            recordValue(values, name, value, multiple);
-            i += 1;
-            continue;
-        }
-
-        let pos = nextPosition(arg, arg.start);
-        while (true) {
-            const after = pos.next();
-            if (after === null) {
-                break;
-            }
-            const ch = arg.slice(pos, after);
-            const shortName = byShort.get(ch);
-            if (shortName === null) {
-                if (strict) {
-                    throw new Error("ERR_PARSE_ARGS_UNKNOWN_OPTION: Unknown option '-" + ch + "'");
-                }
-                recordValue(values, ch, "true", false);
-                pos = move(after);
-                continue;
-            }
-            const option = config.options[shortName];
-            const multiple = option.multiple ?? false;
             if (option.type === "string") {
-                let value: string;
                 if (after < arg.end) {
-                    value = arg.slice(after, arg.end);
+                    recordValue(values, name, arg.slice(after, arg.end), multiple);
                 } else {
-                    value = followingValue(args, i, strict, "-" + ch);
-                    if (i + 1 < args.count) i += 1;
+                    recordValue(values, name, followingValue(args, index, strict, "-" + ch), multiple);
+                    if (index + 1 < args.count) return index + 2;
                 }
-                recordValue(values, shortName, value, multiple);
                 break;
-            } else {
-                recordValue(values, shortName, "true", multiple);
-                pos = move(after);
             }
+            recordValue(values, name, "true", multiple);
         }
-        i += 1;
+        pos = move(after);
     }
-
-    for (const entry of config.options) {
-        const name = entry.key;
-        if (!values.has(name)) {
-            const option = entry.value;
-            const fallback = option.default;
-            if (fallback !== null) {
-                let items: string[] = [];
-                items.add(fallback);
-                values.set(name, move(items));
-            }
-        }
-    }
-    return new ParseArgsResult(move(values), move(positionals));
+    return index + 1;
 }
 
 function followingValue(args: Slice<string>, index: uint32, strict: boolean, flag: string): string {
@@ -220,7 +194,6 @@ function addPositional(positionals: mut<string[]>, arg: string, allowPositionals
     }
     positionals.add(arg);
 }
-
 
 function nextPosition(text: string, at: Position): Position {
     return at.next() ?? text.end;

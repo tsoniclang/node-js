@@ -8,21 +8,13 @@ export async function main(): Task<void> {
     const aErr = new PassThrough();
     const aOutWriter = new Writable(copy(aOut));
     const aErrWriter = new Writable(copy(aErr));
-    let aOptions = new ConsoleOptions();
-    aOptions.stdout = copy(aOutWriter);
-    aOptions.stderr = copy(aErrWriter);
-    aOptions.colorMode = "never";
-    const first = new Console(aOptions);
+    const first = redirected(aOutWriter, aErrWriter);
 
     const bOut = new PassThrough();
     const bErr = new PassThrough();
     const bOutWriter = new Writable(copy(bOut));
     const bErrWriter = new Writable(copy(bErr));
-    let bOptions = new ConsoleOptions();
-    bOptions.stdout = copy(bOutWriter);
-    bOptions.stderr = copy(bErrWriter);
-    bOptions.colorMode = "never";
-    const second = new Console(bOptions);
+    const second = redirected(bOutWriter, bErrWriter);
 
     await first.log("a0");
     await first.group("g %s", "one");
@@ -63,6 +55,18 @@ export async function main(): Task<void> {
     bOut.close();
     bErr.close();
 
+    checkOutput(aText, bText, aErrText, bErrText);
+}
+
+function redirected(out: Writable, err: Writable): Console {
+    let options = new ConsoleOptions();
+    options.stdout = copy(out);
+    options.stderr = copy(err);
+    options.colorMode = "never";
+    return new Console(options);
+}
+
+function checkOutput(aText: string, bText: string, aErrText: string, bErrText: string): void {
     const expectedA = "a0\ng one\n  a1\n  a2\na3\nhits: 1\nhits: 2\nhits: 1\nmissing: 1\n";
     const expectedB = "b0\nh\n  b1\n  b2\nb3\nhits: 1\nhits: 2\n";
     if (aText !== expectedA) throw new Error("unexpected first console output");

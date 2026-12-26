@@ -48,6 +48,10 @@ export function main(): void {
     if (separated !== "[ 1_000, 2_000.5 ]") throw new Error("numericSeparator");
     stdout().write(separated + "\n");
 
+    checkLayout(bytes);
+}
+
+function checkLayout(bytes: Slice<uint8>): void {
     let colorOptions = new FormatOptions();
     colorOptions.colors = true;
     const colored = inspect("hi", colorOptions);

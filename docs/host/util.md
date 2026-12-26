@@ -140,6 +140,7 @@ with aliases, incomplete placeholders and strict prefix byte comparisons.
 - `contract/cases/util/args.out`, `contract/cases/util/args.ts`
 - `contract/cases/util/defaults.out`, `contract/cases/util/defaults.ts`
 - `contract/cases/util/labels.out`, `contract/cases/util/labels.ts`
+- `contract/cases/util/legacy.out`, `contract/cases/util/legacy.ts`
 - `contract/cases/util/env.out`, `contract/cases/util/env.ts`
 - `contract/cases/util/format.out`, `contract/cases/util/format.ts`
 - `contract/cases/util/inspect.out`, `contract/cases/util/inspect.ts`
