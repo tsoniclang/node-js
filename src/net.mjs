@@ -14,7 +14,8 @@ export function createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepA
     return nodeCreateServer(options);
 }
 
-function connectOptions(host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout) {
+function connectOptions(fields) {
+    const { host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout } = fields;
     const options = { host: host, port: port };
     if (localAddress !== null) {
         options.localAddress = localAddress;
@@ -34,17 +35,9 @@ function connectOptions(host, port, localAddress, localPort, family, autoSelectF
     return options;
 }
 
-export function connectNode(host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout) {
+export function connectNode(fields) {
     try {
-        return nodeConnect(connectOptions(
-            host,
-            port,
-            localAddress,
-            localPort,
-            family,
-            autoSelectFamily,
-            autoSelectFamilyAttemptTimeout
-        ));
+        return nodeConnect(connectOptions(fields));
     } catch (error) {
         throw coded(error);
     }
@@ -54,17 +47,9 @@ export function connectPathNode(path) {
     return nodeConnect({ path });
 }
 
-export function connectSocketNode(socket, host, port, localAddress, localPort, family, autoSelectFamily, autoSelectFamilyAttemptTimeout) {
+export function connectSocketNode(socket, fields) {
     try {
-        socket.connect(connectOptions(
-            host,
-            port,
-            localAddress,
-            localPort,
-            family,
-            autoSelectFamily,
-            autoSelectFamilyAttemptTimeout
-        ));
+        socket.connect(connectOptions(fields));
     } catch (error) {
         throw coded(error);
     }

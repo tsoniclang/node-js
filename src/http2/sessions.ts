@@ -5,19 +5,17 @@ import { snapshotHeaders } from "./headers";
 import { ClientSessionRequestOptions, Settings, SettingsSnapshot, settingsOf } from "./options";
 import { ClientHttp2Stream } from "./streams";
 
+type RequestFlags = {
+    endStream: boolean | null,
+    exclusive: boolean | null,
+    waitForTrailers: boolean | null
+};
 declare function guardSession(session: SessionPlatform): void;
 declare function closeSession(session: SessionPlatform): Task<void>;
 declare function sendPing(session: SessionPlatform, payload: owned<uint8[] | null>): Task<void>;
 declare function localSettings(session: SessionPlatform): SettingsSnapshot;
 declare function remoteSettings(session: SessionPlatform): SettingsSnapshot;
-declare function requestStream(
-    session: SessionPlatform,
-    names: string[],
-    values: string[][],
-    endStream: boolean | null,
-    exclusive: boolean | null,
-    waitForTrailers: boolean | null
-): StreamPlatform;
+declare function requestStream(session: SessionPlatform, names: string[], values: string[][], fields: RequestFlags): StreamPlatform;
 declare function onSessionSettings(
     session: SessionPlatform,
     sink: owned<(settings: SettingsSnapshot) => void>
@@ -47,14 +45,11 @@ export class ClientHttp2Session {
 
     request(headers: Headers, options: ClientSessionRequestOptions): ClientHttp2Stream {
         const snapshot = snapshotHeaders(headers);
-        const native = requestStream(
-            this.handle,
-            snapshot.names,
-            snapshot.values,
-            options.endStream,
-            options.exclusive,
-            options.waitForTrailers
-        );
+        const native = requestStream(this.handle, snapshot.names, snapshot.values, {
+            endStream: options.endStream,
+            exclusive: options.exclusive,
+            waitForTrailers: options.waitForTrailers
+        });
         const stream = new ClientHttp2Stream(native);
         if (options.timeout !== null) {
             stream.setTimeout(options.timeout);

@@ -93,14 +93,7 @@ export declare function setUserId(kind: int32, isName: boolean, id: uint32, name
 export declare function getGroupIds(): float64[];
 export declare function setGroupIds(ids: uint32[]): void;
 export declare function setGroupNames(names: string[]): void;
-export declare function initGroups(
-    isUserName: boolean,
-    userName: string,
-    userId: uint32,
-    isGroupName: boolean,
-    groupName: string,
-    groupId: uint32
-): void;
+export declare function initGroups(user: string | uint32, group: string | uint32): void;
 
 export declare function colorDepth(error: boolean): uint32;
 export declare function hasColors(error: boolean, count: uint32 | null): boolean;

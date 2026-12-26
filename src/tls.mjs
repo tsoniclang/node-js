@@ -14,42 +14,24 @@ import { finishOnce, coded, premature, subscribe } from "./events/transport.mjs"
 
 import { withServerCallbacks, buildServerOptions, buildConnectOptions, buildContextOptions } from "./tls/context.mjs";
 
-export function createServerNode(
-    key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion,
-    ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, select, negotiate
-) {
+export function createServerNode(fields, select, negotiate) {
     return withServerCallbacks(select, negotiate, (sni, alpn) => {
-        const options = buildServerOptions(
-            key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion,
-            ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, sni, alpn
-        );
+        const options = buildServerOptions(fields, sni, alpn);
         return nodeCreateServer(options);
     });
 }
 
-export function connectNode(
-    host, port, servername, ca, cert, key, pfx, passphrase, ciphers, sigalgs,
-    ecdhCurve, secureProtocol, rejectUnauthorized, minVersion, maxVersion, alpnProtocols
-) {
+export function connectNode(fields, pfx, alpnProtocols) {
     try {
-        return nodeConnect(buildConnectOptions(
-            host, port, servername, ca, cert, key, pfx, passphrase, ciphers, sigalgs,
-            ecdhCurve, secureProtocol, rejectUnauthorized, minVersion, maxVersion, alpnProtocols
-        ));
+        return nodeConnect(buildConnectOptions(fields, pfx, alpnProtocols));
     } catch (error) {
         throw coded(error);
     }
 }
 
-export function createSecureContextNode(
-    key, cert, pfx, ca, passphrase, ciphers, sigalgs, ecdhCurve,
-    secureProtocol, minVersion, maxVersion
-) {
+export function createSecureContextNode(fields, pfx) {
     try {
-        return nodeCreateSecureContext(buildContextOptions(
-            key, cert, pfx, ca, passphrase, ciphers, sigalgs, ecdhCurve,
-            secureProtocol, minVersion, maxVersion
-        ));
+        return nodeCreateSecureContext(buildContextOptions(fields, pfx));
     } catch (error) {
         throw coded(error);
     }
@@ -84,15 +66,9 @@ export function waitSecureConnect(socket) {
     });
 }
 
-export function setSecureContextNode(
-    server, key, cert, pfx, ca, passphrase, ciphers, sigalgs, ecdhCurve,
-    secureProtocol, minVersion, maxVersion
-) {
+export function setSecureContextNode(server, fields, pfx) {
     try {
-        server.setSecureContext(buildContextOptions(
-            key, cert, pfx, ca, passphrase, ciphers, sigalgs, ecdhCurve,
-            secureProtocol, minVersion, maxVersion
-        ));
+        server.setSecureContext(buildContextOptions(fields, pfx));
     } catch (error) {
         throw coded(error);
     }
@@ -153,9 +129,8 @@ function parseSubject(text) {
     return { CN: text };
 }
 
-export function checkServerIdentityNative(
-    hostname, subject, issuer, subjectAltName, validFrom, validTo, fingerprint256
-) {
+export function checkServerIdentityNative(hostname, fields) {
+    const { subject, issuer, subjectAltName, validFrom, validTo, fingerprint256 } = fields;
     try {
         const cert = {
             subject: parseSubject(subject),

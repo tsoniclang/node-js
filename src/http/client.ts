@@ -322,7 +322,15 @@ function buildRequest(options: RequestOptions, forceGet: boolean): ClientRequest
     if (forceGet) method = "GET";
     let slot = new AgentSlot(globalAgentInstance());
     if (options.agent !== null) options.agent.select(slot);
-    const native = createRequestNative(options.hostname, options.port, options.protocol, options.path, method, move(names), move(values), options.timeout, options.setHost, slot.value);
+    const native = createRequestNative({
+        hostname: options.hostname,
+        port: options.port,
+        protocol: options.protocol,
+        path: options.path,
+        method: method,
+        timeout: options.timeout,
+        setHost: options.setHost
+    }, move(names), move(values), slot.value);
     return new ClientRequest(new ClientRequestHandle(native));
 }
 

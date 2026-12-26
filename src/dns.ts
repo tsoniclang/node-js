@@ -374,6 +374,41 @@ export function setServers(servers: string[]): void {
     setServersNative(servers);
 }
 
+function toAnyNaptrRecord(item: NodeAnyRecord): AnyNaptrRecord {
+    const fields = readAnyNaptrRecord(item);
+    return new AnyNaptrRecord(
+            fields.flags,
+            fields.service,
+            fields.regexp,
+            fields.replacement,
+            uint32(fields.order),
+            uint32(fields.preference)
+        );
+}
+
+function toAnySoaRecord(item: NodeAnyRecord): AnySoaRecord {
+    const fields = readAnySoaRecord(item);
+    return new AnySoaRecord(
+            fields.nsname,
+            fields.hostmaster,
+            uint32(fields.serial),
+            uint32(fields.refresh),
+            uint32(fields.retry),
+            uint32(fields.expire),
+            uint32(fields.minttl)
+        );
+}
+
+function toAnyTlsaRecord(item: NodeAnyRecord): AnyTlsaRecord {
+    const { certUsage, selector, match, data } = readAnyTlsaRecord(item);
+    return new AnyTlsaRecord(
+            uint32(certUsage),
+            uint32(selector),
+            uint32(match),
+            move(data)
+        );
+}
+
 function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
     let result: AnyRecord[] = [];
     for (const item of found) {
@@ -396,17 +431,7 @@ function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
             const fields = readAnyMxRecord(item);
             result.add(new AnyMxRecord(fields.exchange, int32(fields.priority)));
         } else if (kind === "NAPTR") {
-            const fields = readAnyNaptrRecord(item);
-            result.add(
-                new AnyNaptrRecord(
-                    fields.flags,
-                    fields.service,
-                    fields.regexp,
-                    fields.replacement,
-                    uint32(fields.order),
-                    uint32(fields.preference)
-                )
-            );
+            result.add(toAnyNaptrRecord(item));
         } else if (kind === "NS") {
             const fields = readAnyNsRecord(item);
             result.add(new AnyNsRecord(fields.value));
@@ -414,18 +439,7 @@ function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
             const fields = readAnyPtrRecord(item);
             result.add(new AnyPtrRecord(fields.value));
         } else if (kind === "SOA") {
-            const fields = readAnySoaRecord(item);
-            result.add(
-                new AnySoaRecord(
-                    fields.nsname,
-                    fields.hostmaster,
-                    uint32(fields.serial),
-                    uint32(fields.refresh),
-                    uint32(fields.retry),
-                    uint32(fields.expire),
-                    uint32(fields.minttl)
-                )
-            );
+            result.add(toAnySoaRecord(item));
         } else if (kind === "SRV") {
             const fields = readAnySrvRecord(item);
             result.add(
@@ -437,15 +451,7 @@ function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
                 )
             );
         } else if (kind === "TLSA") {
-            const { certUsage, selector, match, data } = readAnyTlsaRecord(item);
-            result.add(
-                new AnyTlsaRecord(
-                    uint32(certUsage),
-                    uint32(selector),
-                    uint32(match),
-                    move(data)
-                )
-            );
+            result.add(toAnyTlsaRecord(item));
         } else {
             const fields = readAnyTxtRecord(item);
             result.add(new AnyTxtRecord(fields.entries));

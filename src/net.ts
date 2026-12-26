@@ -22,12 +22,21 @@ export { AddressInfo, SocketAddress, ConnectOptions, ServerOptions } from "./net
 export { BlockList } from "./net/blocklist";
 export { isIP, isIPv4, isIPv6 } from "./net/ip";
 
+type ConnectFields = {
+    host: string,
+    port: uint32,
+    localAddress: string | null,
+    localPort: uint32 | null,
+    family: int32 | null,
+    autoSelectFamily: boolean | null,
+    autoSelectFamilyAttemptTimeout: uint32 | null
+};
 declare function observeSocket(source: NodeSocket, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 declare function observeServer(source: NodeServer, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 declare function createServerNode(allowHalfOpen: boolean | null, pauseOnConnect: boolean | null, keepAlive: boolean | null, keepAliveInitialDelay: uint32 | null): NodeServer;
-declare function connectNode(host: string, port: uint32, localAddress: string | null, localPort: uint32 | null, family: int32 | null, autoSelectFamily: boolean | null, autoSelectFamilyAttemptTimeout: uint32 | null): NodeSocket;
+declare function connectNode(fields: ConnectFields): NodeSocket;
 declare function connectPathNode(path: string): NodeSocket;
-declare function connectSocketNode(socket: NodeSocket, host: string, port: uint32, localAddress: string | null, localPort: uint32 | null, family: int32 | null, autoSelectFamily: boolean | null, autoSelectFamilyAttemptTimeout: uint32 | null): void;
+declare function connectSocketNode(socket: NodeSocket, fields: ConnectFields): void;
 declare function connectSocketPathNode(socket: NodeSocket, path: string): void;
 declare function waitConnect(socket: NodeSocket): Task<void>;
 declare function waitListening(server: NodeServer): Task<void>;
@@ -331,7 +340,15 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
     private async connectOptionsTask(options: ConnectOptions): Task<void> {
         validateConnect(options);
         const native = this.handle.native();
-        connectSocketNode(native, options.host, options.port, options.localAddress, options.localPort, options.family, options.autoSelectFamily, options.autoSelectFamilyAttemptTimeout);
+        connectSocketNode(native, {
+            host: options.host,
+            port: options.port,
+            localAddress: options.localAddress,
+            localPort: options.localPort,
+            family: options.family,
+            autoSelectFamily: options.autoSelectFamily,
+            autoSelectFamilyAttemptTimeout: options.autoSelectFamilyAttemptTimeout
+        });
         try {
             await waitConnect(native);
         } catch (error) {
@@ -343,7 +360,15 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
     private async connectHostTask(port: uint32, host: string): Task<void> {
         checkPort(port);
         const native = this.handle.native();
-        connectSocketNode(native, host, port, null, null, null, null, null);
+        connectSocketNode(native, {
+            host: host,
+            port: port,
+            localAddress: null,
+            localPort: null,
+            family: null,
+            autoSelectFamily: null,
+            autoSelectFamilyAttemptTimeout: null
+        });
         try {
             await waitConnect(native);
         } catch (error) {
@@ -464,15 +489,15 @@ function buildServer(options: ServerOptions): Server {
 
 async function connectOptionsTask(options: ConnectOptions): Task<Socket> {
     validateConnect(options);
-    const native = connectNode(
-        options.host,
-        options.port,
-        options.localAddress,
-        options.localPort,
-        options.family,
-        options.autoSelectFamily,
-        options.autoSelectFamilyAttemptTimeout
-    );
+    const native = connectNode({
+        host: options.host,
+        port: options.port,
+        localAddress: options.localAddress,
+        localPort: options.localPort,
+        family: options.family,
+        autoSelectFamily: options.autoSelectFamily,
+        autoSelectFamilyAttemptTimeout: options.autoSelectFamilyAttemptTimeout
+    });
     const socket = new Socket(new SocketHandle(native));
     try {
         await waitConnect(native);
@@ -485,7 +510,15 @@ async function connectOptionsTask(options: ConnectOptions): Task<Socket> {
 
 async function connectHostTask(port: uint32, host: string): Task<Socket> {
     checkPort(port);
-    const native = connectNode(host, port, null, null, null, null, null);
+    const native = connectNode({
+        host: host,
+        port: port,
+        localAddress: null,
+        localPort: null,
+        family: null,
+        autoSelectFamily: null,
+        autoSelectFamilyAttemptTimeout: null
+    });
     const socket = new Socket(new SocketHandle(native));
     try {
         await waitConnect(native);

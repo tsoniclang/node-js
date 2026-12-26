@@ -358,19 +358,19 @@ export function setgroups(groups: string[]): void {
 }
 
 export function initgroups(user: string, extraGroup: uint32): void {
-    initGroups(true, user, 0, false, "", extraGroup);
+    initGroups(user, extraGroup);
 }
 
 export function initgroups(user: string, extraGroup: string): void {
-    initGroups(true, user, 0, true, extraGroup, 0);
+    initGroups(user, extraGroup);
 }
 
 export function initgroups(user: uint32, extraGroup: uint32): void {
-    initGroups(false, "", user, false, "", extraGroup);
+    initGroups(user, extraGroup);
 }
 
 export function initgroups(user: uint32, extraGroup: string): void {
-    initGroups(false, "", user, true, extraGroup, 0);
+    initGroups(user, extraGroup);
 }
 
 export function kill(pid: int32, signal: string): boolean {

@@ -31,26 +31,17 @@ export function createServerNode(settings, peers) {
     return nodeCreateServer(configure({}, settings, peers));
 }
 
-export function createSecureServerNode(
-    key, cert, ca, passphrase, minVersion, maxVersion, alpnProtocols, sniResolver, settings, peers
-) {
+export function createSecureServerNode(fields, alpnProtocols, sniResolver, settings, peers) {
     return withServerCallbacks(sniResolver, null, sni => {
-        const options = buildServerOptions(
-            key, cert, null, ca, passphrase, null, null, minVersion, maxVersion,
-            null, null, null, null, null, alpnProtocols, sni, null
-        );
+        const options = buildServerOptions({ ...fields, alpnProtocols }, sni, null);
         return nodeCreateSecureServer(configure(options, settings, peers));
     });
 }
 
-export function connectNode(
-    authority, ca, cert, key, passphrase, rejectUnauthorized, servername,
-    minVersion, maxVersion, settings, peers
-) {
+export function connectNode(authority, fields, settings, peers) {
+    const { rejectUnauthorized, servername } = fields;
     try {
-        const options = buildContextOptions(
-            key, cert, null, ca, passphrase, null, null, null, null, minVersion, maxVersion
-        );
+        const options = buildContextOptions(fields, null);
         if (rejectUnauthorized !== null) options.rejectUnauthorized = rejectUnauthorized;
         if (servername !== null) options.servername = servername;
         return nodeConnect(authority, configure(options, settings, peers));

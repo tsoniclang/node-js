@@ -47,7 +47,8 @@ function settingsSnapshot(record) {
 export function localSettings(session) { return settingsSnapshot(session.localSettings); }
 export function remoteSettings(session) { return settingsSnapshot(session.remoteSettings); }
 
-export function requestStream(session, names, values, endStream, exclusive, waitForTrailers) {
+export function requestStream(session, names, values, fields) {
+    const { endStream, exclusive, waitForTrailers } = fields;
     try {
         const headers = headerObject(names, values);
         const options = {};

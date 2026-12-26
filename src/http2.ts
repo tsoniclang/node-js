@@ -36,25 +36,15 @@ export {
 export { ClientHttp2Session, ServerHttp2Session } from "./http2/sessions";
 export { ClientHttp2Stream, ServerHttp2Stream } from "./http2/streams";
 
-declare function observeServer(source: ServerPlatform, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
-declare function createServerNode(
-    settings: SettingsSnapshot | null,
-    peerMaxConcurrentStreams: uint32 | null
-): ServerPlatform;
-declare function createSecureServerNode(
+type ServerFields = {
     key: string,
     cert: string,
     ca: string | null,
     passphrase: string | null,
     minVersion: string | null,
-    maxVersion: string | null,
-    alpnProtocols: string[] | null,
-    sniResolver: owned<((servername: string) => SecureContext | null) | null>,
-    settings: SettingsSnapshot | null,
-    peerMaxConcurrentStreams: uint32 | null
-): ServerPlatform;
-declare function connectNode(
-    authority: string,
+    maxVersion: string | null
+};
+type ClientFields = {
     ca: string | null,
     cert: string | null,
     key: string | null,
@@ -62,7 +52,23 @@ declare function connectNode(
     rejectUnauthorized: boolean | null,
     servername: string | null,
     minVersion: string | null,
-    maxVersion: string | null,
+    maxVersion: string | null
+};
+declare function observeServer(source: ServerPlatform, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
+declare function createServerNode(
+    settings: SettingsSnapshot | null,
+    peerMaxConcurrentStreams: uint32 | null
+): ServerPlatform;
+declare function createSecureServerNode(
+    fields: ServerFields,
+    alpnProtocols: string[] | null,
+    sniResolver: owned<((servername: string) => SecureContext | null) | null>,
+    settings: SettingsSnapshot | null,
+    peerMaxConcurrentStreams: uint32 | null
+): ServerPlatform;
+declare function connectNode(
+    authority: string,
+    fields: ClientFields,
     settings: SettingsSnapshot | null,
     peerMaxConcurrentStreams: uint32 | null
 ): SessionPlatform;
@@ -345,36 +351,29 @@ function buildServer(options: ServerOptions): Server {
 function buildSecureServer(options: owned<SecureServerOptions>): SecureServer {
     validateSecureServerOptions(options);
     const select = replace(options.sniCallback, null);
-    const native = createSecureServerNode(
-        options.key,
-        options.cert,
-        options.ca,
-        options.passphrase,
-        options.minVersion,
-        options.maxVersion,
-        options.alpnProtocols,
-        move(select),
-        snapshot(options.settings),
-        options.peerMaxConcurrentStreams
-    );
+    const native = createSecureServerNode({
+        key: options.key,
+        cert: options.cert,
+        ca: options.ca,
+        passphrase: options.passphrase,
+        minVersion: options.minVersion,
+        maxVersion: options.maxVersion
+    }, options.alpnProtocols, move(select), snapshot(options.settings), options.peerMaxConcurrentStreams);
     return new SecureServer(new ServerHandle(native));
 }
 
 async function connectTask(authority: string, options: ClientSessionOptions): Task<ClientHttp2Session> {
     validateClientSessionOptions(options);
-    const native = connectNode(
-        authority,
-        options.ca,
-        options.cert,
-        options.key,
-        options.passphrase,
-        options.rejectUnauthorized,
-        options.servername,
-        options.minVersion,
-        options.maxVersion,
-        snapshot(options.settings),
-        options.peerMaxConcurrentStreams
-    );
+    const native = connectNode(authority, {
+        ca: options.ca,
+        cert: options.cert,
+        key: options.key,
+        passphrase: options.passphrase,
+        rejectUnauthorized: options.rejectUnauthorized,
+        servername: options.servername,
+        minVersion: options.minVersion,
+        maxVersion: options.maxVersion
+    }, snapshot(options.settings), options.peerMaxConcurrentStreams);
     let guard = new ConnectSessionGuard(native);
     try {
         await waitConnectSession(native);

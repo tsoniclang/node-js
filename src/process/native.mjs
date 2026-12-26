@@ -250,9 +250,7 @@ export function setGroupNames(names) {
     }
 }
 
-export function initGroups(isUserName, userName, userId, isGroupName, groupName, groupId) {
-    const user = isUserName ? userName : userId;
-    const group = isGroupName ? groupName : groupId;
+export function initGroups(user, group) {
     try {
         credentialOperation(process.initgroups, "initgroups").call(process, user, group);
     } catch (error) {

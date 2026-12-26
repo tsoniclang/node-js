@@ -1,8 +1,8 @@
 {
     "observeServer": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, { "keeps": true, "calls": ["later"], "accepts": "native" }] },
     "createServerNode": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
-    "createSecureServerNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {"escapes": "no"}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}, {}, {}]},
-    "connectNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]},
+    "createSecureServerNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}, {}, {}]},
+    "connectNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
     "waitConnectSession": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "listenServer": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
     "closeServer": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},

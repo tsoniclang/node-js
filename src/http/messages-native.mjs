@@ -26,18 +26,8 @@ export function createServerNative(keepAliveTimeout, headersTimeout, requestTime
     }
 }
 
-export function createRequestNative(
-    hostname,
-    port,
-    protocol,
-    path,
-    method,
-    headerNames,
-    headerValues,
-    timeout,
-    setHost,
-    agent
-) {
+export function createRequestNative(fields, headerNames, headerValues, agent) {
+    const { hostname, port, protocol, path, method, timeout, setHost } = fields;
     try {
         const options = { hostname: hostname, port: port };
         if (protocol !== null) {

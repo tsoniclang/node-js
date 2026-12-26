@@ -307,9 +307,7 @@ try {
             assert.deepEqual(errors, ["ECONNRESET: reset", "ECONNRESET: reset"]);
         }
     }
-    const options = buildServerOptions(
-        null, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, null, name => {
+    const options = buildServerOptions({}, name => {
             if (name === "invalid") throw failure;
             return null;
         }, name => {

@@ -75,6 +75,15 @@ export class ClientRequestHandle implements ImplicitlyCopyable {
     native(): NodeClientRequest { return this.request; }
 }
 
+type RequestFields = {
+    hostname: string,
+    port: uint32,
+    protocol: string | null,
+    path: string | null,
+    method: string | null,
+    timeout: uint32 | null,
+    setHost: boolean | null
+};
 export declare function observeRequest(source: NodeClientRequest, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 export declare function observeServer(source: NodeServer, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 export declare class NativeAgent implements ImplicitlyCopyable {
@@ -143,7 +152,12 @@ export declare function onResponseTimeout(response: NodeServerResponse, sink: ow
 export declare function onResponseError(response: NodeServerResponse, sink: owned<(error: Error) => void>): origins<() => void, sink>;
 export declare function onResponseClose(response: NodeServerResponse, sink: owned<() => void>): origins<() => void, sink>;
 
-export declare function createRequestNative(hostname: string, port: uint32, protocol: string | null, path: string | null, method: string | null, headerNames: string[], headerValues: string[][], timeout: uint32 | null, setHost: boolean | null, agent: NativeAgent): NodeClientRequest;
+export declare function createRequestNative(
+    fields: RequestFields,
+    headerNames: string[],
+    headerValues: string[][],
+    agent: NativeAgent
+): NodeClientRequest;
 export declare function requestUrlNative(url: string, method: string | null): NodeClientRequest;
 export declare function destroyRequest(request: NodeClientRequest): void;
 export declare function abortRequest(request: NodeClientRequest): void;

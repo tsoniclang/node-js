@@ -9,9 +9,9 @@
         "thread": "program",
         "requires": "nothing",
         "inputs": [
-            {}, {}, { "escapes": "no" }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { "escapes": "no" }, { "escapes": "no" },
-            { "keeps": true, "calls": ["later", "repeated"], "accepts": "native" },
-            { "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }
+            {"escapes": "no"},
+            {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"},
+            {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}
         ]
     },
     "connectNode": {
@@ -19,17 +19,17 @@
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
-        "inputs": [{}, {}, {}, {}, {}, {}, { "escapes": "no" }, {}, {}, {}, {}, {}, {}, {}, {}, { "escapes": "no" }]
+        "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}]
     },
     "createSecureContextNode": {
         "fails": true,
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
-        "inputs": [{}, {}, { "escapes": "no" }, {}, {}, {}, {}, {}, {}, {}, {}]
+        "inputs": [{}, {"escapes": "no"}]
     },
     "waitSecureConnect": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
-    "setSecureContextNode": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, { "escapes": "no" }, {}, {}, {}, {}, {}, {}, {}, {}] },
+    "setSecureContextNode": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {"escapes": "no"}] },
     "setTicketKeysNode": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] },
     "getTicketKeysNode": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "peerCertificate": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
@@ -38,7 +38,7 @@
     "socketAlpnProtocol": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "socketServername": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "socketAuthorized": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
-    "checkServerIdentityNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}, {}] },
+    "checkServerIdentityNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
     "defaultMinVersion": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "defaultMaxVersion": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "getCiphersNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },

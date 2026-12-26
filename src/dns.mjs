@@ -29,16 +29,12 @@ function lookupOptions(family, hints, verbatim, order, all) {
     };
 }
 
-function lookupNative(hostname, family, hints, verbatim, order, all) {
-    return task(() => dns.lookup(hostname, lookupOptions(family, hints, verbatim, order, all)));
-}
-
 export function lookupOneNative(hostname, family, hints, verbatim, order) {
-    return lookupNative(hostname, family, hints, verbatim, order, false);
+    return task(() => dns.lookup(hostname, lookupOptions(family, hints, verbatim, order, false)));
 }
 
 export function lookupAllNative(hostname, family, hints, verbatim, order) {
-    return lookupNative(hostname, family, hints, verbatim, order, true);
+    return task(() => dns.lookup(hostname, lookupOptions(family, hints, verbatim, order, true)));
 }
 
 export function lookupServiceNative(address, port) {

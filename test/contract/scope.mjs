@@ -33,6 +33,16 @@ function publicRows(folder, path) {
     return [...exportsOf(folder, path).values()].flat();
 }
 
+function forward(names, path, origin, add) {
+    for (const name of names.split(",").map(item => item.trim()).filter(Boolean)) {
+        const [before, after = before] = name.replace(/^type /, "").split(/\s+as\s+/);
+        assert(origin.has(before), path + " forwards an unknown name " + before);
+        add(after, origin.get(before).map(row => ({
+            ...row, text: row.text.replace(/^(function |class |interface |type )?\w+/, (_, kind) => (kind ?? "") + after)
+        })));
+    }
+}
+
 function exportsOf(folder, path, parents = []) {
     const module = join(folder, path);
     if (modules.has(module)) return modules.get(module);
@@ -53,13 +63,7 @@ function exportsOf(folder, path, parents = []) {
         const reexport = source.match(/^(?:type )?\{([^}]+)\}\s+from "([.][^"]+)";/);
         if (reexport) {
             const origin = exportsOf(folder, posix.join(posix.dirname(path), reexport[2]), [...parents, path]);
-            for (const name of reexport[1].split(",").map(item => item.trim()).filter(Boolean)) {
-                const [before, after = before] = name.replace(/^type /, "").split(/\s+as\s+/);
-                assert(origin.has(before), path + " forwards an unknown name " + before);
-                add(after, origin.get(before).map(row => ({
-                    ...row, text: row.text.replace(/^(function |class |interface |type )?\w+/, (_, kind) => (kind ?? "") + after)
-                })));
-            }
+            forward(reexport[1], path, origin, add);
             continue;
         }
         const alias = source.match(/^type (\w+) = [^;]+;/);

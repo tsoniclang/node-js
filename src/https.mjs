@@ -9,28 +9,10 @@ import { headerObject } from "./http/base-native.mjs";
 import { withServerCallbacks, buildServerOptions, buildConnectOptions, buildContextOptions } from "./tls/context.mjs";
 export { setSecureContextNode, setTicketKeysNode, getTicketKeysNode, onSecureConnection } from "./tls.mjs";
 
-export function createAgent(
-    keepAlive,
-    keepAliveMsecs,
-    maxSockets,
-    maxTotalSockets,
-    maxFreeSockets,
-    timeout,
-    scheduling,
-    ca,
-    cert,
-    key,
-    passphrase,
-    servername,
-    rejectUnauthorized,
-    pfx,
-    ciphers,
-    sigalgs,
-    ecdhCurve
-) {
-    const options = buildContextOptions(
-        key, cert, pfx, ca, passphrase, ciphers, sigalgs, ecdhCurve, null, null, null
-    );
+export function createAgent(fields, pfx) {
+    const options = buildContextOptions(fields, pfx);
+    const { keepAlive, keepAliveMsecs, maxSockets, maxTotalSockets, maxFreeSockets } = fields;
+    const { timeout, scheduling, servername, rejectUnauthorized } = fields;
     if (keepAlive !== null) options.keepAlive = keepAlive;
     if (keepAliveMsecs !== null) options.keepAliveMsecs = keepAliveMsecs;
     if (maxSockets !== null) options.maxSockets = maxSockets;
@@ -51,16 +33,10 @@ export function globalAgentNode() {
     return nodeGlobalAgent;
 }
 
-export function createServerNode(
-    key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion,
-    ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, select, negotiate,
-    keepAliveTimeout, headersTimeout, requestTimeout, maxHeadersCount, maxRequestsPerSocket
-) {
+export function createServerNode(fields, select, negotiate, limits) {
+    const { keepAliveTimeout, headersTimeout, requestTimeout, maxHeadersCount, maxRequestsPerSocket } = limits;
     return withServerCallbacks(select, negotiate, (sni, alpn) => {
-        const options = buildServerOptions(
-            key, cert, pfx, ca, passphrase, requestCert, rejectUnauthorized, minVersion, maxVersion,
-            ciphers, sigalgs, ecdhCurve, secureProtocol, ticketKeys, alpnProtocols, sni, alpn
-        );
+        const options = buildServerOptions(fields, sni, alpn);
         if (keepAliveTimeout !== null) options.keepAliveTimeout = keepAliveTimeout;
         if (headersTimeout !== null) options.headersTimeout = headersTimeout;
         if (requestTimeout !== null) options.requestTimeout = requestTimeout;
@@ -77,16 +53,11 @@ export function guardServer(server) {
     server.on("tlsClientError", error => server.emit("error", coded(error)));
 }
 
-export function requestNode(
-    hostname, port, path, method, timeout, setHost, ca, cert, key, pfx, passphrase, ciphers,
-    sigalgs, ecdhCurve, secureProtocol, servername, rejectUnauthorized, minVersion, maxVersion,
-    alpnProtocols, names, values, agent
-) {
+export function requestNode(fields, pfx, alpnProtocols, headers, agent) {
+    const { names, values } = headers;
     try {
-        const options = buildConnectOptions(
-            hostname, port, servername, ca, cert, key, pfx, passphrase, ciphers, sigalgs,
-            ecdhCurve, secureProtocol, rejectUnauthorized, minVersion, maxVersion, alpnProtocols
-        );
+        const options = buildConnectOptions(fields, pfx, alpnProtocols);
+        const { path, method, timeout, setHost } = fields;
         options.agent = agent;
         if (path !== null) options.path = path;
         if (method !== null) options.method = method;

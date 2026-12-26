@@ -13,7 +13,7 @@ import type {
 import { AddressInfo } from "./net";
 import { checkPort, AddressFields, addressInfo } from "./net/addresses";
 import { isIP } from "./net/ip";
-import { SecureContextHandle, ServerHandle, TLSSocketHandle, validateTicketKeys } from "./tls/handles";
+import { ContextFields, ServerFields, SecureContextHandle, ServerHandle, TLSSocketHandle, validateTicketKeys } from "./tls/handles";
 import {
     ConnectOptions, PeerCertificate, SecureContextOptions, ServerOptions,
     validateConnectOptions, validateSecureContextOptions, validateServerOptions
@@ -28,38 +28,33 @@ export declare class SecureContext implements ImplicitlyCopyable {
     constructor(handle: owned<SecureContextHandle>);
 }
 
+type ClientFields = {
+    host: string,
+    port: uint32,
+    servername: string | null,
+    ca: string | null,
+    cert: string | null,
+    key: string | null,
+    passphrase: string | null,
+    ciphers: string | null,
+    sigalgs: string | null,
+    ecdhCurve: string | null,
+    secureProtocol: string | null,
+    rejectUnauthorized: boolean | null,
+    minVersion: string | null,
+    maxVersion: string | null
+};
 declare function observeSocket(source: NodeTLSSocket, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 declare function observeServer(source: NodeServer, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 declare function createServerNode(
-    key: string | null, cert: string | null, pfx: string | uint8[] | null,
-    ca: string | null, passphrase: string | null, requestCert: boolean | null,
-    rejectUnauthorized: boolean | null, minVersion: string | null, maxVersion: string | null,
-    ciphers: string | null, sigalgs: string | null, ecdhCurve: string | null,
-    secureProtocol: string | null, ticketKeys: uint8[] | null, alpnProtocols: string[] | null,
+    fields: ServerFields,
     sniCallback: owned<((servername: string) => SecureContext | null) | null>,
     alpnCallback: owned<((servername: string, protocols: string[]) => string | null) | null>
 ): NodeServer;
-declare function connectNode(
-    host: string, port: uint32, servername: string | null, ca: string | null,
-    cert: string | null, key: string | null, pfx: string | uint8[] | null,
-    passphrase: string | null, ciphers: string | null, sigalgs: string | null,
-    ecdhCurve: string | null, secureProtocol: string | null, rejectUnauthorized: boolean | null,
-    minVersion: string | null, maxVersion: string | null, alpnProtocols: string[] | null
-): NodeTLSSocket;
-declare function createSecureContextNode(
-    key: string | null, cert: string | null, pfx: string | uint8[] | null,
-    ca: string | null, passphrase: string | null, ciphers: string | null,
-    sigalgs: string | null, ecdhCurve: string | null, secureProtocol: string | null,
-    minVersion: string | null, maxVersion: string | null
-): SecureContextHandle;
+declare function connectNode(fields: ClientFields, pfx: string | uint8[] | null, alpnProtocols: string[] | null): NodeTLSSocket;
+declare function createSecureContextNode(fields: ContextFields, pfx: string | uint8[] | null): SecureContextHandle;
 declare function waitSecureConnect(socket: NodeTLSSocket): Task<void>;
-declare function setSecureContextNode(
-    server: NodeServer,
-    key: string | null, cert: string | null, pfx: string | uint8[] | null,
-    ca: string | null, passphrase: string | null, ciphers: string | null,
-    sigalgs: string | null, ecdhCurve: string | null, secureProtocol: string | null,
-    minVersion: string | null, maxVersion: string | null
-): void;
+declare function setSecureContextNode(server: NodeServer, fields: ContextFields, pfx: string | uint8[] | null): void;
 declare function setTicketKeysNode(server: NodeServer, keys: Slice<uint8>): void;
 declare function getTicketKeysNode(server: NodeServer): uint8[];
 type CertificateFields = {
@@ -72,10 +67,7 @@ declare function socketProtocol(socket: NodeTLSSocket): string | null;
 declare function socketAlpnProtocol(socket: NodeTLSSocket): string | null;
 declare function socketServername(socket: NodeTLSSocket): string | null;
 declare function socketAuthorized(socket: NodeTLSSocket): boolean | null;
-declare function checkServerIdentityNative(
-    hostname: string, subject: string, issuer: string, subjectAltName: string,
-    validFrom: string, validTo: string, fingerprint256: string
-): string | null;
+declare function checkServerIdentityNative(hostname: string, fields: CertificateFields): string | null;
 declare function defaultMinVersion(): string;
 declare function defaultMaxVersion(): string;
 declare function getCiphersNative(): string[];
@@ -146,12 +138,18 @@ export class Server {
         validateServerOptions(options);
         if (options.ticketKeys !== null) validateTicketKeys(options.ticketKeys);
         const native = this.handle.native();
-        setSecureContextNode(
-            native,
-            options.key, options.cert, options.pfx, options.ca, options.passphrase,
-            options.ciphers, options.sigalgs, options.ecdhCurve, options.secureProtocol,
-            options.minVersion, options.maxVersion
-        );
+        setSecureContextNode(native, {
+            key: options.key,
+            cert: options.cert,
+            ca: options.ca,
+            passphrase: options.passphrase,
+            ciphers: options.ciphers,
+            sigalgs: options.sigalgs,
+            ecdhCurve: options.ecdhCurve,
+            secureProtocol: options.secureProtocol,
+            minVersion: options.minVersion,
+            maxVersion: options.maxVersion
+        }, options.pfx);
     }
 
     setTicketKeys(keys: Slice<uint8>): void {
@@ -370,11 +368,18 @@ export async function connect(port: uint32, host: string): Task<TLSSocket> {
 
 export function createSecureContext(options: SecureContextOptions): SecureContext {
     validateSecureContextOptions(options);
-    const native = createSecureContextNode(
-        options.key, options.cert, options.pfx, options.ca, options.passphrase,
-        options.ciphers, options.sigalgs, options.ecdhCurve, options.secureProtocol,
-        options.minVersion, options.maxVersion
-    );
+    const native = createSecureContextNode({
+        key: options.key,
+        cert: options.cert,
+        ca: options.ca,
+        passphrase: options.passphrase,
+        ciphers: options.ciphers,
+        sigalgs: options.sigalgs,
+        ecdhCurve: options.ecdhCurve,
+        secureProtocol: options.secureProtocol,
+        minVersion: options.minVersion,
+        maxVersion: options.maxVersion
+    }, options.pfx);
     return new SecureContext(native);
 }
 
@@ -383,10 +388,14 @@ export function DEFAULT_MAX_VERSION(): string { return defaultMaxVersion(); }
 export function getCiphers(): string[] { return getCiphersNative(); }
 
 export function checkServerIdentity(hostname: string, certificate: PeerCertificate): Error | null {
-    const text = checkServerIdentityNative(
-        hostname, certificate.subject, certificate.issuer, certificate.subjectAltName,
-        certificate.validFrom, certificate.validTo, certificate.fingerprint256
-    );
+    const text = checkServerIdentityNative(hostname, {
+        subject: certificate.subject,
+        issuer: certificate.issuer,
+        subjectAltName: certificate.subjectAltName,
+        validFrom: certificate.validFrom,
+        validTo: certificate.validTo,
+        fingerprint256: certificate.fingerprint256
+    });
     if (text === null) return null;
     return new Error(text);
 }
@@ -396,23 +405,44 @@ function buildServer(options: owned<ServerOptions>): Server {
     if (options.ticketKeys !== null) validateTicketKeys(options.ticketKeys);
     const select = replace(options.sniCallback, null);
     const negotiate = replace(options.alpnCallback, null);
-    const native = createServerNode(
-        options.key, options.cert, options.pfx, options.ca, options.passphrase,
-        options.requestCert, options.rejectUnauthorized, options.minVersion, options.maxVersion,
-        options.ciphers, options.sigalgs, options.ecdhCurve, options.secureProtocol,
-        options.ticketKeys, options.alpnProtocols, move(select), move(negotiate)
-    );
+    const native = createServerNode({
+        key: options.key,
+        cert: options.cert,
+        pfx: replace(options.pfx, null),
+        ca: options.ca,
+        passphrase: options.passphrase,
+        requestCert: options.requestCert,
+        rejectUnauthorized: options.rejectUnauthorized,
+        minVersion: options.minVersion,
+        maxVersion: options.maxVersion,
+        ciphers: options.ciphers,
+        sigalgs: options.sigalgs,
+        ecdhCurve: options.ecdhCurve,
+        secureProtocol: options.secureProtocol,
+        ticketKeys: replace(options.ticketKeys, null),
+        alpnProtocols: replace(options.alpnProtocols, null)
+    }, move(select), move(negotiate));
     return new Server(new ServerHandle(native));
 }
 
 async function connectOptionsTask(options: ConnectOptions): Task<TLSSocket> {
     validateConnectOptions(options);
-    const native = connectNode(
-        options.host, options.port, options.servername, options.ca, options.cert,
-        options.key, options.pfx, options.passphrase, options.ciphers, options.sigalgs,
-        options.ecdhCurve, options.secureProtocol, options.rejectUnauthorized,
-        options.minVersion, options.maxVersion, options.alpnProtocols
-    );
+    const native = connectNode({
+        host: options.host,
+        port: options.port,
+        servername: options.servername,
+        ca: options.ca,
+        cert: options.cert,
+        key: options.key,
+        passphrase: options.passphrase,
+        ciphers: options.ciphers,
+        sigalgs: options.sigalgs,
+        ecdhCurve: options.ecdhCurve,
+        secureProtocol: options.secureProtocol,
+        rejectUnauthorized: options.rejectUnauthorized,
+        minVersion: options.minVersion,
+        maxVersion: options.maxVersion
+    }, options.pfx, options.alpnProtocols);
     let guard = new ConnectGuard(new TLSSocketHandle(native));
     try {
         await waitSecureConnect(native);

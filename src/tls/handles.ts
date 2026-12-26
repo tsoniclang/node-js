@@ -4,6 +4,37 @@ import type {
     TLSSocket as NodeTLSSocket
 } from "tls";
 
+export type ContextFields = {
+    key: string | null,
+    cert: string | null,
+    ca: string | null,
+    passphrase: string | null,
+    ciphers: string | null,
+    sigalgs: string | null,
+    ecdhCurve: string | null,
+    secureProtocol: string | null,
+    minVersion: string | null,
+    maxVersion: string | null
+};
+
+export type ServerFields = {
+    key: string | null,
+    cert: string | null,
+    pfx: string | uint8[] | null,
+    ca: string | null,
+    passphrase: string | null,
+    requestCert: boolean | null,
+    rejectUnauthorized: boolean | null,
+    minVersion: string | null,
+    maxVersion: string | null,
+    ciphers: string | null,
+    sigalgs: string | null,
+    ecdhCurve: string | null,
+    secureProtocol: string | null,
+    ticketKeys: uint8[] | null,
+    alpnProtocols: string[] | null
+};
+
 export declare class SecureContextHandle implements ImplicitlyCopyable {
 }
 

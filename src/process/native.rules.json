@@ -47,7 +47,7 @@
     "getGroupIds": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
     "setGroupIds": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no" }] },
     "setGroupNames": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no" }] },
-    "initGroups": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}] },
+    "initGroups": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
     "colorDepth": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "hasColors": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
     "clearLine": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
