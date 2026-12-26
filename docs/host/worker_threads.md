@@ -191,7 +191,10 @@ A send to a peer which just closed does not raise a message error.
 A send through a handle already marked closed fails. Dispatch every
 received message before the worker exit event. The common final client
 checks a burst of 1,000 messages, a worker that leaves its input unread
-and sending just after peer close.
+and sending just after peer close. The client also answers each of 100
+ordered messages from an exiting worker and a closed channel peer.
+A post before listener registration must preserve queued input. Verify
+the full message counts at exit and at port close.
 
 A broadcast reaches only channels in the same process. Mojo runs each
 worker in a separate process. Use a port for portable worker delivery.
