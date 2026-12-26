@@ -2,7 +2,7 @@ import { createServer, connect, Socket } from "node:net";
 import { EventEmitter, once } from "node:events";
 import { text } from "node:stream/consumers";
 import { createServer as httpServer, IncomingMessage, ServerResponse, RequestOptions, get } from "node:http";
-import { setTimeout as wait } from "node:timers/promises";
+import { setImmediate as turn, setTimeout as wait } from "node:timers/promises";
 import { stdout } from "node:process";
 
 async function observe(task: owned<Task<void>>, done: owned<Shared<Atomic<boolean>>>): Task<void> {
@@ -57,12 +57,54 @@ async function drainHttp(): Task<void> {
     if (early) throw new Error("HTTP close before drain");
 }
 
+async function reopen(named: boolean): Task<void> {
+    const tcp = createServer();
+    const http = httpServer();
+    for (let i = 0; i < 2; i += 1) {
+        await turn();
+        if (named) await tcp.listen(0, "127.0.0.1");
+        else await tcp.listen(0);
+        const stopped = tcp.closed();
+        await tcp.close();
+        await move(stopped);
+        if (tcp.address() !== null) throw new Error("TCP listener still open");
+
+        await turn();
+        if (named) await http.listen(0, "127.0.0.1");
+        else await http.listen(0);
+        const finished = http.closed();
+        await http.close();
+        await move(finished);
+        if (http.address() !== null) throw new Error("HTTP listener still open");
+    }
+}
+
+async function checkBusyPort(port: uint32): Task<void> {
+    const other = createServer();
+    const count = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const seen = copy(count);
+    const listener = other.onError(move((error: Error): void => {
+        if (error.message.startsWith("EADDRINUSE:")) seen.value.store(seen.value.load() + 1);
+    }));
+    try {
+        await other.listen(port, "127.0.0.1");
+        throw new Error("duplicate bind succeeded");
+    } catch (error) {
+        if (!error.message.startsWith("EADDRINUSE:")) throw move(error);
+    }
+    listener.close();
+    if (count.value.load() !== 1) throw new Error("bind listener count");
+}
+
 export async function main(): Task<void> {
+    await reopen(false);
+    await reopen(true);
     await drainTcp();
     await drainHttp();
     const server = createServer();
     await server.closed();
-    await server.listen(0, "127.0.0.1");
+    const address = await server.listen(0, "127.0.0.1");
+    await checkBusyPort(address.port);
     const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
     const first = observe(server.closed(), copy(done));
     const second = server.closed();
