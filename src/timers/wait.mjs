@@ -1,14 +1,11 @@
 import { setTimeout, setImmediate, setInterval } from "node:timers/promises";
 
-export function createCancel() { return new AbortController(); }
-export function cancel(stop) { stop.abort(); }
-
-export function wait(delay, ref, stop) {
-    return setTimeout(delay, undefined, { ref, signal: stop.signal });
+export function timeoutWait(delay, ref) {
+    return setTimeout(delay, undefined, { ref });
 }
 
-export function waitImmediate(ref, stop) {
-    return setImmediate(undefined, { ref, signal: stop.signal });
+export function immediateWait(ref) {
+    return setImmediate(undefined, { ref });
 }
 
 export function startInterval(delay, ref) {

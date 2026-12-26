@@ -1,12 +1,7 @@
 import { setImmediate, setTimeout, setInterval, schedulerWait, TimerOptions } from "node:timers/promises";
 import { stdout } from "node:process";
 
-function cancel(): void {
-    const wait = setTimeout(100000);
-}
-
 export async function main(): Task<void> {
-    cancel();
     let options = new TimerOptions();
     await setImmediate(options);
     await setTimeout(1, options);

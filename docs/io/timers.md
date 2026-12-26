@@ -85,14 +85,13 @@ export function schedulerWait(milliseconds: uint32): Task<void>;
 
 **JavaScript implementation.** `src/timers/wait.mjs` calls the Node
 promise timers. The private `src/timers/wait.ts` owns the platform waits.
-A Tsonic guard holds an AbortController handle for each
-one-shot wait and cancels it when the task is dropped. The interval
-adapter waits for one native iterator result at a time. The Tsonic
-generator owns the tick count and closes the native iterator from its
-finally block, aborting a pending wait. Both modules pass each delay directly to Node.
-The native Mojo pending value already cancels its own wait, so only the
-JavaScript implementation needs a guard. The two callback handle types,
-options, overloads and interval generator have a single shared declaration.
+One-shot waits return the native promise directly. There is no implicit
+cancellation of a pending JavaScript promise. The interval adapter waits
+for one native iterator result at a time. The Tsonic generator owns the
+tick count and closes the iterator from its finally block. On Mojo the
+owner of a one-shot task cancels the wait at release. The two callback
+handle types, options, overloads and interval generator have a single
+shared declaration.
 
 **Omissions.** `setInterval` payload `value` generic argument (Node yields arbitrary values): the form yields the tick count only, because a generic value could be a non-copyable owner; wrap your own value. `AbortSignal` in `TimerOptions`: no abort signal type; close the returned task/sequence or use `node:timers` `Timeout.close`. `scheduler` object and `scheduler.yield()`: omitted as above; `schedulerWait` covers waiting. `setTimeout` concurrency with `ref: false` and process exit: behavior follows Node's event loop and is not fixed across platforms except that `unref` does not keep the program alive.
 
