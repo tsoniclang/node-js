@@ -67,6 +67,8 @@ A question stays pending until an answer, an error or explicit close.
 
 The private editor in src/readline/platform.mjs accepts bytes or text
 and returns completed lines and rendered text from the host interface.
+The editor consumes each chunk returned by the source. The platform
+adapter routes output tasks through the event delivery owner.
 The editor factory takes one record of settings. Its JavaScript constructor
 borrows the record for the call.
 It retains no program source, sink or task. Tsonic owns the read task,
@@ -111,7 +113,9 @@ The InterfaceHandle constructor parameter is internal. No native object
 crosses the public API. Installed tests in contract/cases/readline cover
 both forms, prompt behavior, line endings, terminal editing, early exit,
 invalid options, the maximum CRLF delay, unanswered questions at EOF,
-errors and cancellation. A closed interface ignores a prompt.
+errors and explicit cancellation. Immediate release of an unanswered
+question or unused iterator belongs in the Mojo tests. A closed
+interface ignores a prompt.
 
 
 The installed client `readline/shutdown.ts` closes both kinds of interface
