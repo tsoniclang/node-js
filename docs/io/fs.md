@@ -214,6 +214,13 @@ described overload has a literal encoding parameter.
 
 **Native handle representation.** `FileHandle`, `FSWatcher`, and the native objects inside `Readable`/`Writable` are the only native owners. Each holds exactly one private platform object or descriptor; no descriptor number, watcher object, platform stream class or numeric handle token is exported, accepted in a public signature, or stored in a global table. The internal module `src/stream/platform.ts` (listed in `tsonic.json` `internal`) exposes `readableFromNative(native)` and `writableFromNative(native)` to sibling modules only; they are not exported from `node:stream`, and the native types never appear in public signatures. Byte ownership is explicit: sync byte inputs are `Slice<uint8>` borrowed for the call; `write` inputs are `owned<uint8[]>` retained until the write settles; every byte result is an owned `uint8[]`.
 
+**Installed platform checks.** With `throwIfNoEntry=false` a path below a
+regular file gives `null` from JavaScript `statSync` and `ENOTDIR` from
+`lstatSync`. JavaScript `cpSync` checks the target of a link given as the
+root source, even when preserving the link. A dangling one gives `ENOENT`.
+Check both in `test/platform/fs.ts`. The common cases check a missing
+path, and preservation of a dangling link by the task form.
+
 **JavaScript implementation.** Directly described functions handle simple file operations. The internal file handle owns its descriptor, pending operations and final close. A pending open has one cancellation guard until the descriptor reaches its owner. The public synchronous functions delegate to the corresponding methods on FileHandle. The private from-node module owns the shared stat, file system and directory-entry conversions, and Node-specific mode, position and length bounds. Options owns text encoding and time validation. A native descriptor operation either throws at the call or invokes its callback once. The handle accounts for that completion once and performs the deferred close after the last completion. A cancelled open closes both a later descriptor and one already delivered to the guard. File streams use the shared Readable and Writable factories. They carry bytes even when utf8 is selected. A caller who disables automatic close owns the explicit close of the stream. No descriptor leaves the private module.
 
 The portable entry `src/fs/streams.ts` checks UTF-8, orders the range

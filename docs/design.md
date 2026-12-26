@@ -490,6 +490,9 @@ Only a class with no public construction path uses a private constructor.
 
 ### Files of platform
 
+- `test/platform/fs.ts`, `test/platform/fs.out`
+- `test/platform/worker-limits.ts`, `test/platform/worker-limits.out`
+
 - `test/platform/http.mjs`
 - `test/platform/callbacks.mjs`
 - `test/platform/numbers.ts`, `test/platform/numbers.out`, `test/platform/numbers.warnings`

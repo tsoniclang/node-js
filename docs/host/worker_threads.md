@@ -7,8 +7,9 @@ Product tree:
     src/process/environment.ts           nullable environment snapshot shared with child_process
     src/worker_threads/native.ts          private handle and record types
     src/worker_threads/native.rules.json  handle identities
-    src/worker_threads.mjs                platform operations and typed message delivery
-    src/worker_threads.rules.json         input, callback and failure facts
+    src/worker_threads/platform.ts        provider functions
+    src/worker_threads/platform.mjs                platform operations and typed message delivery
+    src/worker_threads/platform.rules.json         input, callback and failure facts
     contract/cases/worker_threads/               installed clients, including a compiled worker
 
 The options and native modules are private. Use the existing stream adapters and EventSubscription directly.
@@ -93,6 +94,14 @@ export function workerData(): string | uint8[] | null;
 
 ### JavaScript implementation
 
+The JavaScript adapter is `src/worker_threads/platform.ts` with a native
+file and rules beside it. The public module imports these functions.
+Pin the public wrappers, worker options and records on the other target.
+Keep the private handle declarations with their provider. Use `argv()[1]`
+for a test that launches another invocation of the same entry. The V8
+limit check belongs to `test/platform/worker-limits.ts`. The common
+programs exercise each field, explicit waits and worker communication.
+
 The reader omits WorkerOptions and describes untyped messages. The native file passes
 typed options to Worker, reads the three stream handles at construction and returns
 the effective resource limits by value. Node clones the borrowed message or worker
@@ -114,7 +123,7 @@ a port without exposing a getter. Clients cannot supply that input.
 
 ### Behavior and contract
 
-- A worker entry is a JavaScript module file path passed to `new Worker(filename, options)`. It is not a built-in Tsonic thread and not an `eval` code string. The language's own threads do not replace worker JS entry files; this module loads a real JS entry file, as Node does. `filename` is absolute or relative to the current working directory; a missing or unreadable file is reported through `onError` with the platform code (and then the exit event), not thrown from `new Worker`. `new Worker` creates the worker only when called. `options.eval` is omitted, not simulated.
+- On JavaScript a worker entry is a JavaScript module file path passed to `new Worker(filename, options)`. It is not a built-in Tsonic thread and not an `eval` code string. The language's own threads do not replace worker JS entry files; this module loads a real JS entry file, as Node does. `filename` is absolute or relative to the current working directory; a missing or unreadable file is reported through `onError` with the platform code (and then the exit event), not thrown from `new Worker`. `new Worker` creates the worker only when called. `options.eval` is omitted, not simulated.
 - `isMainThread()` and `threadId()` are functions because their values exist only at run time; `isMainThread()` is true on the first thread and false in a worker. `parentPort()` is the worker's message port and `null` on the first thread. `workerData()` reads the typed data given to this worker and returns text, owned bytes or `null`. Nothing runs at import.
 - `WorkerOptions` arrays and bytes are borrowed until construction returns (`execArgv`, `argv`, `workerData`); `env` is a text map copied at call time, `null` inherits the current environment. `argv` entries are text. `name` is copied text or `null`. `resourceLimits` fields are optional (`uint32 | null`, null means Node's default). Node flag text in `execArgv` is validated by Node and its code is preserved. `stdin`/`stdout`/`stderr` are `boolean | null`; null uses Node's default. `resourceLimits()` returns a copied `ResourceLimits` of the worker's effective limits, so changing it does not change the worker; `threadName()` returns the configured name or `null`.
 - The value in workerData is either text, independent bytes or null. Both non-null forms are delivered by value.
@@ -187,6 +196,7 @@ and sources.
 - `contract/cases/worker_threads/limits.out`, `contract/cases/worker_threads/limits.ts`
 - `contract/cases/worker_threads/live.out`, `contract/cases/worker_threads/live.ts`
 - `contract/cases/worker_threads/transfer.out`, `contract/cases/worker_threads/transfer.ts`
-- `src/worker_threads.mjs`, `src/worker_threads.rules.json`, `src/worker_threads.ts`
+- `src/worker_threads.ts`
+- `src/worker_threads/platform.mjs`, `src/worker_threads/platform.rules.json`, `src/worker_threads/platform.ts`
 - `src/worker_threads/native.rules.json`, `src/worker_threads/native.ts`
 - `src/worker_threads/options.ts`
