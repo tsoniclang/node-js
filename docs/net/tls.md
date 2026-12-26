@@ -215,7 +215,7 @@ Use Promises for native waits and observe every asynchronous handler per design 
 
 `src/tls.mjs` with `src/tls.rules.json`:
 - `createServerNode(fields, select, negotiate)` receives the server credentials and settings together. The owned fields transfer PFX, tickets and protocol names from the consumed options. Supply SNI and ALPN callbacks separately with their call and release rules.
-- `connectNode(fields, pfx, alpnProtocols)`, `createSecureContextNode(fields, pfx)` and `setSecureContextNode(server, fields, pfx)` take scalar snapshots and borrow the caller's PFX or protocol list for the call. `src/tls/options.ts` defines the server and context fields shared with HTTPS.
+- `connectNode(fields, pfx, alpnProtocols)`, `createSecureContextNode(fields, pfx)` and `setSecureContextNode(server, fields, pfx)` take scalar snapshots and borrow the caller's PFX or protocol list for the call. `src/tls/handles.ts` defines the private server and context fields shared with HTTPS.
 - `src/tls/context.mjs` translates the snapshots to Node options. `setTicketKeysNode(server, keys)` copies the lent bytes and `getTicketKeysNode(server)` copies the returned bytes into `uint8[]`.
 - Node's server options receive the SNI resolver and ALPN selector at creation. SNI maps a null result to the default context and a thrown error to the Node callback error. A rejected ALPN negotiation fails the handshake.
 - `peerCertificate(socket)` copies the six certificate fields in one platform read. A missing certificate gives null. The native adapter uses the platform subject record for identity checks.
