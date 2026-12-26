@@ -12,7 +12,7 @@ const groups = {
     node: ["whole", "stream", "walk", "buffer", "url", "path", "hash", "hmac", "gzip", "events"],
     http: ["small", "large"],
     web: ["encode", "decode", "intl"],
-    memory: ["unfilled", "fixed"],
+    memory: ["unfilled", "fixed", "words", "zeroed"],
     pointers: ["arena"],
     json: ["parseClass", "writeClass", "parseList", "writeList"],
 };
