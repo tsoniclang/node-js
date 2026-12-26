@@ -146,20 +146,20 @@ the listening and close events before any public listener runs. The
 address disappears when close starts, so it cannot distinguish these
 states. While open, register an `onClose` subscription before the first
 wait. Any
-number of callers can wait independently. A completed or dropped task
+number of callers can wait independently. A completed task
 removes only its subscription. A later listen starts a separate lifetime.
 
 `src/net/closed.ts` owns the wait. One `Wake` per caller carries the
 signal even if the event arrives before suspension. Use the same code
 for TCP, local sockets, TLS, HTTP, HTTPS and both HTTP/2 servers.
-The common clients check two live waiters, a dropped waiter, a wait
+The common clients check two live waiters, a wait
 before listen and another after close. In TCP and HTTP, start closing
 during a request. A subsequent wait must stay pending while the server
 finishes its answer, even if the caller drops the first task.
 
 All timeout and delay fields and arguments in this module are milliseconds.
 
-- `listen` resolves with the bound address once the listener is listening; port `0` returns the assigned port. A second active listen call rejects with `ERR_SERVER_ALREADY_LISTEN`. A bind failure rejects the returned task with the platform error (`EADDRINUSE`, `EADDRNOTAVAIL`, `EACCES`) and also reaches `onError`; when the caller does not await the task, `onError` still receives it and no unhandled rejection is produced.
+- `listen` resolves with the bound address once the listener is listening; port `0` returns the assigned port. A second active listen call rejects with `ERR_SERVER_ALREADY_LISTEN`. A bind failure rejects the returned task with the platform error (`EADDRINUSE`, `EADDRNOTAVAIL`, `EACCES`) and also reaches `onError`. A background failure remains a rejected promise.
 - The maximum connection count is a signed setting as in Node. An unset limit reads back as zero.
 - `address()` returns `null` before listening and after `close()`; it is a copy. `close()` rejects with `ERR_SERVER_NOT_RUNNING` if the server never listened; otherwise it stops accepting, waits for open connections and resolves. It does not force sockets shut; a handler that never closes a socket prevents settlement. `close()` after a completed close is idempotent and resolves.
 - `connect` connects and resolves with the connected socket only after the connection is established. Connection failures reject the task with the platform error and close the internal socket; no `Socket` value is produced. `connectPath` is the local-stream form; on a system without local sockets it fails in the task with the platform error. `createConnection` has the same behavior and overloads as `connect`, including the path overload.
@@ -168,7 +168,7 @@ All timeout and delay fields and arguments in this module are milliseconds.
 - The family is case-insensitive and reads back as `ipv4` or `ipv6`. IPv4 always reads back a zero flow label. IPv6 keeps a label from 0 through 1048575 and reports `ERR_OUT_OF_RANGE` above that range. The native IPv6 constructor in Node 26.13.1 can terminate the process on a larger label, so this bound is checked before constructing the address. IPv6 text follows Node's numeric spelling, with lowercase hexadecimal, compressed zeros, a dotted IPv4 tail where applicable and no zone suffix.
 - `write` resolves when Node accepts the chunk into its send buffer; awaiting it is the backpressure contract. `write` encodes UTF-8. `end()` flushes and half-closes the write side; `end(text)` and `end(bytes)` write then half-close, and their task settles when the write side is finished. A failed or closed socket fails pending tasks and rejects later ones; nothing throws at the call for a runtime socket failure.
 - `resetAndDestroy()` closes with a transport reset where the platform supports it and destroys the socket. It fails pending tasks once with `ERR_STREAM_PREMATURE_CLOSE` or the socket error, rejects later operations, and is safe after `close()`. On a connected Unix socket Node reports `ERR_INVALID_HANDLE_TYPE` at the call. The connection stays open. Verify that the next write and read succeed.
-- A pending read uses the same readiness watch as the other byte streams. Cancelling the task detaches the watch. Concurrent reads fail with `ERR_STREAM_BUSY`.
+- A pending read uses the same readiness watch as the other byte streams. Closing the socket detaches the watch. A promise cannot cancel a read. Concurrent reads fail with `ERR_STREAM_BUSY`.
 - `read()` returns chunks in arrival order; `readText()` decodes incrementally across chunk boundaries and flushes at EOF; `null` means EOF. The whole body is obtained by repeating until `null`. `close()` destroys immediately: pending `read`/`write`/`end` tasks fail once with `ERR_STREAM_PREMATURE_CLOSE` or the socket error, and later operations fail. A close during a pending read is explicit cancellation.
 - Handler tasks for `createServer`, `onConnection`, `onConnect`, `onTimeout` and `onDrain` are started and observed by the wrapper. A failure is reported to the socket's or server's `onError` (creating a socket error report for a connection handler), closes that socket, and never escapes the event loop or becomes an unobserved rejection. If no `onError` subscriber exists, the wrapper still observes the failure and closes the socket.
 - `Server` hands each accepted `Socket` to `onConnection` handlers and stops owning it; the handler must close it. With no handler, the socket is closed immediately. `Socket` from `connect` is owned by the caller.
@@ -199,7 +199,7 @@ The following scenarios are test requirements.
 - local path listen and connect on a system with local sockets.
 - connection refused rejects the task with `ECONNREFUSED`.
 - second server on the same port rejects with `EADDRINUSE`.
-- bind error also reaches `onError` without unhandled rejection.
+- bind error also reaches `onError` when the caller awaits the failure.
 - `close()` fails a waiting `read` with `ERR_STREAM_PREMATURE_CLOSE`.
 - many large awaited writes arrive intact in order.
 - one idle period delivers one timeout, `setTimeout(0)` clears it.

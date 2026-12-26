@@ -287,8 +287,10 @@ installed clients. They supply no credit for a public declaration.
 - `test/platform/http.mjs` checks timeout, abort and close delivery on
   HTTP servers, messages, responses and requests. It verifies the pinned
   [HTTP token rule](net/http.md).
-- `test/platform/streams.mjs` checks pending writes and ends, cancellation of
-  a file open, watcher cleanup, transport error selection and refusal of an unknown codec.
+- `test/platform/streams.mjs` checks pending writes and ends, direct file opens,
+  watcher cleanup, transport error selection and refusal of an unknown codec.
+- `test/platform/fs.ts` checks on Linux that a file opened before or after
+  its caller throws leaves no descriptor behind.
 - `test/platform/process.mjs` checks standard stream events, process
   diagnostics, unavailable worker operations and message delivery errors.
 
@@ -425,7 +427,7 @@ operation. Apply these rules to every matching signature and callback.
 
 | Signature | JavaScript implementation and verification |
 | --- | --- |
-| `Task<R>` | Return a Promise. The target performs conversion in both directions and observes late rejections. Validate inside the task. A task close ends its wait. To cancel work use an owned guard whose drop aborts it. Hand off that guard with a live result. Test closing before and after settlement, including a late handle and a late error. |
+| `Task<R>` | Return a native Promise. Validate inside the task. The caller awaits it, hands it on or uses a statement for background work. A rejection from background work follows Node's unhandled rejection rules. If the caller leaves by an error, the work continues and the target releases a late owned result. Use explicit close or abort to stop an operation. |
 | Byte arrays and slices | The target passes Uint8Array, including Buffer. Read a lent slice only until return. Retain only owned input. Transfer the result permanently. Never give away storage that a pool will overwrite. |
 | Other values | A nonbyte slice has data, start and count. A 64-bit integer is a bigint. Map absence to null. |
 | `AsyncSequence<T>` | A native async iterable yields one item per request. Early close calls return once. An outstanding read can defer completion. Use a drop guard to destroy a stream when immediate cancellation is promised. |

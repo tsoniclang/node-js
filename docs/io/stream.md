@@ -118,8 +118,8 @@ An owned source may supply a reader directly. A duplex may supply a transform
 for platform codecs such as zlib. Raw platform ports stay private.
 
 The reader owns its iterator and requests one item at a time.
-A pending platform read watches readiness only. Cancelling the task detaches
-the watch before another reader can take the bytes. The same rule covers
+A pending platform read watches readiness only. Closing the stream detaches
+the watch and rejects its pending read. The same rule covers
 sockets and all other stream adapters. A read returns
 independent bytes, including an empty chunk, or null only at EOF. A second
 concurrent read fails with ERR_STREAM_BUSY. A write owns its bytes through
@@ -138,7 +138,7 @@ after input EOF. A callback error reaches both endpoints and the pipeline.
 Pipeline and pipe own the forwarding task. Start downstream reads before
 waiting on upstream writes. Keep at most one pending write per link. Stages
 are ordered, including an empty list. Drain each stage at EOF and end the
-destination. On failure or early task close stop the outstanding transfers
+destination. On failure or explicit close stop the outstanding transfers
 and close every endpoint once. Observe all failures according to the language
 cleanup order. A composed duplex writes into the first stage and reads from
 the last. It owns the intervening transfers. No detached background work
@@ -184,8 +184,7 @@ supplies a wait without transporting data. `src/stream/platform.ts` adapts
 host endpoints to the interfaces. It re-exports the two private
 handle types so the factories and their callers stay portable.
 Copy the port explicitly when a reader, writer or pending read
-shares it. A provider may use a task owned by that port to keep a
-regular file result for a later reader after cancellation.
+shares it. The JavaScript wait ends on delivery, explicit close or failure.
 `src/stream/native.ts` declares the handles and individual platform
 operations. `src/stream/native.mjs` and `src/stream/native.rules.json`
 supply the JavaScript implementations and call contracts.
@@ -197,11 +196,12 @@ Host callbacks never implement pipeline policy or program transformations.
 ## Waiting, termination and platform callbacks
 
 The first end request reserves its turn in the same queue as writes.
-Further end calls wait for the result of that request. A write dropped
-while queued relinquishes only its turn. A dropped active write or first
-end, even an end still in the queue, fails the stream with
-`ERR_STREAM_PREMATURE_CLOSE`. These operations own a partially executed
-write or the sole request to end the stream. Wake the queue, repeated
+Further end calls wait for the result of that request. Explicit close fails
+the outstanding operations with `ERR_STREAM_PREMATURE_CLOSE`. A promise
+left by an exceptional exit continues to run. The shared source also
+supports targets with deterministic task release. On those targets a
+released queued write relinquishes only its turn. Releasing an active
+write or the first end, even while queued, fails the stream. Wake the queue, repeated
 end calls, completion waiters and readers on failure. A later call to
 read, write or end after premature close reports `ERR_STREAM_DESTROYED`.
 An end that completed normally may be awaited again. Writing after end
@@ -209,7 +209,7 @@ reports `ERR_STREAM_WRITE_AFTER_END`.
 
 Every waiter either observes a stored failure, sees its result or takes
 a ticket while holding the lock. Remove that ticket when waiting ends,
-including when the task closes. Release the lock before waking a caller.
+including on failure. Release the lock before waking a caller.
 `WaiterSet` stores the tickets both for ordered turns and for groups
 released together. Only the first turn is active. A successful read or
 write completion is idempotent. The shared completion of a duplex keeps
@@ -260,7 +260,7 @@ Under contract/cases/stream exercise a file sent to a server response, client
 request and stdout, a socket in each role, gzip followed by gunzip, five
 stages, a slow sink, a program transform and a failing flush. Check a split
 UTF-8 character, empty data, EOF, a previously ended stream, close during a
-pending read, simultaneous failures, early break and cancellation. Repeat
+pending read, simultaneous failures, early break and explicit close. Repeat
 pipeline and finished via the promises subpath. Verify zero lost wake-ups and
 that no subscription or native handle remains when a case ends.
 
@@ -273,12 +273,12 @@ cleanup when an intermediate stage throws.
 The host adapter borrows individual process readers and writers. A duplex
 owns its native endpoint. The installed clients verify repeated end,
 write after end, sequence failure after a chunk and the closed state
-of a transform backed by a duplex. Check concurrent and cancelled writes,
-end during a write, a second end joining it, released first end, close during
+of a transform backed by a duplex. Check concurrent writes,
+end during a write, a second end joining it, close during
 a transform, buffered chunks under backpressure and iterator failure.
 Verify the outcomes of both the pending tasks and completion. Hold
-a write on an explicit event for cancellation, checking registration
-and detachment. Exercise close before a reader, while the reader is
+a write on an explicit event until close, checking registration and
+detachment. Exercise close before a reader, while the reader is
 waiting and after it observes EOF. Check completion after the last
 chunk, including an empty byte array, and failure on discarded output. Include a
 duplex whose first side fails, early EOF and failed first-stage operations

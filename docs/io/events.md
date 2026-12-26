@@ -113,9 +113,10 @@ export class Wake implements Copyable {
 
 One outstanding wait is allowed. A second fails with ERR_INVALID_STATE.
 One or several calls to wake before wait satisfy exactly the next wait.
-After a waiting task closes the signal is reusable. The cancellation guard
-detaches only its own outstanding waiter. A late close cannot remove a newer
-waiter. Event payloads and ordering remain in the caller's Tsonic storage.
+After a wait settles the signal is reusable. Its guard detaches only
+its own outstanding waiter. A late close cannot remove a newer waiter.
+Dropping a JavaScript promise cannot remove a registration. The common
+client verifies removal after both one-shot waiters have received a word. Event payloads and ordering remain in the caller's Tsonic storage.
 Test wake before and after wait, two wakes, overlapping waits, close and reuse.
 
 ### Reentry and release

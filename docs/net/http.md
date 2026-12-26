@@ -233,7 +233,7 @@ Observe errors even when no listener is registered. Headers are captured once
 at arrival, trailers stay live.
 
 
-- `createServer` returns a server that is not listening until `listen`. `listen` resolves with the bound address once the `listening` event fires. A bind failure rejects the returned task with the platform error and also delivers it to `onError`; if the caller does not await the task, `onError` still receives it and no unhandled rejection is produced.
+- `createServer` returns a server that is not listening until `listen`. `listen` resolves with the bound address once the `listening` event fires. A bind failure rejects the returned task with the platform error and also delivers it to `onError`. A background failure remains a rejected promise.
 - Every handler task passed to `createServer`, `request`, `get` or `onResponse` is started and observed by the wrapper. A failure is delivered to the owning object's `onError` subscribers, closes the response/request/connection as described below, and is never left unobserved or thrown into the event loop. If no `onError` subscriber is registered, the wrapper still observes the failure and closes the object.
 - `onRequest` handlers are called in registration order, each with the request and response handles. The first handler to write or end owns the response; handlers must not use a response after `close()` or after its `end` task settles. A handler that returns without ending or closing the response leaves it open; `Server.close()` waits for it.
 - `IncomingMessage.read()` returns the next chunk in arrival order; `readText()` uses the stream’s incremental UTF-8 decoder, preserving split characters and flushing once at EOF. `null` means EOF. The whole body is obtained by repeating until `null`. `headers` holds a snapshot and `trailers()` returns a copy; `trailers()` is empty before EOF and complete after `read()` has returned `null`.
@@ -300,7 +300,7 @@ The following scenarios are test requirements.
 - failing `onRequest` task reaches `onError`, response closes, server serves the next request.
 - failing `onResponse` task reaches request `onError`, response and request close.
 - `close()` waits for the active response, then resolves; `closeAllConnections` fails it.
-- `EADDRINUSE` rejects `listen` and reaches `onError` with no unhandled rejection.
+- `EADDRINUSE` rejects `listen` and reaches `onError` when the caller awaits the failure.
 - invalid header name/value throws at the call.
 - upgrade hands a `Duplex` to the handler; handler echoes bytes and closes it.
 - closed `EventSubscription` receives no further calls; `isClosed()` is true.
@@ -333,7 +333,7 @@ construct a slot. The global factory invokes the constructor and request
 creation calls `select` to choose a supplied pool. The JavaScript module imports its adapters from
 `src/http/`. A single incoming handle shares a `StreamReader` and an incremental
 `StringDecoder` across response consumers. Each outgoing operation passes
-the original payload directly to the Node write or end method. Canceled
+the original payload directly to the Node write or end method. Settled
 response waits remove their registration in a finally block. Asynchronous
 handlers use the same `events/transport` observer as TCP and UDP.
 
@@ -377,7 +377,7 @@ request do not start. A call of a handler may throw before producing its
 task. Report both that failure and a failed task through the owner.
 
 Test empty, invalid and repeated fields, the tab and Latin-1 value
-ranges, late header mutation, response waiter cancellation, late and
+ranges, late header mutation, response waiter failure on abort, late and
 removed handlers, early hints, duplicate listen, invalid request and
 server options and failure before and after a task is created.
 

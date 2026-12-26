@@ -221,7 +221,7 @@ root source, even when preserving the link. A dangling one gives `ENOENT`.
 Check both in `test/platform/fs.ts`. The common cases check a missing
 path, and preservation of a dangling link by the task form.
 
-**JavaScript implementation.** Directly described functions handle simple file operations. The internal file handle owns its descriptor, pending operations and final close. A pending open has one cancellation guard until the descriptor reaches its owner. The public synchronous functions delegate to the corresponding methods on FileHandle. The private from-node module owns the shared stat, file system and directory-entry conversions, and Node-specific mode, position and length bounds. Options owns text encoding and time validation. A native descriptor operation either throws at the call or invokes its callback once. The handle accounts for that completion once and performs the deferred close after the last completion. A cancelled open closes both a later descriptor and one already delivered to the guard. File streams use the shared Readable and Writable factories. They carry bytes even when utf8 is selected. A caller who disables automatic close owns the explicit close of the stream. No descriptor leaves the private module.
+**JavaScript implementation.** Directly described functions handle simple file operations. The internal file handle owns its descriptor, pending operations and final close. The promise for `FileHandleHandle.openAsync` delivers an owned descriptor to the public `FileHandle`. A thrown error in the caller leaves the open running. The target releases the eventual handle through its ordinary drop method. The public synchronous functions delegate to the corresponding methods on FileHandle. The private from-node module owns the shared stat, file system and directory-entry conversions, and Node-specific mode, position and length bounds. Options owns text encoding and time validation. A native descriptor operation either throws at the call or invokes its callback once. The handle accounts for that completion once and performs the deferred close after the last completion. A cancelled open closes both a later descriptor and one already delivered to the guard. File streams use the shared Readable and Writable factories. They carry bytes even when utf8 is selected. A caller who disables automatic close owns the explicit close of the stream. No descriptor leaves the private module.
 
 The portable entry `src/fs/streams.ts` checks UTF-8, orders the range
 and supplies default flags. Require a positive read high-water mark
@@ -279,8 +279,11 @@ The installed clients under `contract/cases/fs/` include `handles/handle.ts`,
 `handles/sync.ts`, `handles/options.ts`, `streams.ts` and `watch.ts`.
 The directory-defaults case checks omitted options and an empty iterator.
 The handles/zero case checks empty reads and writes and wrong-direction I/O.
-The native stream checks in `test/platform/streams.mjs` include cancellation
-on both sides of file open completion, and close while a read is pending.
+The native stream checks in `test/platform/streams.mjs` include failed and successful
+file opens and close while a read is pending. In `test/platform/fs.ts`,
+throw in the caller both before and after an asynchronous open settles.
+On Linux check the specific file under `/proc/self/fd` before and after
+release. Confirm the original error in both cases.
 The following names identify required scenarios.
 - `dirent-kinds`: file, directory, link, FIFO and socket entries report exact predicates and string names.
 - `readdir-entries-recursive`: order-independent sorted check of entries in a temporary tree.
