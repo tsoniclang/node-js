@@ -1,64 +1,15 @@
-export class FormatOptions {
-    colors: boolean | null;
-    depth: int32 | null;
-    showHidden: boolean | null;
-    compact: boolean | null;
-    breakLength: int32 | null;
-    maxArrayLength: int32 | null;
-    maxStringLength: int32 | null;
-    sorted: boolean | null;
-    getters: boolean | null;
-    numericSeparator: boolean | null;
-
-    constructor() {
-        this.colors = null;
-        this.depth = null;
-        this.showHidden = null;
-        this.compact = null;
-        this.breakLength = null;
-        this.maxArrayLength = null;
-        this.maxStringLength = null;
-        this.sorted = null;
-        this.getters = null;
-        this.numericSeparator = null;
-    }
-}
-
-type ResolvedOptions = {
-    colors: boolean | null,
-    depth: int32 | null,
-    showHidden: boolean | null,
-    compact: boolean | null,
-    breakLength: int32 | null,
-    maxArrayLength: int32 | null,
-    maxStringLength: int32 | null,
-    sorted: boolean | null,
-    getters: boolean | null,
-    numericSeparator: boolean | null
-};
-
-declare function inspectText(value: string, options: ResolvedOptions): string;
-declare function inspectBytes(value: Slice<uint8>, options: ResolvedOptions): string;
-declare function inspectNumbers(value: Slice<float64>, options: ResolvedOptions): string;
-declare function inspectNumber(value: float64, separator: boolean): string;
-declare function decimal(text: string): float64;
-declare function integerPrefix(text: string): float64;
-declare function floatingPrefix(text: string): float64;
-
-function resolveOptions(options: FormatOptions): ResolvedOptions {
-    return {
-        colors: options.colors,
-        depth: options.depth,
-        showHidden: options.showHidden,
-        compact: options.compact,
-        breakLength: options.breakLength,
-        maxArrayLength: options.maxArrayLength,
-        maxStringLength: options.maxStringLength,
-        sorted: options.sorted,
-        getters: options.getters,
-        numericSeparator: options.numericSeparator
-    };
-}
+import { FormatOptions, resolveOptions } from "./options";
+import type { ResolvedOptions } from "./options";
+import {
+    decimal,
+    floatingPrefix,
+    inspectBytes,
+    inspectNumber,
+    inspectNumbers,
+    inspectText,
+    integerPrefix
+} from "./inspect";
+export { FormatOptions } from "./options";
 
 export function formatParts(template: string, parts: Slice<string>): string {
     return formatWithOptionsParts(new FormatOptions(), template, parts);

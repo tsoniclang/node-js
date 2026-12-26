@@ -1,4 +1,4 @@
-import { coded } from "./events/transport.mjs";
+import { coded } from "../events/transport.mjs";
 import { parseEnv, styleText } from "util";
 
 export function applyStyle({ data, start, count }, text) {
