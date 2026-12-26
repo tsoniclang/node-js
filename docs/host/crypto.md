@@ -1,17 +1,9 @@
 ## node:crypto
 
-Product tree:
-
-    src/crypto.ts        public node:crypto
-    src/crypto/native.ts, src/crypto/native.mjs, src/crypto/native.rules.json
-    src/crypto/state.ts, src/crypto/state.rules.json
-    src/buffer/encoding.ts
-    docs/host/crypto.md
-
 The public classes, handle declarations and checks also serve the
 Mojo provider. The common file calls the private functions of
-`src/crypto/native.ts` with native integer widths. Only that adapter
-converts to JavaScript numbers for imports from the host. Capture
+`src/crypto/native.ts` with native integer widths. The adapter
+converts the bounds of `randomInt` to the numbers expected by the host import. Capture
 the four optional scrypt parameters in one record before starting
 a job. The caller keeps its options.
 
@@ -175,7 +167,8 @@ Use the host length checks for random and derived bytes. Preserve the
 Node error code in the native adapter. Test these limits in
 `test/platform/numbers.ts`. A synchronous input is never retained.
 Async inputs are owned through completion. A native callback failure
-rejects its Promise. Closing the waiter never reuses the input storage.
+rejects its Promise. If the caller exits by an error, the host still owns
+the input until the operation ends.
 
 The handle declarations and KeyInput are in private src/crypto/state.ts.
 Only the module can supply a KeyInput destination to the library method
